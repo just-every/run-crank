@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.1 — 2026-11-30
+
+Release carries the site bundle for the Run Edit Run catalogue.
+
 ## 0.1.0 — 2026-11-26
 
 The first release. Crank is human-approved workflow automation that runs in your own Cloudflare account: an incoming event becomes a visible run, and a person approves its exact body and destination before Crank sends anything.
