@@ -156,7 +156,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "f3c8a86667fa04be3c51319dfd995e09d1b82c7df18aaf7e5e0198ec2777f696",
+      "sha256": "175bfb0c439191e6704dfb3dac6d7895b078293194628c51fc016540c1cfaf17",
       "executable": false
     },
     "base-copies.json": {
@@ -2048,7 +2048,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "17ee4f7ea9911d082d8596caaf6a5e68878712d13dbbd5a7df997d336db3a9f6",
+      "sha256": "dfe02ef5ca8d93317c6a257b8b81f80426022c556053b7028e0e163d2db8f703",
       "executable": false
     },
     "RELEASE.json": {
@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "38e4b69daad04b77d31c2398cf029696a80f2207136cdb31314ff228d9625f4a",
+      "sha256": "8ed5b882e0433e0a790eb3e1639c0178bddba1da3d3ec2936af8fcb091b9f024",
       "executable": false
     },
     "scripts/archive-migrations.d.mts": {

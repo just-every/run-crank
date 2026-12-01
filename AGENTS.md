@@ -19,7 +19,9 @@ rer dev
   chat. A seed without dev identity prints `RER_SIGN_IN` (its local outbox)
   instead.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
-  the cause and the next command: run that command.
+  the cause and the next command. For pnpm or Node download errors, see
+  [Recover a pinned tool download](RUN-LOCALLY.md#recover-a-pinned-tool-download)
+  and retry `rer dev` with the matching tools on PATH.
 
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.

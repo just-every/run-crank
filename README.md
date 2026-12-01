@@ -31,6 +31,9 @@ several minutes. Open the **RER_OPEN** link it prints, confirm the owner on
 **Finish setup**, and open **Flows**. That link is a credential; keep it private.
 Local development mail stays in the local outbox; nothing is emailed externally.
 If a command times out, repeat it to resume. Stop with `rer dev --stop`.
+From an existing checkout, including a fork or branch, run `rer dev` in that
+checkout. If the automatic pnpm or Node download fails, follow the
+[pinned-tool recovery commands](RUN-LOCALLY.md#recover-a-pinned-tool-download).
 
 For an installation with your own owner email, run `npx -y @runeditrun/rer install just-every/run-crank`, then `rer setup --owner-email you@example.com` from the checkout before `rer dev`. `rer dev --login`
 uses an ordinary email sign-in link from the gated development outbox instead

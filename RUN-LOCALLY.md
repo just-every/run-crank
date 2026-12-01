@@ -43,6 +43,26 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover a pinned tool download
+
+Try `rer dev` first. If it cannot fetch pnpm or Node from the default download
+paths, and your npm registry is reachable, install the exact versions from
+`package.json` in user-owned directories. These commands use Crank's current
+pins and leave the global versions alone:
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+npm install --prefix "$HOME/.rer/node/manual-22.20.0" --no-save node@22.20.0
+export PATH="$HOME/.rer/node/manual-22.20.0/node_modules/.bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+Keep that PATH for setup, tests and verification in this checkout. Putting the
+tools on PATH before retrying `rer dev` also covers the setup and development
+processes it starts. No reset is needed after an interrupted install or setup.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
