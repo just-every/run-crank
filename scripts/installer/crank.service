@@ -1,0 +1,31 @@
+[Unit]
+Description=Crank Worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=all
+WorkingDirectory=/opt/crank/current
+ExecStart=/opt/crank/current/node /opt/crank/current/scripts/installer/linux-service.mjs
+DynamicUser=yes
+StateDirectory=crank
+StateDirectoryMode=0700
+LoadCredential=settings.json:/etc/crank/settings.json
+LoadCredential=tls.key:/etc/crank/tls.key
+LoadCredential=tls.crt:/etc/crank/tls.crt
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+TimeoutStartSec=120
+TimeoutStopSec=30
+KillMode=mixed
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

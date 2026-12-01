@@ -259,6 +259,10 @@
       "sha256": "917d0ba8cbc7a5ed8f3517c5e87bb9ebfe77bc111dd635e313652cfa2741ad57",
       "executable": false
     },
+    "docs/LINUX-HOSTING.md": {
+      "sha256": "77b267bbe4a1bb74bf1dcafe3d9a8f3081945bafe88c8fd428ea44e2729439fc",
+      "executable": false
+    },
     "docs/OPERATIONS.md": {
       "sha256": "13d10e0585e0370be979eb41ff87744cc5787ea27a85b3d990ff1a67f0114f6f",
       "executable": false
@@ -2789,6 +2793,18 @@
     },
     "scripts/install.mjs": {
       "sha256": "ce9c6eb4f127e88b32d538655a3fb3a2dc9fc3e83e48782fd56ffd3377da16fd",
+      "executable": false
+    },
+    "scripts/installer/crank.service": {
+      "sha256": "4609f8f9edeba1c5de29dcca91008c00e455fbdfc295265bad537f4252facba9",
+      "executable": false
+    },
+    "scripts/installer/install-linux.sh": {
+      "sha256": "0aaf92f84a9f702eac79ee9e7a618fc52eb5a19f1db2c549a4f443b958a12e7f",
+      "executable": false
+    },
+    "scripts/installer/linux-service.mjs": {
+      "sha256": "156f77325cd247c01c0a01a557e4a26d9485a2891bd251cc9615eb66bab3c7fc",
       "executable": false
     },
     "scripts/installer/local.mjs": {
