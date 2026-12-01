@@ -1,7 +1,8 @@
-import { aiClassificationJourney, aiAuthorityJourney, aiCustodyJourney } from './ai-steps-journey.mjs';
+import { aiClassificationJourney, aiAuthorityJourney, aiCustodyJourney, aiSummarizeJourney } from './ai-steps-journey.mjs';
 test('AI classification validates text and output, meters known and unknown costs and stops downstream writes', aiClassificationJourney);
 test('AI classification retries only rejected requests and fences parked budgets and current dispatch authority', aiAuthorityJourney);
 test('AI classification retains uncertain billed identities without replay and restores complete inactive custody', aiCustodyJourney);
+test('AI Summarize maps local model text downstream and stops on invalid output', aiSummarizeJourney);
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';

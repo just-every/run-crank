@@ -1,4 +1,5 @@
 import { branchesOf, type Graph } from './engine/graph'
+import { LOCAL_MODEL_ENDPOINT } from './engine/egress'
 import type { Step } from './engine/types'
 import { isObject } from './engine/values'
 import { stmt, type CrankEnv } from './model'
@@ -30,6 +31,12 @@ export async function graphDataFlows(env: CrankEnv, credential: (id: unknown) =>
         if (step.type === 'paths') for (const b of branchesOf(step)) walk(b.steps, `${path}/${b.id}/`)
         else if (step.type === 'loop') walk(step.steps as Step[], `${path}/items/*/`)
         else if (step.type === 'ai.classify') emit(path, 'ai.classify', { text: 'declared text only', categories: 'builder-selected category enum', model: 'pinned model identity' }, step.connection_id, ['https://api.openai.com'])
+        else if (step.type === 'ai.summarize') flows.push({
+          id: `version:${v.id}:${path}`, kind: step.type, label: `${v.name} · ${path}`, state: v.state,
+          recipients: [recipient(LOCAL_MODEL_ENDPOINT)], purpose: 'Summarize workflow text with the owner-run Ollama model',
+          fields: ['text', 'model tag'], credentials: 'None', region: 'Installation host (loopback)',
+          retention: 'Ollama host logging and retention are owner-controlled and unverified by Crank.',
+        })
         else if (step.type === 'hubspot.find_contact') emit(path,step.type,{email:'local exact comparison; not sent to provider',properties:'email, firstname and lastname projection',after:'opaque page cursor'},step.connection_id,['https://api.hubapi.com'])
         else if (step.type === 'microsoft_teams.find_user_by_email') emit(path,step.type,{email:'exact directory email',filter:'literal equality on mail and userPrincipalName',projection:'id, displayName, mail and userPrincipalName',page_token:'provider pagination token'},step.connection_id,['https://graph.microsoft.com'])
         else if (step.type === 'typeform.find_response') emit(path, step.type, { form_id: 'fixed selected form', response_id: 'one exact response identifier', response_type: 'completed', page_size: 'one result' }, step.connection_id, ['https://api.typeform.com'])

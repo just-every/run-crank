@@ -4,13 +4,15 @@ import { build } from 'esbuild';
 import { harness } from './harness.mjs';
 import { connection, deliver, fakeEdge, fakeSecret, jsonResponse, publish, settled, startRun, stepOf } from './kit.mjs';
 import { ownershipGraph, ownershipInput, ownershipProviders } from './ownership-workflow.mjs';
+import { aiOwnership, localSummaryEndpoint, localSummaryModel, localSummaryReply } from './ai-steps-journey.mjs';
 
 test('BASE-001/BASE-004: an owned installation publishes and finishes every shipped step type while author traffic is blocked', async () => {
   const fake = fakeEdge(), refused = [];
   ownershipProviders(fake, jsonResponse);
   // All unconfigured destinations are refused, including every author domain
   // and subdomain. No successful author, telemetry or licensing response exists.
-  const h = await harness('http://127.0.0.1:9', { edge: async request => {
+  const h = await harness('http://127.0.0.1:9', { bindings: { CRANK_LOCAL_MODEL_ENABLED: 'true' }, edge: async request => {
+    if (request.url === localSummaryEndpoint) return jsonResponse(localSummaryReply('Owned installation'));
     if (!fake.routes.has(new URL(request.url).host)) { refused.push(new URL(request.url).hostname); return new Response('Outbound traffic blocked', { status: 503 }); }
     return fake.edge(request);
   } });
@@ -30,6 +32,7 @@ test('BASE-001/BASE-004: an owned installation publishes and finishes every ship
     const nook=await connection(h,{app:'nook',label:'Owned Nook conversation',auth_kind:'bearer',scopes:['messages:write'],binding:{origin:'https://nook.example',conversation_id:'synthetic-crank-301'},secret:{token:'synthetic-crank-302'}});
     fake.routes.set('nook.example',({body})=>jsonResponse({id:'synthetic-crank-303',body:JSON.parse(body).body}));
     const graph = ownershipGraph(slack.id,executor.id);graph.steps.unshift(custom.step,
+      { id: 'summarize', type: 'ai.summarize', model: localSummaryModel, input: { text: 'This is an owned installation.' } },
       {id:'digest_append',type:'digest.append',digest_name:'Owned digest',retention_days:30,input:{entry:'Owned installation'}},
       {id:'digest_find',type:'digest.find',digest_name:'Owned digest',retention_days:30},
       {id:'digest_release',type:'digest.release',digest_name:'Owned digest',retention_days:30},
@@ -76,6 +79,7 @@ test('BASE-001/BASE-004: an owned installation publishes and finishes every ship
     assert.equal(stepOf(done, 'nook_message').output.id, 'synthetic-crank-303');
     assert.equal(stepOf(done,'calendar_search').output.record.summary,'Harbor appointment');assert.equal(stepOf(done,'calendar_search').output.record.event_id,stepOf(done,'calendar_event').output.event_id);
     assert.equal(stepOf(done, 'component').output.value, 'Owned installation');
+    assert.equal(stepOf(done, 'summarize').output.summary, 'Owned installation');
     assert.equal(stepOf(done, 'lookup_count').output.record.value, 1);
     assert.equal(stepOf(done, 'create_counter').output.outcome, 'created');assert.equal(stepOf(done, 'find_counter').output.outcome, 'found');assert.equal(stepOf(done, 'find_counter').output.record.value, 7);
     assert.equal(stepOf(done, 'question').output.answers.reference, 'Owned receipt');
@@ -92,7 +96,6 @@ test('BASE-001/BASE-004: an owned installation publishes and finishes every ship
     const recurringTypes = await recurringOwnership(h,fake);
     const { orbitOwnership } = await import('./orbit-fixture.mjs');
     const orbitTypes = await orbitOwnership(h,fake,publish,startRun,stepOf);
-    const { aiOwnership } = await import('./ai-steps-journey.mjs');
     const aiTypes = await aiOwnership(h,fake);
     const {gmailOwnership}=await import('./gmail-search-journey.mjs');
     const gmailTypes=await gmailOwnership(h,fake);

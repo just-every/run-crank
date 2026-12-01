@@ -21,7 +21,8 @@ function remoteLinks(value: unknown): string {
 }
 
 export function stepDebug(record: any) {
-  return `${record.trace !== undefined && record.trace !== null ? `<details class="inline-disclosure"><summary>Rule and path results</summary><pre>${json(record.trace)}</pre></details>` : ''}${record.operation_key ? `<p class="muted">Operation <code>${esc(record.operation_key)}</code>${record.output?.attempts ? ` · ${esc(record.output.attempts)} HTTP attempts` : ''}</p>` : ''}${remoteLinks(record.output)}`
+  const traceLabel = record.type === 'ai.summarize' ? 'Model and token usage' : 'Rule and path results'
+  return `${record.trace !== undefined && record.trace !== null ? `<details class="inline-disclosure"><summary>${traceLabel}</summary><pre>${json(record.trace)}</pre></details>` : ''}${record.operation_key ? `<p class="muted">Operation <code>${esc(record.operation_key)}</code>${record.output?.attempts ? ` · ${esc(record.output.attempts)} HTTP attempts` : ''}</p>` : ''}${remoteLinks(record.output)}`
 }
 
 export function runComparison(run: RunDetail, comparison: RunDetail | null, prior: any[]) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { harness } from './harness.mjs';
 import { archive, inventory } from './restore-journey.mjs';
-import { connection, estimateHold, fakeEdge, fakeSecret, jsonResponse, startRun, stepOf, until } from './kit.mjs';
+import { connection, estimateHold, fakeEdge, fakeSecret, jsonResponse, publish, startRun, stepOf, until } from './kit.mjs';
 export const model='gpt-4.1-mini-2025-04-14',endpoint='https://api.openai.com/v1/chat/completions';
 const clock='2026-11-10T15:00:00.000Z';
 const cost={components:['orchestration','connectors','models','executors'].map(kind=>({kind,usd_per_run:kind==='models'?'0.01':'0',assumption:'Synthetic acceptance with a bounded model reservation'}))};
@@ -265,6 +265,128 @@ export async function aiOwnership(h,fake) {
   const w=await aiWorkflow(h,c.id),run=await startRun(h,w,{text:'Installation-owned text'});
   assert.equal(run.status,'succeeded',JSON.stringify(run.error));assert.equal(stepOf(run,'classify').output.category,'support');return ['ai.classify'];
 }
+
+export const localSummaryEndpoint = 'http://127.0.0.1:11434/api/chat';
+export const localSummaryModel = 'qwen2.5:3b';
+export const localSummaryReply = summary => ({
+  model: localSummaryModel, done: true, done_reason: 'stop', prompt_eval_count: 52, eval_count: 18,
+  message: { role: 'assistant', content: JSON.stringify({ summary }) },
+});
+
+export async function aiSummarizeJourney() {
+  const model = localSummaryModel, local = localSummaryEndpoint;
+  const summary = 'The customer ordered 40 cases of kraft mailers for Friday.';
+  const text = 'Please reorder 40 cases of our kraft mailers. We need them by Friday.';
+  const reply = localSummaryReply(summary);
+  const fake = fakeEdge(), requests = [];
+  let response = reply, restored;
+  fake.routes.set('summary-sink.example', () => jsonResponse({ received: true }, 201));
+  const edge = async request => {
+    if (new URL(request.url).origin !== new URL(local).origin) return fake.edge(request);
+    requests.push({ url: request.url, method: request.method, authorization: request.headers.get('authorization'),
+      cookie: request.headers.get('cookie'), body: await request.json() });
+    return jsonResponse(response);
+  };
+  const h = await harness('http://127.0.0.1:9', { edge, bindings: { CRANK_LOCAL_MODEL_ENABLED: 'true' } });
+  try {
+    const form = (path, values) => h.mf.dispatchFetch(h.origin + path, {
+      method: 'POST', redirect: 'manual', headers: { origin: h.origin, cookie: h.owner, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(values).toString(),
+    });
+    assert.equal((await form('/setup', { confirm: 'yes' })).status, 303);
+    const w = await h.post('workflows', { name: 'Summarize an order', graph: { trigger: { type: 'manual' }, steps: [] } }, h.owner, 201);
+    const api = 'workflows/' + w.id, page = '/app/' + api;
+    assert.match((await h.send(page, undefined, h.owner)).text, /<option value="ai\.summarize">Summarize<\/option>/);
+    const edit = async fields => form(page + '/edit', { draft_digest: (await h.get(api)).draft_digest, ...fields });
+    const added = await edit({ operation: 'add', type: 'ai.summarize', after: 'start' });
+    assert.equal(added.status, 303, await added.text());
+    const summarize = (await h.get(api)).draft.steps[0];
+    assert.match((await h.send(added.headers.get('location'), undefined, h.owner)).text, /Local Ollama model tag/);
+    const saved = await edit({ operation: 'save-step', step: summarize.id, name: 'Summarize order', model, text_source: 'trigger.input.order.note' });
+    assert.equal(saved.status, 303, await saved.text());
+    const downstream = await edit({ operation: 'add', type: 'respond', after: 'after:' + summarize.id });
+    assert.equal(downstream.status, 303, await downstream.text());
+    const draft = (await h.get(api)).draft, reference = 'steps.' + summarize.id + '.summary';
+    const respond = draft.steps[1];
+    assert.ok((await h.send(downstream.headers.get('location'), undefined, h.owner)).text.includes(reference));
+    const mapped = await edit({ operation: 'save-step', step: respond.id, name: 'Return summary', status: '200', value_kind: 'field', reference });
+    assert.equal(mapped.status, 303, await mapped.text());
+    const graph = (await h.get(api)).draft;
+    graph.steps.push({ id: 'post', type: 'http', input: {
+      method: 'POST', url: 'https://summary-sink.example/orders', body: { summary: { $ref: reference } },
+    } });
+    await h.post(api + '/draft', { graph });
+    await h.post(api + '/publish', {}, h.owner, 201);
+
+    const good = await startRun(h, w, { order: { note: text } });
+    assert.equal(good.status, 'succeeded', JSON.stringify(good.error));
+    const runPath = 'workflow-runs/' + good.id;
+    const retained = await h.get(runPath), record = stepOf(retained, summarize.id);
+    assert.equal(record.output.summary, summary);
+    assert.equal(record.trace.model, model);
+    assert.deepEqual(record.trace.usage, { input_tokens: 52, output_tokens: 18, total_tokens: 70 });
+    assert.equal(retained.attempts.find(a => a.path === summarize.id).destination_origin, new URL(local).origin);
+    assert.equal(stepOf(retained, respond.id).output.body, summary);
+    assert.deepEqual(fake.to('summary-sink.example').map(r => JSON.parse(r.body)), [{ summary }]);
+    assert.equal(requests.length, 1);
+    assert.deepEqual([requests[0].url, requests[0].method, requests[0].authorization, requests[0].cookie], [local, 'POST', null, null]);
+    assert.equal(requests[0].body.model, model);
+    assert.deepEqual(requests[0].body.messages[1], { role: 'user', content: text });
+    assert.equal(requests[0].body.stream, false);
+    assert.equal(requests[0].body.tools, undefined);
+    const disclosure = (await h.get('data/flows')).flows.find(f => f.kind === 'ai.summarize' && f.id.includes(good.version_id));
+    assert.deepEqual(disclosure.recipients, [new URL(local).origin]);
+    assert.equal(disclosure.credentials, 'None');
+    assert.ok(!JSON.stringify(disclosure).includes(text));
+    const history = await h.send('/app/' + runPath, undefined, h.owner);
+    assert.equal(history.status, 200);
+    for (const value of [summary, model, 'Model and token usage', 'total_tokens']) assert.ok(history.text.includes(value), value);
+    await h.get(runPath, '', 401);
+
+    const invalid = [
+      { message: { role: 'assistant', content: 'synthetic malformed output' } },
+      { message: { role: 'assistant', content: '{"summary":"valid text","extra":true}' } },
+      { message: { role: 'assistant', content: '{"summary":"  "}' } },
+      { model: 'different:tag' },
+      { eval_count: 513 },
+    ];
+    for (const override of invalid) {
+      response = { ...reply, ...override };
+      const failed = await startRun(h, w, { order: { note: text } });
+      assert.equal(failed.status, 'failed', JSON.stringify(override));
+      assert.match(stepOf(failed, summarize.id).error.message, /invalid structured output/);
+      assert.equal(stepOf(failed, respond.id), undefined);
+      assert.equal(stepOf(failed, 'post'), undefined);
+      assert.equal(fake.to('summary-sink.example').length, 1);
+      const replay = await h.get('workflow-runs/' + failed.id + '/replay');
+      assert.deepEqual(replay.eligible, []);
+      assert.equal(replay.non_replayable[0].path, summarize.id);
+    }
+    const unsupported = await startRun(h, w, { order: { note: { file_id: 'example' } } });
+    assert.match(unsupported.error.message, /model input unsupported/);
+    const direct = await publish(h, 'Direct loopback is refused', { trigger: { type: 'manual' }, steps: [
+      { id: 'http', type: 'http', input: { method: 'POST', url: local, body: { text } } },
+    ] });
+    assert.equal((await startRun(h, direct, {})).error.category, 'egress');
+    assert.equal(requests.length, 1 + invalid.length);
+
+    const exported = await archive(h);
+    assert.ok(!exported.includes('synthetic malformed output'));
+    restored = await harness('http://127.0.0.1:9', { edge });
+    await restored.post('data/restore', { archive: exported, confirm: 'RESTORE' });
+    assert.deepEqual(stepOf(await restored.get(runPath), summarize.id), record);
+    const inactive = await restored.get(api);
+    assert.equal(inactive.status, 'paused');
+    const publishRefused = await restored.send('/api/crank/' + api + '/publish', { restore_snapshot: inactive.restore.snapshot }, restored.owner);
+    assert.equal(publishRefused.status, 422, publishRefused.text);
+    assert.match(publishRefused.text, /enable local Ollama/);
+    assert.equal(requests.length, 1 + invalid.length, 'restore carries no local model authority');
+  } finally {
+    await restored?.close();
+    await h.close();
+  }
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
-  await aiClassificationJourney();await aiAuthorityJourney();await aiCustodyJourney();console.log('AI classification, current authority, budgets and inactive custody PASS');
+  await aiClassificationJourney();await aiAuthorityJourney();await aiCustodyJourney();await aiSummarizeJourney();console.log('AI classification, summarization, current authority, budgets and inactive custody PASS');
 }
