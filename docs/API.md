@@ -791,7 +791,8 @@ its `data_request` item. `GET /api/crank/inbox/data-requests/:id` returns the ty
 fields, proposed values and digest for that request. Submit `{digest,edits}` to
 the same path. Membership and the assignment are checked again when the answer
 is recorded. The member's access covers the question. A reassignment or
-deactivation retires the old link.
+deactivation retires the old link. Assignment history records the owner and
+recipient. Archives preserve that history and exclude live assignment authority.
 
 Owners can use `POST /api/crank/workflow-runs/:id/approve` with
 `{path,digest,edits}`. Either form validates and records one answer with output

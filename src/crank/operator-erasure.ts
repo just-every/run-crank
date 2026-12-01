@@ -27,14 +27,14 @@ const ATTRIBUTION: [table: string, column: string][] = [
  * random label everywhere Crank attributes work, their sessions are revoked, and
  * their email address and display name are removed. Chronology and actions stay. */
 export async function eraseOperator(env: CrankEnv, actor: Actor, operatorId: string, portability: PortabilityFence) {
-  const person = await stmt(env, 'SELECT id,email,role,status FROM oa_operators WHERE id=?', operatorId).first<{ id: string; email: string; role: string; status: string }>()
+  const person = await stmt(env, 'SELECT id,email,role,status,version FROM oa_operators WHERE id=?', operatorId).first<{ id: string; email: string; role: string; status: string; version: number }>()
   requireValue(person, 'Person not found.', 404)
   requireValue(person.role !== 'owner' && person.status === 'inactive', 'Deactivate this person (never the owner) before erasing them.', 409)
   requireValue(!person.email.endsWith('@removed.invalid'), 'This person has already been erased.', 409)
   const label = `erased-operator-${crypto.randomUUID()}`, guard = `erase-operator:${person.id}:${label}`, at = Date.now()
   const collectAnswers = await collectAttributionStatements(env, person.id, label, guard)
   await guardedBatch(env, actor, 'owner', [
-    stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND email=? AND role!='owner' AND status='inactive') THEN 1 ELSE 0 END`, guard, person.id, person.email),
+    stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT ?,EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND email=? AND role!='owner' AND status='inactive' AND version=?)`, guard, person.id, person.email, person.version),
     stmt(env, 'UPDATE crank_agent_scope_grants SET active=0,sponsor=?,updated_by=? WHERE sponsor=?', label, label, person.id),
     stmt(env, 'UPDATE crank_agent_scope_grants SET updated_by=? WHERE updated_by=?', label, person.id),
     stmt(env,'DELETE FROM crank_sample_listeners WHERE created_by=?',person.id),
@@ -51,6 +51,7 @@ export async function eraseOperator(env: CrankEnv, actor: Actor, operatorId: str
     ))) WHERE EXISTS(SELECT 1 FROM json_each(detail_json,'$.agent_door.approvers') j WHERE json_extract(j.value,'$.id')=?1)`, person.id, label),
     ...await reviewerErasureStatements(env, person.id, label, guard),
     stmt(env, "UPDATE crank_audit SET detail_json='{}' WHERE action IN ('followup.create','followup.contact') AND EXISTS(SELECT 1 FROM json_tree(detail_json) j WHERE j.type='text' AND j.value=?)",person.id),
+    stmt(env, "UPDATE crank_audit SET detail_json=json_set(detail_json,'$.assignee_id',?) WHERE action='collect.assign' AND json_extract(detail_json,'$.assignee_id')=?", label, person.id),
     stmt(env, 'DELETE FROM crank_agent_followup_people WHERE person_id=?',person.id),
     stmt(env, 'DELETE FROM crank_agent_followup_authorizations WHERE recipient_id=? OR owner_id=?',person.id,person.id),
     stmt(env, 'DELETE FROM crank_collect_assignments WHERE assignee_id=?',person.id),

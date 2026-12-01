@@ -1,7 +1,7 @@
 import { mappingTables } from '../tables/mapping'
 import { previewSample, previewStepSamples } from './samples'
 import { collectAnswers, collectFields } from '../engine/steps/collect'
-import { collectAssignmentFence, getCollectAssignment } from '../agents/followups/collect-assignments'
+import { collectAssignmentFence, currentCollectAssignmentMembers, getCollectAssignment } from '../agents/followups/collect-assignments'
 import { collectDeadlines } from '../ops/collect-deadlines'
 import { guardedBatch } from '../access'
 import { cancelExecutorTasks } from '../executors/scheduler'
@@ -70,7 +70,9 @@ export async function runDetail(env: CrankEnv, actor: Actor, runId: string) {
   const [steps, waits, version, attempts, revisions] = await Promise.all([
     stmt(env, 'SELECT * FROM crank_wf_steps WHERE run_id=? ORDER BY started_at,path', runId).all<Record<string, string | null>>(),
     stmt(env, `SELECT w.path,w.kind,w.due_at,w.expires_at,w.proposal_json,w.proposal_digest,w.reason,w.created_at,w.resolved_at,w.resolution_json,w.decided_by,
-      CASE WHEN ? THEN a.assignee_id END AS assignee_id FROM crank_waits w LEFT JOIN crank_collect_assignments a ON a.wait_id=w.id
+      CASE WHEN ? AND w.resolved_at IS NULL THEN
+        (SELECT a.assignee_id FROM crank_collect_assignments a ${currentCollectAssignmentMembers} WHERE a.wait_id=w.id)
+      END AS assignee_id FROM crank_waits w
       WHERE w.run_id=? ORDER BY w.created_at`, actor.role === 'owner' ? 1 : 0, runId).all<Record<string, string | null>>(),
     stmt(env, 'SELECT number,mode,published_by,published_at,declared_json,graph_json,retry_policy_json FROM crank_workflow_versions WHERE id=?', run.version_id).first<{ number: number; mode: string; published_by: string; published_at: string; declared_json: string; graph_json: string; retry_policy_json: string }>(),
     stmt(env, 'SELECT * FROM crank_wf_attempts WHERE run_id=? ORDER BY path,number', runId).all<any>(),
@@ -161,9 +163,16 @@ async function resolveDecision(env: CrankEnv, actor: Actor, runId: string, path:
   const wait = await stmt(env, "SELECT w.*,(SELECT type FROM crank_wf_steps s WHERE s.run_id=w.run_id AND s.path=w.path) AS step_type FROM crank_waits w WHERE run_id=? AND path=? AND kind='approval'", runId, path).first<{ proposal_json: string; proposal_digest: string; resolved_at: string | null; step_type: string }>()
   requireValue(wait, 'No approval is waiting at that step', 404)
   const ignoredAnswer = async () => {
-    if (assignmentId) await getCollectAssignment(env, actor, assignmentId)
-    else requireOwner(actor)
-    await guardedBatch(env, actor, assignmentId ? 'read' : 'owner', [auditStatement(env, actor.id, 'collect.answer_ignored', 'run', runId, { path })])
+    if (assignmentId) {
+      const fence = collectAssignmentFence(actor, assignmentId, runId, path, 'resolved')
+      const [audit] = await guardedBatch(env, actor, 'read', [
+        auditStatementWhen(env, fence.sql, fence.args, actor.id, 'collect.answer_ignored', 'run', runId, { path }),
+      ])
+      requireValue(audit.meta.changes > 0, 'Assigned data request not found', 404)
+    } else {
+      requireOwner(actor)
+      await guardedBatch(env, actor, 'owner', [auditStatement(env, actor.id, 'collect.answer_ignored', 'run', runId, { path })])
+    }
     return { answer_ignored: true as const }
   }
   if (wait.resolved_at && wait.step_type === 'collect') return ignoredAnswer()

@@ -9,9 +9,9 @@ const assignable = `w.kind='approval' AND s.type='collect' AND r.mode='productio
   AND f.owner_id!='restore:awaiting-adoption'`
 const pending = `w.resolved_at IS NULL AND r.status='awaiting_approval' AND f.status='published'
   AND (w.expires_at IS NULL OR w.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now'))`
-const current = `JOIN oa_operators person ON person.id=a.assignee_id AND person.version=a.assignee_version AND person.status='active'
+export const currentCollectAssignmentMembers = `JOIN oa_operators person ON person.id=a.assignee_id AND person.version=a.assignee_version AND person.status='active'
   JOIN oa_operators owner ON owner.id=a.owner_id AND owner.version=a.owner_version AND owner.status='active' AND owner.role='owner'`
-const assigned = `${source} JOIN crank_collect_assignments a ON a.wait_id=w.id ${current}`
+const assigned = `${source} JOIN crank_collect_assignments a ON a.wait_id=w.id ${currentCollectAssignmentMembers}`
 export const collectInboxLink = (assignmentId: string) => `/app/inbox/data-requests/${encodeURIComponent(assignmentId)}`
 
 function personFence(actor: Actor) {
@@ -42,7 +42,7 @@ export async function assignCollectRequest(env: CrankEnv, actor: Actor, input: R
       ON CONFLICT(wait_id) DO UPDATE SET id=excluded.id,assignee_id=excluded.assignee_id,assignee_version=excluded.assignee_version,
         owner_id=excluded.owner_id,owner_version=excluded.owner_version,assigned_at=excluded.assigned_at`,
       assignmentId, wait.id, assignee, person.version, actor.id, actor.version, at, wait.id, assignee, person.version),
-    auditStatementWhen(env, 'changes()=1', [], actor.id, 'collect.assign', 'run', runId, { path }),
+    auditStatementWhen(env, 'changes()=1', [], actor.id, 'collect.assign', 'run', runId, { path, assignee_id: assignee }),
   ])
   requireValue(result.meta.changes === 1, 'The request or membership changed. Review the current request.', 409)
   return { assigned: true, id: assignmentId }
@@ -67,9 +67,10 @@ export async function getCollectAssignment(env: CrankEnv, actor: Actor, assignme
   return assignment
 }
 
-export function collectAssignmentFence(actor: Actor, assignmentId: string, runId: string, path: string) {
+export function collectAssignmentFence(actor: Actor, assignmentId: string, runId: string, path: string, state: 'pending' | 'resolved' = 'pending') {
   return {
-    sql: `EXISTS(SELECT 1 ${assigned} WHERE a.id=? AND a.assignee_id=? AND w.run_id=? AND w.path=? AND ${assignable} AND ${pending})`,
+    sql: `EXISTS(SELECT 1 ${assigned} WHERE a.id=? AND a.assignee_id=? AND w.run_id=? AND w.path=? AND ${assignable}
+      AND ${state === 'pending' ? pending : 'w.resolved_at IS NOT NULL'})`,
     args: [assignmentId, actor.id, runId, path],
   }
 }

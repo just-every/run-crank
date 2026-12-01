@@ -132,6 +132,7 @@ export async function assignedCollectJourney() {
     assert.equal(assigned.status, 303, await assigned.text());
     const [original] = await h.get('inbox', member.cookie);
     assert.equal(original.kind, 'data_request');
+    assert.equal((await h.get('workflow-runs/' + run.id)).waits[0].assignee_id, member.id);
     assert.deepEqual(await h.get('inbox', other.cookie), []);
     assert.deepEqual(await h.get('inbox'), []);
     await h.get(inboxPath + original.id, other.cookie, 404);
@@ -151,6 +152,8 @@ export async function assignedCollectJourney() {
     const cookie = session.cookie;
     await h.get(inboxPath + original.id, cookie, 404);
     assert.deepEqual(await h.get('inbox', cookie), []);
+    assert.equal((await h.get('workflow-runs/' + run.id)).waits[0].assignee_id, null);
+    assert.doesNotMatch((await h.send(runPage, undefined, h.owner)).text, /selected>assigned-sales/);
 
     const reassigned = await h.post('followups/collect-assignment', assignment);
     const answerPath = inboxPath + reassigned.id;
@@ -194,27 +197,54 @@ export async function assignedCollectJourney() {
     assert.deepEqual(await h.post(api, { digest: request.proposal_digest, edits: answers }, cookie), { status: 'closed', answer_ignored: true });
     assert.equal(edge.requests.length, 1);
     const audit = await h.get('audit?kind=run&id=' + run.id);
+    assert.ok(audit.some(event => event.action === 'collect.assign' && event.detail.assignee_id === member.id &&
+      event.detail.path === 'ask' && event.actor_id !== member.id));
     assert.equal(audit.filter(event => event.action === 'collect.answer' && event.actor_id === member.id).length, 1);
     assert.equal(audit.filter(event => event.action === 'collect.answer_ignored' && event.actor_id === member.id).length, 2);
 
     const pending = await startRun(h, w, {});
     const pendingAssignment = await h.post('followups/collect-assignment', { ...assignment, run_id: pending.id });
+    const pendingAnswer = { digest: pending.waits[0].proposal_digest, edits: answers };
     const text = await archive(h);
     assert.ok(!text.includes(pendingAssignment.id) && !text.includes('PO-2042'));
     restored = await harness('http://127.0.0.1:9', { edge: edge.edge });
     await restored.post('data/restore', { archive: text, confirm: 'RESTORE' });
     await restored.get(inboxPath + pendingAssignment.id, restored.owner, 404);
+    await restored.post(inboxPath + pendingAssignment.id, pendingAnswer, restored.owner, 404);
+    await restored.post('workflow-runs/' + pending.id + '/approve', { ...pendingAnswer, path: 'ask' }, restored.owner, 409);
+    await restored.restart();
+    await restored.tick();
+    assert.equal(edge.requests.length, 1);
     const collectRows = value => rows(value).filter(item => ['crank_waits', 'crank_wf_steps'].includes(item.table));
     assert.deepEqual(collectRows(await archive(restored)), collectRows(text));
+
+    const transferred = await h.post('followups/collect-assignment', { ...assignment, run_id: pending.id, assignee_id: other.id });
+    await h.post(inboxPath + pendingAssignment.id, pendingAnswer, cookie, 404);
+    assert.equal((await h.get(inboxPath + transferred.id, other.cookie)).status, 'waiting');
+    await h.post('workflow-runs/' + pending.id + '/cancel');
+    assert.deepEqual(await h.get(inboxPath + transferred.id, other.cookie), { status: 'closed' });
+    assert.deepEqual(await h.post(inboxPath + transferred.id, pendingAnswer, other.cookie), { status: 'closed', answer_ignored: true });
+
+    const takeover = await startRun(h, w, {});
+    const taken = await h.post('followups/collect-assignment', { ...assignment, run_id: takeover.id });
+    const ownerAnswer = { path: 'ask', digest: takeover.waits[0].proposal_digest, edits: answers };
+    const ownerCompleted = await h.post('workflow-runs/' + takeover.id + '/approve', ownerAnswer);
+    assert.equal(ownerCompleted.status, 'succeeded');
+    assert.deepEqual(await h.post(inboxPath + taken.id, ownerAnswer, cookie), { status: 'closed', answer_ignored: true });
+    assert.equal(edge.requests.length, 2);
+
     await h.send('/auth/operator/status', { operatorId: member.id, status: 'inactive' }, h.owner);
     const removed = await h.post('data/erase', { operator_id: member.id, confirm: 'ERASE' });
     const redacted = await h.get('workflow-runs/' + run.id);
     assert.equal(redacted.waits[0].resolution.reviewer, removed.label);
     assert.equal(stepOf(redacted, 'ask').output.answered_by, removed.label);
     assert.deepEqual(stepOf(redacted, 'ask').output.answers, collected.answers);
+    assert.ok((await h.get('audit?kind=run&id=' + run.id)).some(event =>
+      event.action === 'collect.assign' && event.detail.assignee_id === removed.label && event.detail.path === 'ask'));
     assert.ok(!(await archive(h)).includes(member.id));
-    await h.post('workflow-runs/' + pending.id + '/cancel');
     await h.post('workflows/' + w.id + '/pause');
+    await h.post('data/erase', { workflow_run_id: pending.id, confirm: 'ERASE' });
+    await h.get(inboxPath + transferred.id, other.cookie, 404);
     await h.post('data/erase', { workflow_run_id: run.id, confirm: 'ERASE' });
     await h.get('workflow-runs/' + run.id, h.owner, 404);
   } finally { await restored?.close(); await h.close(); }

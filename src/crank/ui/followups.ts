@@ -58,8 +58,7 @@ export function collectRequestPanel(assignmentId: string, request: CollectReques
 export function collectAssignmentForm(runId: string, wait: { path: string; assignee_id?: string }, people: { id: string; displayName: string }[]): string {
  if (!people.length && !wait.assignee_id) return '<p class="muted">Invite a teammate from <a href="/app/access">Access</a> to assign this data request.</p>'
  const options = people.map(person => `<option value="${esc(person.id)}"${person.id === wait.assignee_id ? ' selected' : ''}>${esc(person.displayName)}</option>`).join('')
- const unavailable = wait.assignee_id && !people.some(person => person.id === wait.assignee_id)
  return `<form method="post" action="/app/action" class="decision">${hidden('path','/api/crank/followups/collect-assignment')}${hidden('return_to',`/app/workflow-runs/${runId}`)}${hidden('run_id',runId)}${hidden('step_path',wait.path)}
- <label>Assign data request to<select name="assignee_id"><option value="">Owner only</option>${unavailable ? '<option value="" selected disabled>Previously assigned member</option>' : ''}${options}</select></label>
+ <label>Assign data request to<select name="assignee_id"><option value="">Owner only</option>${options}</select></label>
  <button class="btn btn-secondary">Save assignment</button></form>`
 }
