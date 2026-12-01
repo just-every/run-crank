@@ -1,0 +1,75 @@
+{
+  "name": "Stock transfer requests",
+  "description": "Record bottle transfers. The owner reviews requests for a case or more before staff move stock.",
+  "folder": "Venue operations",
+  "graph": {
+    "trigger": {
+      "type": "manual",
+      "name": "Request a stock transfer",
+      "input_choices": {
+        "venue": {
+          "label": "Sending venue",
+          "options": [
+            { "value": "fitzroy", "label": "Fitzroy" },
+            { "value": "carlton", "label": "Carlton" }
+          ]
+        }
+      }
+    },
+    "settings": {
+      "timezone": "Australia/Melbourne",
+      "waiting_runs": "cancel_on_new_version",
+      "run_columns": [
+        { "label": "Sending venue", "value": "{{trigger.input.venue}}" }
+      ]
+    },
+    "steps": [
+      {
+        "id": "positive_quantity",
+        "type": "filter",
+        "name": "Require a positive quantity",
+        "when": [[{ "field": "trigger.input.bottles", "op": "number.gte", "value": 1 }]]
+      },
+      {
+        "id": "transfer_size",
+        "type": "paths",
+        "name": "Review a case or more",
+        "mode": "exclusive",
+        "branches": [
+          {
+            "id": "case_review",
+            "when": [[{ "field": "trigger.input.bottles", "op": "number.gte", "value": 12 }]],
+            "steps": [
+              {
+                "id": "owner_review",
+                "type": "approval",
+                "name": "Approve stock transfer",
+                "instructions": "Confirm there is enough stock left for bottle-shop and by-the-glass service at the sending venue.",
+                "on_reject": "stop",
+                "input": {
+                  "venue": "{{trigger.input.venue}}",
+                  "wine": "{{trigger.input.wine}}",
+                  "bottles": "{{trigger.input.bottles}}"
+                }
+              }
+            ]
+          }
+        ],
+        "fallback": {
+          "steps": [
+            {
+              "id": "record_small_transfer",
+              "type": "map",
+              "name": "Record routine transfer",
+              "input": {
+                "venue": "{{trigger.input.venue}}",
+                "wine": "{{trigger.input.wine}}",
+                "bottles": "{{trigger.input.bottles}}"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -203,12 +203,16 @@
       "sha256": "9ac48fcb012791604e951870431e713721443b9f66dcda44f075da296173b191",
       "executable": false
     },
+    "docs/ADAPTING.md": {
+      "sha256": "f0c613f2f6260689a02c96eb04cecbad6506a66c35e7f2fa710e8224669eb974",
+      "executable": false
+    },
     "docs/AGENT-DOOR.md": {
       "sha256": "18362a38fa553bb42bf92d639c81b3af5b339ea165a0540311a590955559a4f7",
       "executable": false
     },
     "docs/API.md": {
-      "sha256": "0ebcd4a428b1c03e98148f124d2c3dbdda6e096e2fa97c89677fbf3d7ec2223a",
+      "sha256": "1c6d815f54f87adb91d517bd35313540073da499b290cbeae9901bf4c7316c49",
       "executable": false
     },
     "docs/APP-TRIGGERS.md": {
@@ -268,7 +272,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "24dffd7b2c772457645ab95931c17adf285d6157f89b103ef4eb683bc6bb2b98",
+      "sha256": "87e9330a1197a900e6509f77876d6c695fd09f738d5da5d3215d0f841c2f8080",
       "executable": false
     },
     "docs/SOURCES.md": {
@@ -1203,6 +1207,18 @@
       "sha256": "d7d81b0f1d6535c6ed3a9956b7fb22b6560a4768a6e93cd44c1d90f5378ddaad",
       "executable": false
     },
+    "examples/harbour-and-vine/branding.patch": {
+      "sha256": "683d115dcab7edd13c9cfe46cf9e0c08d0f14b30497073c721b607a6904ba37c",
+      "executable": false
+    },
+    "examples/harbour-and-vine/README.md": {
+      "sha256": "2bc60455ebdfb66ea1dcebbb0ccc2d73874d36753c4473f4edff236967f65b59",
+      "executable": false
+    },
+    "examples/harbour-and-vine/stock-transfer.json": {
+      "sha256": "34f84a64389c71fe8f885a7ee32f779193fff438936b9a387873197964c68d6c",
+      "executable": false
+    },
     "examples/inbox/server.mjs": {
       "sha256": "d3da1e6172fdfd858486a9ddc9ac72702e3b58af2069ba3ffd75f6777d06ec0a",
       "executable": false
@@ -2048,7 +2064,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "17ee4f7ea9911d082d8596caaf6a5e68878712d13dbbd5a7df997d336db3a9f6",
+      "sha256": "fe6477c0c887267aad9c3ada5be90d988e40305766c6a57077761eea9b23fb1b",
       "executable": false
     },
     "RELEASE.json": {
@@ -3964,7 +3980,7 @@
       "executable": false
     },
     "src/crank/triggers/definition.ts": {
-      "sha256": "5b046d26ccd8baa11f34c45338f1bbbdcaf7e0063fca8a9524768ae8088e65fd",
+      "sha256": "1752333641993cc669536327e46dc6f5451721e6758e58b0283c2ce27b529e9e",
       "executable": false
     },
     "src/crank/triggers/email-mime.ts": {
@@ -4009,6 +4025,10 @@
     },
     "src/crank/triggers/list-sources.ts": {
       "sha256": "76bf22dc2eaffd25e377ef91adc1266c40af2a2aa5e8576e26eee92c4a8cc2aa",
+      "executable": false
+    },
+    "src/crank/triggers/manual.ts": {
+      "sha256": "41c4454fa217f2e0a92a8aa7cdd4bdb1148c6a83b921f48a2b29ffbdb41eacbf",
       "executable": false
     },
     "src/crank/triggers/orbit-source.ts": {
@@ -4100,7 +4120,7 @@
       "executable": false
     },
     "src/crank/ui/editor/index.ts": {
-      "sha256": "b3b7805d95346b6406189122a3ea8c4d31a5c1ea170af3eca699335859a08801",
+      "sha256": "73c34bd332651ba16d3affe98c4234c29bc601e81bc0fa0629eb67572a06c706",
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
@@ -4160,7 +4180,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "c28fd52613186820116519b33fa952f8b28afaba4e71d890f13bdda7b2056c46",
+      "sha256": "eddacd215ef3ef34fe504a58473fdc4d575d5951a2b1a0e1666cfd7669ae8264",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4304,7 +4324,7 @@
       "executable": false
     },
     "src/crank/workflows/runs.ts": {
-      "sha256": "4f3f3f23cea1f0dd35ee0d2f42e8fd8e8498f90f4a5ccfdd388a2d19db608323",
+      "sha256": "36efe4f374fca92cc5847e81f439c08d335a0d896b8ec7eb2a415cccb1195a87",
       "executable": false
     },
     "src/crank/workflows/sample-schema.ts": {
@@ -7100,7 +7120,7 @@
       "executable": false
     },
     "tests/app.test.mjs": {
-      "sha256": "71593df569ee6a5065fecaadfb398b720df3f411153452f95387a53f8012b09c",
+      "sha256": "66684ec58c5490c1e95d1369e371d307327048487136b064d6b0b812fa85813c",
       "executable": false
     },
     "tests/authoring-browser.mjs": {
