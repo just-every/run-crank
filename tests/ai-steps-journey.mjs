@@ -279,13 +279,13 @@ export async function aiSummarizeJourney() {
   const text = 'Please reorder 40 cases of our kraft mailers. We need them by Friday.';
   const reply = localSummaryReply(summary);
   const fake = fakeEdge(), requests = [];
-  let response = reply, redirect = false, restored;
+  let response = reply, status = 200, redirect = false, restored;
   fake.routes.set('summary-sink.example', () => jsonResponse({ received: true }, 201));
   const edge = async request => {
     if (new URL(request.url).origin !== new URL(local).origin) return fake.edge(request);
     requests.push({ url: request.url, method: request.method, authorization: request.headers.get('authorization'),
       cookie: request.headers.get('cookie'), body: await request.json() });
-    return redirect ? new Response(null, { status: 307, headers: { location: 'https://summary-sink.example/redirect' } }) : jsonResponse(response);
+    return redirect ? new Response(null, { status: 307, headers: { location: 'https://summary-sink.example/redirect' } }) : jsonResponse(response, status);
   };
   const h = await harness('http://127.0.0.1:9', { edge, bindings: { CRANK_LOCAL_MODEL_ENABLED: 'true' } });
   try {
@@ -324,7 +324,9 @@ export async function aiSummarizeJourney() {
     const retained = await h.get(runPath), record = stepOf(retained, summarize.id);
     assert.equal(record.output.summary, summary);
     assert.equal(record.trace.model, model);
+    assert.deepEqual(record.trace.input_types, ['text']);
     assert.deepEqual(record.trace.usage, { input_tokens: 52, output_tokens: 18, total_tokens: 70 });
+    assert.deepEqual(record.trace.costs, { provider_reported_usd: null, status: 'not reported' });
     assert.equal(retained.attempts.find(a => a.path === summarize.id).destination_origin, new URL(local).origin);
     assert.equal(stepOf(retained, respond.id).output.body, summary);
     assert.deepEqual(fake.to('summary-sink.example').map(r => JSON.parse(r.body)), [{ summary }]);
@@ -356,6 +358,7 @@ export async function aiSummarizeJourney() {
       const failed = await startRun(h, w, { order: { note: text } });
       assert.equal(failed.status, 'failed', JSON.stringify(override));
       assert.match(stepOf(failed, summarize.id).error.message, /invalid structured output/);
+      if (override.model) assert.equal(stepOf(failed, summarize.id).trace.usage, null);
       assert.equal(stepOf(failed, respond.id), undefined);
       assert.equal(stepOf(failed, 'post'), undefined);
       assert.equal(fake.to('summary-sink.example').length, 1);
@@ -365,6 +368,21 @@ export async function aiSummarizeJourney() {
     }
     const unsupported = await startRun(h, w, { order: { note: { file_id: 'example' } } });
     assert.match(unsupported.error.message, /model input unsupported/);
+    response = reply;
+    status = 429;
+    const throttled = await startRun(h, w, { order: { note: text } });
+    assert.equal(throttled.error.category, 'rate_limit');
+    assert.equal(throttled.attempts.length, 1);
+    assert.equal(stepOf(throttled, summarize.id).trace.usage, null);
+    status = 503;
+    const unavailable = await startRun(h, w, { order: { note: text } });
+    assert.equal(stepOf(unavailable, summarize.id).status, 'uncertain');
+    assert.equal(unavailable.attempts.length, 1);
+    assert.equal(stepOf(unavailable, 'post'), undefined);
+    const unavailableReplay = await h.get('workflow-runs/' + unavailable.id + '/replay');
+    assert.deepEqual(unavailableReplay.eligible, []);
+    assert.equal(unavailableReplay.uncertain[0].path, summarize.id);
+    status = 200;
     redirect = true;
     const redirected = await startRun(h, w, { order: { note: text } });
     assert.match(redirected.error.message, /local model returned HTTP 307/);
@@ -374,13 +392,44 @@ export async function aiSummarizeJourney() {
       { id: 'http', type: 'http', input: { method: 'POST', url: local, body: { text } } },
     ] });
     assert.equal((await startRun(h, direct, {})).error.category, 'egress');
-    const totalRequests = 2 + invalid.length;
+
+    const loop = {
+      id: 'orders', type: 'loop', max_items: 2, concurrency: 1, order: 'input', empty: 'error', item_errors: 'stop',
+      input: { items: [text, text] }, result: { $ref: reference },
+      steps: [{ id: 'route', type: 'paths', mode: 'exclusive', branches: [
+        { id: 'summaries', when: [[{ field: 'run.id', op: 'exists' }]], steps: [graph.steps[0]] },
+      ] }],
+    };
+    const loopGraph = { trigger: { type: 'manual' }, steps: [loop, graph.steps.at(-1)] };
+    for (const options of [{ item_errors: 'continue' }, { concurrency: 2 }]) {
+      const unsafe = { ...loopGraph, steps: [{ ...loop, ...options }, graph.steps.at(-1)] };
+      const refused = await h.send('/api/crank/workflows', { name: 'Unsafe summary loop', graph: unsafe }, h.owner);
+      assert.equal(refused.status, 422, refused.text);
+      assert.match(refused.text, /Summarize requires enclosing loops to run one item at a time and stop on item errors/);
+    }
+    redirect = false;
+    response = { ...reply, ...invalid[0] };
+    const safeLoop = await publish(h, 'Stop the summary loop', loopGraph);
+    const loopFailure = await startRun(h, safeLoop, { order: { note: text } });
+    assert.equal(loopFailure.status, 'failed');
+    assert.match(loopFailure.error.message, /invalid structured output/);
+    assert.equal(stepOf(loopFailure, 'post'), undefined);
+    assert.equal(fake.to('summary-sink.example').length, 1);
+    const totalRequests = 5 + invalid.length;
     assert.equal(requests.length, totalRequests);
 
     const exported = await archive(h);
     assert.ok(!exported.includes('synthetic malformed output'));
     restored = await harness('http://127.0.0.1:9', { edge });
     await restored.post('data/restore', { archive: exported, confirm: 'RESTORE' });
+    const sourceRows = inventory(exported), sourceSet = new Set(sourceRows);
+    const restoredRows = inventory(await archive(restored));
+    const additions = restoredRows.filter(row => !sourceSet.has(row));
+    assert.equal(additions.length, 1);
+    const receipt = JSON.parse(additions[0]);
+    assert.equal(receipt.table, 'crank_audit');
+    assert.equal(receipt.row.action, 'data.restore');
+    assert.deepEqual(restoredRows.filter(row => row !== additions[0]), sourceRows, 'all portable Summarize records round-trip');
     assert.deepEqual(stepOf(await restored.get(runPath), summarize.id), record);
     const inactive = await restored.get(api);
     assert.equal(inactive.status, 'paused');
@@ -388,6 +437,12 @@ export async function aiSummarizeJourney() {
     assert.equal(publishRefused.status, 422, publishRefused.text);
     assert.match(publishRefused.text, /enable local Ollama/);
     assert.equal(requests.length, totalRequests, 'restore carries no local model authority');
+
+    await h.post(api + '/pause');
+    await h.post('data/erase', { workflow_run_id: good.id, confirm: 'ERASE' });
+    await h.get(runPath, h.owner, 404);
+    const erased = await archive(h);
+    assert.ok(!erased.includes(summary), 'run erasure removes the summary from portable records');
   } finally {
     await restored?.close();
     await h.close();

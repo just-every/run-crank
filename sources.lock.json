@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "318f0cecd589475388fe8d667a389939607ea05d36b03528117f58fa1bec7650",
+      "sha256": "b08f2622d62819e5e6ae6221e4c2eb9830cdc243a50a403e6518838644aa817a",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "db3dc7e28b2aad5cae3380337263efcf492fa56b18933d3f1b0347673f62e962",
+      "sha256": "4fc170adafe2c00df60c12f58108d79699c097a4d91bb1c7589d22f59be86846",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "1204d16087b707b77dff03d805ed8eaa06bb011ec45c9f0e6faa40f0337c98b4",
+      "sha256": "36756c6764ae2a14481ab2055a07e809792167dc32ba9a82b9c3db2e5908a2a1",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "ac0e1f66922d5280f45a0d867124c1192f2a551493c88379a3a825745c8800b0",
+      "sha256": "1a9a59619fe8daf96a8b2b60af21c20822e528bd9911a2d20638457aa2d4ee02",
       "executable": false
     },
     "scripts/archive-migrations.d.mts": {
@@ -3436,7 +3436,7 @@
       "executable": false
     },
     "src/crank/engine/graph.ts": {
-      "sha256": "117464e94b3e67e1a5ebc3ce8ab4290a2e909b9a5599795b29622c5f3b776564",
+      "sha256": "4a517b0ffb568ae95f77729252085b88683cafc36ccb8336b884d1bf9c7dea0f",
       "executable": false
     },
     "src/crank/engine/input-schema.ts": {
@@ -3476,7 +3476,7 @@
       "executable": false
     },
     "src/crank/engine/steps/ai.ts": {
-      "sha256": "9fad6320d0c73cc21386bcaf3d0aeb8ed1f977661a81a1792d3274154516f2af",
+      "sha256": "1c3e84b2c53d5b6ee9e31c5b9ffb544f18930cc57560f91fbbf5010bc52a41f0",
       "executable": false
     },
     "src/crank/engine/steps/collect.ts": {
@@ -7068,7 +7068,7 @@
       "executable": false
     },
     "tests/ai-steps-journey.mjs": {
-      "sha256": "40d33c2f479050e14c6af226453479bdaa7b073f07d78a50ee2d17855cb031e3",
+      "sha256": "c5bc2e395a6cd295b166eec3378e4eac0ccf1ed4c2cf92ac34c34ca0e722a750",
       "executable": false
     },
     "tests/airtable-poll-journey.mjs": {

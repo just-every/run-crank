@@ -42,7 +42,7 @@ export function validateGraph(value: unknown): Validation {
   if (typeof value.trigger.connection_id === 'string') declared.connections.push(value.trigger.connection_id)
   if (typeof value.trigger.signing_connection_id === 'string') declared.connections.push(value.trigger.signing_connection_id)
   if (isObject(value.trigger.header_auth) && typeof value.trigger.header_auth.connection_id === 'string') declared.connections.push(value.trigger.header_auth.connection_id)
-  const walk = (steps: unknown[], prefix: string, depth: number, expansion = 1) => {
+  const walk = (steps: unknown[], prefix: string, depth: number, expansion = 1, loopCanContinue = false) => {
     steps.forEach((raw, index) => {
       if (!isObject(raw) || typeof raw.id !== 'string' || typeof raw.type !== 'string') throw new StepError('validation', `${prefix || 'steps'}[${index}] needs an id and a type`)
       const step = raw as Step
@@ -61,17 +61,20 @@ export function validateGraph(value: unknown): Validation {
         if (depth > PATH_LIMITS.depth) throw new StepError('validation', `Loops and paths nest at most ${PATH_LIMITS.depth} levels`)
         validateLoop(step)
         declared.steps.push({ path, id: step.id, type: step.type })
-        walk(step.steps as unknown[], `${path}/items/*/`, depth + 1, expansion * Number(step.max_items))
+        const canContinue = loopCanContinue || step.item_errors === 'continue' || step.concurrency !== 1
+        walk(step.steps as unknown[], `${path}/items/*/`, depth + 1, expansion * Number(step.max_items), canContinue)
         return
       }
       if (step.type === 'paths') {
         validatePaths(step, depth, warnings)
         declared.steps.push({ path, id: step.id, type: step.type })
-        for (const branch of branchesOf(step)) walk(branch.steps, `${path}/${branch.id}/`, depth + 1, expansion)
+        for (const branch of branchesOf(step)) walk(branch.steps, `${path}/${branch.id}/`, depth + 1, expansion, loopCanContinue)
         return
       }
       const type = STEP_TYPES[step.type]
       if (!type) throw new StepError('validation', `Step ${step.id}: unknown type ${step.type}`)
+      if (step.type === 'ai.summarize' && loopCanContinue)
+        throw new StepError('validation', `Step ${step.id}: Summarize requires enclosing loops to run one item at a time and stop on item errors`)
       if (step.input !== undefined && !isObject(step.input)) throw new StepError('validation', `Step ${step.id}: input must be an object of mapped fields`)
       if (type.connection === 'required' && typeof step.connection_id !== 'string') throw new StepError('validation', `Step ${step.id}: choose a connection`)
       if (step.connection_id !== undefined) {

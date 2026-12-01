@@ -268,15 +268,18 @@ model, for example with `ollama pull qwen2.5:3b`. In this checkout's private
 In a manual workflow, choose **Add step** → **Summarize**. Set the installed
 model tag and map a text field, such as `trigger.input.text`. Later steps can
 select **Summarize · summary** in the named field picker or reference
-`{{steps.<step_id>.summary}}` in the graph. Publish the workflow, then use
-**Run now** with input such as `{"text":"Please reorder 40 cases of mailers."}`.
+`{{steps.<step_id>.summary}}` in the graph. Save the owner estimate, including
+your local model cost assumption, and publish the workflow. Use **Run now**
+with input such as `{"text":"Please reorder 40 cases of mailers."}`.
 The run shows the summary, model tag and Ollama's input and output token counts.
 
 The step accepts up to 4,096 UTF-8 bytes of text, requests up to 512 output
 tokens and gives inference up to 30 seconds. Keep the model ready if loading
 it takes longer. Invalid output fails the step before its downstream actions.
-The local service receives the mapped text without credentials. Your Ollama
-configuration controls service logging, retention and operating costs.
+Enclosing loops must run one item at a time and stop on item errors. The local
+service receives the mapped text without credentials. Your Ollama configuration
+controls service logging and retention. Ollama does not report a USD charge to
+Crank. The owner estimate accounts for local operating costs.
 
 ## The front door (opt-in)
 

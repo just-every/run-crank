@@ -157,14 +157,15 @@ function summaryText(value: unknown): string {
 async function sanitizeSummary(response: BoundedResponse, model: string): Promise<BoundedResponse> {
   const wire = parseModelObject(utf8(response.bytes))
   const input = wire?.prompt_eval_count, output = wire?.eval_count
-  const usage = integer(input, 1, 1000000) && integer(output, 1, 1000000)
+  const recognized = response.status === 200 && wire?.model === model
+  const usage = recognized && integer(input, 1, 1000000) && integer(output, 1, 1000000)
     ? { input_tokens: Number(input), output_tokens: Number(output), total_tokens: Number(input) + Number(output) }
     : null
   const message = isObject(wire?.message) ? wire.message : null
   const result = typeof message?.content === 'string' ? parseModelObject(message.content) : null
   const tools = message?.tool_calls
   const noTools = tools === undefined || Array.isArray(tools) && tools.length === 0
-  const summary = response.status === 200 && wire?.model === model && wire.done === true && wire.done_reason === 'stop'
+  const summary = recognized && wire.done === true && wire.done_reason === 'stop'
     && message?.role === 'assistant' && noTools && result && Object.keys(result).length === 1
     && typeof result.summary === 'string' && bytes(result.summary).length <= SUMMARIZER.textBytes
     && usage && usage.input_tokens <= SUMMARIZER.inputTokens && usage.output_tokens <= SUMMARIZER.outputTokens
@@ -198,7 +199,10 @@ export const aiSummarize: StepType = {
     if (ctx.env.CRANK_LOCAL_MODEL_ENABLED !== 'true')
       throw invalidSummary('the installation owner must enable the local Ollama service')
     const text = summaryText(ctx.input.text), model = String(step.model)
-    const provenance = { provider: 'Ollama', model, endpoint: LOCAL_MODEL_ENDPOINT, operation_key: ctx.operationKey }
+    const provenance = {
+      provider: 'Ollama', model, endpoint: LOCAL_MODEL_ENDPOINT, operation_key: ctx.operationKey,
+      input_types: ['text'], costs: { provider_reported_usd: null, status: 'not reported' },
+    }
     const request = {
       url: new URL(LOCAL_MODEL_ENDPOINT), method: 'POST', headers: new Headers(), localModel: true as const,
       body: bytes(JSON.stringify({
@@ -222,6 +226,8 @@ export const aiSummarize: StepType = {
     }
     const result = JSON.parse(utf8(response.bytes))
     const trace = { ...provenance, usage: result.usage }
+    if (response.status >= 500) throw new StepError('uncertain', `Summarize: local model returned HTTP ${response.status}; verify the service before starting another run`, { uncertain: true, trace })
+    if (response.status === 429) throw new StepError('rate_limit', 'Summarize: local model returned HTTP 429; start a new run when the service has capacity', { trace })
     if (response.status !== 200) throw new StepError('provider', `Summarize: local model returned HTTP ${response.status}`, { trace })
     if (result.summary === null) throw new StepError('validation', 'Summarize: local model returned invalid structured output, model identity or token usage', { trace })
     return { status: 'succeeded', output: { summary: result.summary, provenance: trace }, trace }
