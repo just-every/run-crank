@@ -211,12 +211,12 @@ export function workatoRefusal(error: unknown) {
 export function workatoSource(env: ImportTargetEnv, ownerId: string): ImportDoorSource {
   return {
     parse(value) {
-      const row = object(value)
+      const row = object(value), payload = object(row?.payload)
       if (!row || !only(row, ['kind', 'sourceId', 'payload']) ||
         (row.kind !== 'workato-recipe' && row.kind !== 'workato-asset') ||
-        !plainText(row.sourceId, 300) || !object(row.payload))
+        !plainText(row.sourceId, 300) || !payload)
         throw new Error('Invalid Workato package projection')
-      return { kind: row.kind, sourceId: row.sourceId, payload: row.payload! }
+      return { kind: row.kind, sourceId: row.sourceId, payload }
     },
     mapping: { version: 'crank-workato-rlcm-v1', map(record): MappingResult {
       const value = object(record.payload)!
@@ -229,7 +229,7 @@ export function workatoSource(env: ImportTargetEnv, ownerId: string): ImportDoor
         value.actions.length > MAX_ACTIONS)
         return report('Review the Workato recipe settings manually.')
       try {
-        const steps = value.actions.map((raw, index) => {
+        const steps = value.actions.map((raw, index): Json => {
           const action = object(raw), id = `workato_${index + 1}`
           if (action?.kind === 'variables') {
             const defaults = object(action.defaults)
@@ -246,10 +246,10 @@ export function workatoSource(env: ImportTargetEnv, ownerId: string): ImportDoor
           }
           return manual('Convert the unsupported action manually.')
         })
-        const graph: Json = JSON.parse(JSON.stringify({
+        const graph: Json = {
           trigger: { type: 'schedule', at: value.at, timezone: value.timezone, missed: 'skip' },
           settings: { max_concurrency: value.concurrency }, steps,
-        }))
+        }
         validateGraph(graph)
         return {
           effects: [{ targetKind: 'workflow', targetId: `import-${sha256(canonicalJson(['workato', record.sourceId]))}`,

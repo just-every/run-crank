@@ -16,18 +16,26 @@ async function door(call: Call, action: string, input: unknown) {
 }
 
 /** A source already imported plans as a reviewed catch-up of that history. */
-export async function uploadAndPlan(call: Call, source: string, name = 'n8n-workflows.json') {
-  try { return await upload(call, source, name, false) }
-  catch (error) { if (error instanceof DoorRefusal && error.body?.error === 'catchup_required') return upload(call, source, name, true); throw error }
+export async function uploadAndPlan(call: Call, source: string, {
+  name = 'n8n-workflows.json', preferCatchup = false,
+}: { name?: string; preferCatchup?: boolean } = {}) {
+  const uploadId = await upload(call, source, name)
+  const plan = (compare: boolean) => door(call, 'plan', { uploadId, ...(compare ? { catchup: true } : {}) })
+  try { return await plan(preferCatchup) }
+  catch (error) {
+    const retry = preferCatchup ? 'catchup_requires_baseline' : 'catchup_required'
+    if (error instanceof DoorRefusal && error.body?.error === retry) return plan(!preferCatchup)
+    throw error
+  }
 }
-async function upload(call: Call, source: string, name: string, catchup: boolean) {
+async function upload(call: Call, source: string, name: string) {
   const bytes = new TextEncoder().encode(source), totalChunks = Math.max(1, Math.ceil(bytes.length / CHUNK)), bundleSha256 = await hex(bytes)
   let uploadId: string | undefined
   for (let index = 0; index < totalChunks; index++) {
     const chunk = bytes.subarray(index * CHUNK, (index + 1) * CHUNK)
     uploadId = (await door(call, 'uploads', { ...(uploadId ? { uploadId } : {}), name, bundleSha256, totalBytes: bytes.length, totalChunks, index, chunkSha256: await hex(chunk), base64: base64(chunk) })).uploadId
   }
-  return door(call, 'plan', { uploadId, ...(catchup ? { catchup } : {}) })
+  return uploadId
 }
 
 /** Repeat bounded calls until the job reaches `state`. */

@@ -40,6 +40,11 @@ export async function workatoUpload(request: Request): Promise<string> {
     throw new DoorRefusal(400, { error: 'Choose one Workato package ZIP.' })
   }
   if (file.size > WORKATO_MAX_BYTES) throw new DoorRefusal(413, { error: 'Choose a Workato ZIP of at most 128 KiB.' })
-  try { return JSON.stringify(await readWorkatoPackage(new Uint8Array(await file.arrayBuffer()))) }
+  let source: string
+  try { source = JSON.stringify(await readWorkatoPackage(new Uint8Array(await file.arrayBuffer()))) }
   catch (error) { throw new DoorRefusal(422, { error: workatoRefusal(error) }) }
+  if (new TextEncoder().encode(source).byteLength > WORKATO_MAX_BYTES) {
+    throw new DoorRefusal(413, { error: 'The extracted recipes are too large. Export a smaller Workato package.' })
+  }
+  return source
 }

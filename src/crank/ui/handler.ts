@@ -119,7 +119,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         requireOwner(actor)
         try {
           const source = await workatoUpload(request)
-          const plan = await uploadAndPlan((path, input) => call(path, input, 'workato'), source, 'workato-recipes.json')
+          const plan = await uploadAndPlan((path, input) => call(path, input, 'workato'), source, { name: 'workato-recipes.json', preferCatchup: true })
           return page('Import preview', previewView(plan, 'workato'))
         } catch (error) {
           if (!(error instanceof DoorRefusal)) throw error

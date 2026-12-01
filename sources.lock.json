@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "de18f5b9811482acc437cc08c9fe5c65119d3df84f77c619110fbf473ab8021c",
+      "sha256": "21b0043244b587f7a294831a7ec36d58d10d4eb1eab7a40313e18e21208c660d",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -4160,7 +4160,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "aa5f3cf073981656248841c523202b1ad58783aab562f648b5f10893dc982927",
+      "sha256": "29797316715a44ef077c258c4742937ff2fc66f10da80c8003cb0395852b073e",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4176,11 +4176,11 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "e01f68e759dde174c21b0b7f9d6731b553430ac26d253265bc1961469d98f4cd",
+      "sha256": "2828fd5ff23cf706f91bb9c80b78d9b4e6aebcef365ef72997eb3d54dc96e097",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
-      "sha256": "8e4d7a25fb2ded2dd39baa798771506a1d665ad851fca3529c85c404d1658e71",
+      "sha256": "014b5e3fcba84b8b261ad57e43dd5b3e11200df0c07bd11686bb2c14e94f98db",
       "executable": false
     },
     "src/crank/ui/navigation.ts": {
@@ -4252,7 +4252,7 @@
       "executable": false
     },
     "src/crank/ui/workato-move-in.ts": {
-      "sha256": "0db63eec6709daf3bf92f5eca43165bc08cbb1d299eb3ea1ba7f2d39f4ab466a",
+      "sha256": "6ae5fb9b7f546080ded6ca03cbd7111182123e7e1a45dd16b1b1f94e00fcf328",
       "executable": false
     },
     "src/crank/ui/workflow-data.ts": {
@@ -4264,7 +4264,7 @@
       "executable": false
     },
     "src/crank/workato.ts": {
-      "sha256": "3a5858bb6fe0b5d38af979da904b80d308e59753fe6d30f7e5e9383f9d233d74",
+      "sha256": "03d51993dea5f0fe6faf630d89408e166f3bb94a599e0abc2cfcfbf8d040e297",
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
@@ -7760,7 +7760,7 @@
       "executable": false
     },
     "tests/workato-import.test.mjs": {
-      "sha256": "80e39a281965d8ab3ca1520fefd11a983e0d241d6465b833a32795d89d4c3e04",
+      "sha256": "c1b00d13a28cc306f120fe6d6128e7cd39573ac1a0dd56b4f2c01bea026b1e20",
       "executable": false
     },
     "tests/worker.ts": {

@@ -7,8 +7,10 @@ const zip = await readFile(new URL('./fixtures/workato/operations.zip', import.m
 const receiver = 'https://receiver.example'
 
 async function submit(h, action, body, cookie = h.owner, origin = h.origin) {
+  const encoded = new Response(body)
   const response = await h.mf.dispatchFetch(h.origin + '/app/import/workato/' + action, {
-    method: 'POST', headers: { origin, cookie }, body, redirect: 'manual',
+    method: 'POST', headers: { origin, cookie, 'content-type': encoded.headers.get('content-type') },
+    body: await encoded.arrayBuffer(), redirect: 'manual',
   })
   return { status: response.status, body: await response.text() }
 }
@@ -49,7 +51,7 @@ test('Workato packages plan, apply, deduplicate and undo within the owner’s in
   assert.match(page.text, /Move from Workato/)
   assert.match(page.text, /enctype="multipart\/form-data"/)
   const broken = await submit(h, 'preview', upload(Buffer.from('not a zip')))
-  assert.equal(broken.status, 422)
+  assert.equal(broken.status, 422, broken.body.match(/<p class="notice">.*?<\/p>/)?.[0] ?? broken.body)
   assert.match(broken.body, /valid Workato Recipe lifecycle management ZIP/)
   const oversized = await submit(h, 'preview', upload(Buffer.alloc(128 * 1024 + 1)))
   assert.equal(oversized.status, 413)

@@ -528,3 +528,22 @@ schemas follow verbatim as `0032_import_custody_replace.sql`,
 `0033_import_erasure_progress.sql` and `0034_import_door.sql`.
 
 The copied file inventory is recorded in `base-copies.json`.
+
+## Move from Workato
+
+In Workato, open **Tools → Recipe lifecycle management → Export**. Build a
+package for your project and download the ZIP. In Crank, sign in as the owner
+and open **Move in → Move from Workato**. Choose the ZIP, select **Plan Workato
+import**, and review the plan before approving it. The ZIP can contain up to
+20 assets and be at most 128 KiB. [Workato’s package export guide](https://docs.workato.com/en/recipe-development-lifecycle/export.html)
+
+Crank creates inactive drafts for recipes with a daily, whole-minute Scheduler
+trigger and an explicit IANA timezone. It maps literal string variable defaults
+and unauthenticated JSON POST actions with absolute URLs on the installation’s
+declared receiver origin. It lists other recipes and package assets for manual
+conversion. Supported recipes can have up to 24 actions. Review and explicitly
+publish drafts to start their schedules.
+Re-uploading the same package keeps existing drafts. Crank uses the recipe ID
+when present and the ZIP entry path otherwise, so keep those paths stable when
+re-exporting. The test package is synthetic and follows Workato’s documented
+recipe shape. [Workato recipe JSON reference](https://github.com/workato-devs/recipe-skills/blob/main/skills/workato-recipes/fundamentals/recipe-structure.md)
