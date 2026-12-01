@@ -1,35 +1,20 @@
-# Foundation setup adapter
+# Crank setup adapter
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
+Crank's **Move in** screen at `/app/import` accepts supported external workflow
+exports. See [Importing](docs/IMPORTING.md) for the source formats and review
+workflow. Use [Advanced graph import](docs/ADAPTING.md#give-a-workflow-a-business-field)
+for a native Crank graph and [Backup and restore](docs/BACKUP-RESTORE.md) for
+an installation archive.
 
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
-
-First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
-Inside the checkout, the bare `rer setup` does the same. The public
-command's flags, effects, state handling and exits are defined in
-`SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
-onboarding package supplies the shared lifecycle used by the command adapter.
-It is not a separate first-party setup command.
+First-party setup runs through `rer setup`. From a fresh clone, run `rer dev`
+for the local trial, or run `rer install` and `rer setup --owner-email
+you@example.com` to choose the owner. See [Run it locally](RUN-LOCALLY.md) and
+the [command contract](SEED-COMMAND-CONTRACT.md). The onboarding package supplies
+the shared lifecycle used by the command adapter.
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+The Crank edition owns:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -37,14 +22,15 @@ The foundation edition owns:
   migration, start, health, owner, sign-in, deployment and portability behavior;
 - `scripts/installer/ui/seed.mjs` and its background artwork, which describe
   the product presentation for setup surfaces;
-- `src/branding.json`, which stores the app's actual name and color.
+- `src/branding.json`, which stores the installed name, accent colour and optional
+  Flows introduction. See [Adapt Crank](docs/ADAPTING.md#brand-the-installed-workspace).
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
-may prompt for it or accept the documented owner-email flag. Managed secrets
-are kept private. The branding hook writes application values before the real
-build; the owner-claim step uses the declared owner and setup-token fields.
-Keep setup defaults factual and do not infer owner identity or credentials.
+The manifest declares name and colour, the owner, managed installation secrets,
+mail provider settings and an optional identity provider. The local CLI may
+prompt for the owner email or accept the documented owner-email flag. Managed
+secrets stay private. The branding hook saves the application name and colour
+before the build and preserves the optional Flows introduction. The owner-claim step
+uses the declared owner and setup-token fields.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points
 to the same root manifest and declares the real internal targets: build,

@@ -18,8 +18,7 @@
   --rer-focus: #1667e0;
   --rer-link: #061943;
   --rer-radius: 16px;
-  --rer-accent: #011646;
-  --rer-accent-text: #ffffff;
+  /* The seed passes its installation accent to the shared frame renderers. */
   --rer-logo: url('/brand/mark.svg');
 }
 

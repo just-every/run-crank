@@ -99,7 +99,7 @@ button, input, select, textarea { font-family: inherit; }
 .rer-themed main:not(.crank) label { font-size: 14px; color: #21365f; }
 .rer-themed main:not(.crank) input:not([type=checkbox]) { min-height: 42px; border: 1px solid var(--app-field-edge); border-radius: 9px; background: #fcfdff; }
 .rer-themed main:not(.crank) input:not([type=checkbox]):focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--app-focus-ring); }
-.rer-themed main:not(.crank) button { min-height: 44px; border-radius: 11px; background: var(--navy); color: #fff; font-weight: 600; box-shadow: 0 10px 20px -14px rgba(1, 22, 70, .8); }
+.rer-themed main:not(.crank) button { min-height: 44px; border-radius: 11px; font-weight: 600; box-shadow: 0 10px 20px -14px rgba(1, 22, 70, .8); }
 .rer-themed main:not(.crank) dl { padding: 14px 0; border-block: 1px solid var(--line); margin-bottom: 22px; gap: 10px 24px; grid-template-columns: 100px minmax(0, 1fr); }
 .rer-themed main:not(.crank) dd { font-family: var(--font-mono); font-size: 13.5px; }
 @media (max-width: 600px) { .rer-themed body:has(>main:not(.crank)) { padding-top: 100px; } .rer-themed body:has(>main:not(.crank))::before, .rer-themed body:has(>main:not(.crank))::after { height: 60px; } .rer-themed main:not(.crank) { padding: 26px 20px; } .rer-themed main:not(.crank) h1 { font-size: 27px; } .rer-themed main:not(.crank) dl { grid-template-columns: 1fr; gap: 4px; } .rer-themed main:not(.crank) dd { margin-bottom: 10px; } }

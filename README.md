@@ -34,10 +34,19 @@ If a command times out, repeat it to resume. Stop with `rer dev --stop`.
 From an existing checkout, including a fork or branch, run `rer dev` in that
 checkout. If the automatic pnpm or Node download fails, follow the
 [pinned-tool recovery commands](RUN-LOCALLY.md#recover-a-pinned-tool-download).
+If setup claims the owner and then fails in a Linux container, see the
+[process reaper recovery](RUN-LOCALLY.md#recover-setup-in-a-linux-container-without-a-process-reaper).
 
 For an installation with your own owner email, run `npx -y @runeditrun/rer install just-every/run-crank`, then `rer setup --owner-email you@example.com` from the checkout before `rer dev`. `rer dev --login`
 uses an ordinary email sign-in link from the gated development outbox instead
 of dev identity. `rer dev --as admin` and `--as member` open local role personas.
+
+## Adapt Crank to your business
+
+Use the [adaptation guide](docs/ADAPTING.md) to set your installed brand, add a
+business field and change workflow rules. The
+[Saltmarsh Outdoor Co. example](examples/saltmarsh-outdoor/README.md) shows how
+an outdoor retailer can triage and review gear returns.
 
 ## Do the first jobs
 
@@ -54,16 +63,23 @@ Stop it with Ctrl-C. It is a local receiving app, not a hosted service or a
 replacement for your business apps.
 
 1. In Crank, create **Support follow-up**, source **Support desk**, destination
-   **Operations inbox**, URL `http://127.0.0.1:9051/events`. Select **Activate flow**.
-2. Expand **Prepare a run**. Use event ID `ticket-1042` and input
+   **Operations inbox**, URL `http://127.0.0.1:9051/events`. Select **Create draft
+   flow**. Follow **Review estimate and budget**, expand the four per-run estimates,
+   and save each component with `0` USD and the assumption `Local exercise with no
+   metered services`. Back in **Flows**, select **Activate flow**.
+2. In a separate browser profile, open the private link from `rer dev --as admin`.
+   The admin prepares the run so the owner can approve it. Expand **Prepare a
+   run**. Use event ID `ticket-1042` and input
    `{"customer":"Harbor Workshop","task":"Book a callback"}`. This manual
    preparation represents an event from your source; the authenticated webhook
    and agent commands below provide the automated source connection.
-3. Inspect the input and destination, then **Approve and deliver**. The run
+3. In the owner's browser profile, open **Runs**, inspect the input and
+   destination, then **Approve and deliver**. The run
    shows the decision and delivery attempt. Refresh the inbox to see one message.
    A second submission with the same event ID and body returns the existing run;
    changed input under that ID is refused.
-4. In the inbox, select **Pause receiving**. Prepare `ticket-1043`, then approve.
+4. In the inbox, select **Pause receiving**. Prepare `ticket-1043` as admin,
+   then approve as owner.
    Crank shows failed delivery. Resume the inbox, then select **Replay once** in
    Crank. Refresh the inbox: the event appears once. No second replay is available.
    Prepare another event and **Reject** it to leave a decision without delivery.
@@ -169,10 +185,16 @@ arbitrary n8n code. Destination credentials live only in deployment bindings.
 
 ## Development
 
-`rer verify` is the complete CI wall: build, typecheck, nine workflow HTTP tests,
-runtime smoke, real email-link sign-in and a static-site HTTP journey, followed by Base's built-app checks.
-Stop dev first. For a domain-only change run `pnpm run test:crank`.
-There are no tests during build or deploy. See [ACCEPTANCE.md](ACCEPTANCE.md),
+`rer verify` runs the full local verification plan and the shared RER checks.
+Stop dev first. The plan includes production and run-site builds, typecheck,
+first-party checks, HTTP tests and browser journeys. See
+[VERIFY-WORKFLOW.md](VERIFY-WORKFLOW.md#shared-build-and-assertions) for the
+selection and the separate gateway dependency install.
+For a quick pass, run `rer check --profile first-party` and
+`rer run typecheck`. For workflow UI and history changes, run
+`node --test --test-concurrency=1 tests/app.test.mjs` with the pinned Node after
+install. The wider domain suite is `rer run test:crank`.
+See [ACCEPTANCE.md](ACCEPTANCE.md),
 [source attribution](docs/SOURCES.md), and [the command contract](SEED-COMMAND-CONTRACT.md).
 Owner guides are published on the run site at `/docs` and kept in [docs/](docs/GETTING-STARTED.md). Build the static homepage, `/run` and guides with `rer build --site`.
 

@@ -54,7 +54,18 @@ Shard names are unique across both arrays. Each declares boolean `browser` and
 `hosted` fields plus nonempty shell commands; exactly one push shard is hosted.
 Unknown or malformed selections fail. Without `SEED_VERIFY_SHARD`, local
 `rer verify` retains the build and every command in both arrays. Stop managed
-servers before local verification as described in `RUN-LOCALLY.md`.
+servers before local verification as described in `RUN-LOCALLY.md`. From the
+checkout root, use the pinned Node to install the gateway package separately
+before running the full plan or gateway tests:
+
+```sh
+npm ci --prefix gateways/node --ignore-scripts
+rer verify
+```
+
+The gateway
+journeys start a separate Node CLI that needs the database drivers and SQL
+parser from the gateway's own lockfile.
 
 ## Full, light and reused coverage
 

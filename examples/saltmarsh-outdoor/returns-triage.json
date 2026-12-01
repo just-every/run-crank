@@ -1,0 +1,72 @@
+{
+  "trigger": {
+    "type": "manual",
+    "name": "Receive a gear return"
+  },
+  "settings": {
+    "timezone": "America/New_York",
+    "run_columns": [
+      { "label": "Return disposition", "value": "{{trigger.input.disposition}}" }
+    ]
+  },
+  "steps": [
+    {
+      "id": "valid_return",
+      "type": "filter",
+      "name": "Require a return ID and known disposition",
+      "when": [[
+        { "field": "trigger.input.return_id", "op": "not_empty" },
+        { "field": "trigger.input.disposition", "op": "text.in", "value": ["restock", "repair", "quarantine"] }
+      ]]
+    },
+    {
+      "id": "triage",
+      "type": "paths",
+      "name": "Send exceptions to the warehouse lead",
+      "mode": "exclusive",
+      "branches": [
+        {
+          "id": "restock",
+          "name": "Ready to restock",
+          "when": [[
+            { "field": "trigger.input.disposition", "op": "text.equals", "value": "restock" }
+          ]],
+          "steps": [
+            {
+              "id": "record_restock",
+              "type": "map",
+              "name": "Record the restock disposition",
+              "input": {
+                "return_id": "{{trigger.input.return_id}}",
+                "disposition": "{{trigger.input.disposition}}"
+              }
+            }
+          ]
+        }
+      ],
+      "fallback": {
+        "steps": [
+          {
+            "id": "warehouse_review",
+            "type": "approval",
+            "name": "Review repair or quarantine",
+            "instructions": "Check the item against the condition notes before authorizing the repair or quarantine disposition.",
+            "input": {
+              "return_id": "{{trigger.input.return_id}}",
+              "disposition": "{{trigger.input.disposition}}"
+            }
+          },
+          {
+            "id": "record_exception",
+            "type": "map",
+            "name": "Record the approved disposition",
+            "input": {
+              "return_id": "{{trigger.input.return_id}}",
+              "disposition": "{{trigger.input.disposition}}"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

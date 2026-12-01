@@ -1,5 +1,6 @@
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { harness } from './harness.mjs';
 import { fakeEdge, jsonResponse, publish, startRun } from './kit.mjs';
 
@@ -42,6 +43,50 @@ test('the flow editor shows the steps and runs; an approval decided from its for
   assert.ok((await page(`/app/workflow-runs/${run.id}`)).includes('Order summary'), 'the run page lists its steps');
 });
 
+
+test('the Saltmarsh example carries return disposition from intake to history, search and archive', async () => {
+  // Complete setup if this runs in isolation with --test-name-pattern.
+  await form({ confirm: 'yes' }, '/setup');
+  const graph = await readFile(new URL('../examples/saltmarsh-outdoor/returns-triage.json', import.meta.url), 'utf8');
+  const draft = await form({ path: '/api/crank/workflows', name: 'Warehouse return triage', graph });
+  assert.equal(draft.status, 303);
+  const [, workflowId] = draft.headers.get('location').match(/^\/app\/workflows\/([^/]+)$/);
+  const workflow = { id: workflowId };
+  await h.post(`workflows/${workflowId}/publish`, {}, h.owner, 201);
+
+  const restock = await startRun(h, workflow, { return_id: 'RET-1042', disposition: 'restock' });
+  const quarantine = await startRun(h, workflow, { return_id: 'RET-1043', disposition: 'quarantine' });
+  const repair = await startRun(h, workflow, { return_id: 'RET-1044', disposition: 'repair' });
+  const unknown = await startRun(h, workflow, { return_id: 'RET-1045', disposition: 'scrap' });
+  assert.equal(restock.status, 'succeeded');
+  assert.equal(quarantine.status, 'awaiting_approval');
+  assert.equal(repair.status, 'awaiting_approval');
+  assert.equal(unknown.status, 'stopped_by_filter');
+  const noId = await startRun(h, workflow, { disposition: 'restock' });
+  assert.equal(noId.status, 'stopped_by_filter');
+
+  const render = await page(`/app/runs?workflow=${workflowId}`);
+  assert.match(render, /<th>Return disposition<\/th>/);
+  for (const value of ['restock', 'quarantine', 'repair']) assert.match(render, new RegExp(`>${value}<`));
+  const search = await page(`/app/runs?workflow=${workflowId}&q=quarantine`);
+  assert.ok(search.includes(quarantine.id));
+  assert.ok(!search.includes(restock.id) && !search.includes(repair.id));
+
+  const run = await h.get(`workflow-runs/${quarantine.id}`);
+  const wait = run.waits.find(w => w.kind === 'approval');
+  assert.deepEqual(wait.proposal, { return_id: 'RET-1043', disposition: 'quarantine' });
+  await h.post(`workflow-runs/${quarantine.id}/approve`, { path: wait.path, digest: wait.proposal_digest });
+  assert.equal((await h.get(`workflow-runs/${quarantine.id}`)).status, 'succeeded');
+
+  const archive = await h.send('/api/crank/data/export', {}, h.owner);
+  assert.equal(archive.status, 200);
+  const rows = archive.text.trim().split('\n').map(line => JSON.parse(line))
+    .flatMap(record => record.items ?? []);
+  const archivedRun = rows.find(item => item.table === 'crank_wf_runs' && item.row.id === quarantine.id).row;
+  assert.equal(JSON.parse(archivedRun.trigger_json).input.disposition, 'quarantine');
+  const archivedVersion = rows.find(item => item.table === 'crank_workflow_versions' && item.row.id === archivedRun.version_id).row;
+  assert.deepEqual(JSON.parse(archivedVersion.graph_json).settings.run_columns, JSON.parse(graph).settings.run_columns);
+});
 
 test('EXEC-005: older business-key history, date/error filters, mapping decisions, comparison and restricted payloads through API and app', async () => {
   const w = await publish(h, 'Wholesale invoices · Harbor Workshop', { trigger: { type: 'manual' }, steps: [

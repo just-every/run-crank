@@ -1,9 +1,12 @@
 // This edition's identity: what its installed Lobby and its run site say.
-// The name and colour are the ones setup saves in src/branding.json; replace
-// the purpose and tagline with the product's own when it has one.
+// Installed name, colour and optional workspace wording come from src/branding.json.
 import type { EditionIdentity } from './base/identity'
-import branding from './branding.json'
+import brandingConfig from './branding.json'
 import site from '../deploy-site.json'
+
+const branding: { name: string; primaryColor: string; workspaceIntro?: string } = brandingConfig
+
+export const workspaceIntro = branding.workspaceIntro
 
 export const identity: EditionIdentity = {
   product: branding.name,

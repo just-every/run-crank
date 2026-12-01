@@ -18,10 +18,10 @@ Git is required; rer brings Node and pnpm. Already have Node 22 or later? This d
 npx -y @runeditrun/rer dev just-every/run-crank
 ```
 
-The line installs `rer` and gets Crank into a `run-crank` folder. To start it again later, run the same line from the same folder. Adding `rer` to your PATH is optional for future terminals.
+The line installs `rer` and gets Crank into a `run-crank` folder. To start it again later, run `rer dev` from that checkout. If `rer` is unavailable in a new terminal, add the installer's printed PATH entry.
 
 The first start can take several minutes. Keep the terminal open, open the
-private **RER_OPEN** link it prints, and complete **Finish setup**. Treat that
+private **RER_OPEN** link it prints, confirm the owner checkbox, and select **Finish setup**. Treat that
 link as a sign-in credential. Local development messages stay in the local
 outbox; they are not emailed externally. If the command times out, run it again
 to resume. Stop Crank with `rer dev --stop`.
@@ -45,16 +45,22 @@ Open `http://127.0.0.1:9051`. Messages are stored locally in
    for **Flow name**, **Support desk** for **Source app**, **Operations inbox**
    for **Destination app**, and `http://127.0.0.1:9051/events` for
    **Destination URL**. Select **Create draft flow**.
-2. On the new flow, select **Activate flow**. Expand **Prepare a run** and enter
-   `ticket-1042` as the **Event ID**. For **Event input (JSON object)**, enter:
+2. Follow **Review estimate and budget** on the flow and expand the four
+   per-run estimates. For this local exercise, save `0` USD with the
+   assumption `Local exercise with no metered services` for each component.
+   Return to **Flows** and select **Activate flow** as owner.
+3. Open the private link from `rer dev --as admin` in a separate browser profile.
+   Expand **Prepare a run**, enter `ticket-1042` as the **Event ID**, and use
+   this **Event input (JSON object)**:
 
    ```json
    {"customer":"Harbor Workshop","task":"Book a callback"}
    ```
 
-3. Select **Prepare for approval**. On **Run details**, check the source,
-   destination URL and **Exact input sent on approval**. Nothing has been sent yet.
-4. Select **Approve and deliver**, then inspect **Approval history** and
+4. Select **Prepare for approval**. In the owner's profile, open the run from
+   **Runs** and check the source, destination URL and **Exact input sent on
+   approval**. The owner must be different from the person who prepared the run.
+5. Select **Approve and deliver**, then inspect **Approval history** and
    **Delivery attempts**. Refresh the Operations inbox to see the message.
 
 Manual preparation lets you try the approval step before connecting a source.

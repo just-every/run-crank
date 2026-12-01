@@ -63,6 +63,24 @@ Keep that PATH for setup, tests and verification in this checkout. Putting the
 tools on PATH before retrying `rer dev` also covers the setup and development
 processes it starts. No reset is needed after an interrupted install or setup.
 
+## Recover setup in a Linux container without a process reaper
+
+If setup claims the owner and then exits with `Your application is running
+locally failed (Error)`, check the setup log and the container's process table.
+A stopped `workerd` child in state `Z` under PID 1 indicates the container
+is retaining an exited process. RER waits for that child to be reaped before
+it marks setup complete. Use a container started with an init process, or run
+the commands under the Linux `tini` subreaper:
+
+```sh
+tini -s -- rer setup --owner-email owner@run-crank.test
+tini -s -- rer dev --foreground
+```
+
+When resuming, use the same owner email as your first attempt. The trial
+generates `owner@<checkout-name>.test`. Setup preserves the owner and data
+already saved. `--foreground` keeps the reaper alive while dev is running.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable

@@ -18,7 +18,7 @@ body.crank-app { --app-field-edge: #8290a8; --app-control-edge: #8290a8; --soft:
 /* The lake haze sits at the right and fades in from the sky over its left part, so no edge shows. */
 .top-bar::before { content: ""; position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; aspect-ratio: 1340 / 166; max-width: 100%; background: url('/brand/haze-top.webp') right center / auto 100% no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); pointer-events: none; }
 .lockup { display: inline-flex; align-items: center; gap: 8px; margin-right: 32px; text-decoration: none; font: 800 36px/1 var(--font-head); letter-spacing: -.04em; color: var(--ink); white-space: nowrap; }
-.lockup img { width: 54px; height: 54px; }
+.lockup img { width: 54px; height: 54px; flex: none; }
 .crumbs { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 16px; color: #2b406b; }
 .crumbs a { text-decoration: none; }
 .crumbs a:hover { text-decoration: underline; }
@@ -66,11 +66,11 @@ main.crank { min-width: 0; padding: 28px 30px 24px; background: var(--app-sheet)
 .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 .inline { display: inline-flex; margin: 0; }
 
-/* Buttons: navy primary, quiet secondary, red-outlined danger. */
+/* Buttons: primary accent, quiet secondary, red-outlined danger. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 17px; border: 1px solid var(--app-control-edge); border-radius: 11px; background: rgba(255, 255, 255, .92); color: var(--ink); font: 600 14px/1.2 var(--font-body); text-decoration: none; white-space: nowrap; cursor: pointer; }
 .btn:hover { background: #f1f7ff; }
-.btn-primary { background: var(--navy); border-color: var(--navy); color: #fff; box-shadow: 0 10px 20px -14px rgba(1, 22, 70, .8); }
-.btn-primary:hover { background: #0d2766; }
+.btn-primary, .btn-primary:hover { background: var(--app-accent, var(--navy)); border-color: var(--app-accent, var(--navy)); color: var(--app-accent-text, #fff); box-shadow: 0 10px 20px -14px rgba(1, 22, 70, .8); }
+.btn-primary:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .btn-danger { color: #b3263e; border-color: #ebbcc5; }
 .btn-small { min-height: 34px; padding: 6px 13px; font-size: 13px; }
 .btn[disabled] { opacity: .55; cursor: default; }
@@ -205,7 +205,7 @@ a.list-row:hover { background: var(--row); border-radius: 10px; }
 @media (max-width: 760px) {
   .top-bar { flex-wrap: wrap; gap: 10px 12px; min-height: 0; padding: 12px 16px; }
   .top-bar::before { bottom: auto; height: 64px; }
-  .lockup { font-size: 27px; } .lockup img { width: 36px; height: 36px; }
+  .lockup { font-size: 27px; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } .lockup img { width: 36px; height: 36px; }
   .crumbs { order: 3; flex-basis: 100%; font-size: 14px; } .crumbs strong { font-size: 15px; }
   .bar-actions { order: 4; flex-basis: 100%; }
   .person { padding-right: 4px; } .person-name { display: none; }
