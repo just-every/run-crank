@@ -7004,7 +7004,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "e75eae391f9e446a850a24c795146d01d7466f639d029d596efcf4db19774552",
+      "sha256": "53cb556273b82a289895e7b9fee8ee8a409b726a7aef7ba57d90111cd080bd85",
       "executable": false
     },
     "tests/accounting-poll-journey.mjs": {
