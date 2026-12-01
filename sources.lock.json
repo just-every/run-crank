@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "46c0e3401472b0793f894d9b664e62ef8e792a68c976a89ed7ae894023caf2e6",
+      "sha256": "3aaa7e6d6c7547436fd454375b3f505eed61440b3e2dfa3d8677554cfee1655e",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "52e5a8fd208319e2640000daecc87da8fe3250d9b3559319129ea5702715e133",
+      "sha256": "d53ff1a85d848d09f22c73597ad66e131690adee476b4f5f4ef0fc5b32e0a1a9",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "edf8157ec6ef66598029110dce3278154e1542094579c423927954a3c189aaea",
+      "sha256": "e21899d33ec24415700c9485458c52a04b2063a3e0552b2d4286c37b9dce534a",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "de18f5b9811482acc437cc08c9fe5c65119d3df84f77c619110fbf473ab8021c",
+      "sha256": "be4102a318885a3e7117d8e2a915292f30d50afe771d4e19ed56942f3f3f6ce1",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -3520,7 +3520,11 @@
       "executable": false
     },
     "src/crank/engine/transforms/index.ts": {
-      "sha256": "5fdcda43f52a5cd7d33d95923d01ddf35afbe363b2ff7c3db8edaeb205f164ee",
+      "sha256": "4349896642477fd3d747d21979af4d51c4e7c1caecb06928430d587409ed9f46",
+      "executable": false
+    },
+    "src/crank/engine/transforms/make-json-text.ts": {
+      "sha256": "6c4f90132a2c095de1fe9bbed04bc3b69cbbb61de74a461bd40557a4be59a692",
       "executable": false
     },
     "src/crank/engine/transforms/n8n-condition-values.ts": {
@@ -3648,7 +3652,7 @@
       "executable": false
     },
     "src/crank/make.ts": {
-      "sha256": "98981de7941bad75e375bc28746e6962afdd023ecfcff2681d0ed597bd07040d",
+      "sha256": "a14087303635d36d53e57077ca35eb21aebd374093f32f0a45f60d36c548d084",
       "executable": false
     },
     "src/crank/mcp/call-history.ts": {
@@ -4180,7 +4184,7 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "b87e1759531688d85e3b394db1e87c5fca0d466e781ce68d5fb78fcc2634504b",
+      "sha256": "52bdd30f8e8a4a63c5d24b4787fc37360415d631d3a26c8224b325970621a2fc",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
@@ -7432,7 +7436,7 @@
       "executable": false
     },
     "tests/make-journey.mjs": {
-      "sha256": "a4242a42dd779b9463ea37aebf5ee8164694bfec991d4622b0bbb45e4922d683",
+      "sha256": "8010d292f1c701671d701bc827b0d03197caaa3315d1f08a03f601de63ae3846",
       "executable": false
     },
     "tests/mcp-browser-runtime.mjs": {

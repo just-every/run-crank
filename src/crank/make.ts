@@ -3,12 +3,15 @@ import { liveCredentialRemoved, removeCredentials } from '../modules/import-kit/
 import { canonicalJson, sha256 } from '../modules/import-kit/src/provenance/identity.ts'
 import type { Json, MappingResult } from '../modules/import-kit/src/types.ts'
 import type { Groups, Rule } from './engine/conditions'
+import { checkEgress } from './engine/egress'
 import { PATH_LIMITS, validateGraph } from './engine/graph'
 import type { Step } from './engine/types'
 import { validateImportTargetUrl, type ImportTargetEnv } from './import-target'
 
 type ObjectValue = Record<string, Json>
 type Note = { field: string; reason: string }
+type Report = (field: string, reason: string) => void
+type CheckFields = (item: ObjectValue, allowed: string[], at: string) => boolean
 const WEBHOOK = 'gateway:CustomWebHook'
 const ROUTER = 'builtin:BasicRouter'
 const HTTP = 'http:MakeRequest'
@@ -82,24 +85,31 @@ function jsonBody(source: Json | undefined, hook: number): Json {
   return source.replace(token, (_, expression: string) => '{{' + path(expression, hook) + '}}')
 }
 
-function httpStep(node: ObjectValue, hook: number, env: ImportTargetEnv): Step {
+function httpStep(node: ObjectValue, hook: number, env: ImportTargetEnv, at: string, fields: CheckFields, difference: Report): Step {
   const legacy = node.module === LEGACY_HTTP
   if (node.version !== (legacy ? 3 : 4)) throw Error('Unsupported HTTP module version')
   const config = object(node.parameters ?? {}), mapper = object(node.mapper)
   if (!config || !mapper) throw Error('HTTP parameters and mapper must be objects')
   const parameterKeys = legacy ? ['handleErrors', 'useNewZLibDeCompress'] : ['authenticationType', 'tlsType', 'proxyKeychain']
-  if (Object.keys(config).some(key => !parameterKeys.includes(key)) ||
-      (legacy ? config.handleErrors === false : (config.authenticationType ?? 'noAuth') !== 'noAuth' || !empty(config.tlsType) || !empty(config.proxyKeychain)))
+  fields(config, parameterKeys, at + '.parameters')
+  if (legacy ? (config.handleErrors ?? true) !== true : (config.authenticationType ?? 'noAuth') !== 'noAuth' || !empty(config.tlsType) || !empty(config.proxyKeychain))
     throw Error('Use an unauthenticated HTTP action with native error handling')
   const common = ['url', 'method', 'headers', 'contentType', 'parseResponse', 'shareCookies', 'timeout']
   const options = legacy
     ? ['bodyType', 'data', 'qs', 'gzip', 'authUser', 'authPass', 'ca', 'serializeUrl', 'useMtls', 'followRedirect', 'followAllRedirects', 'rejectUnauthorized', 'useQuerystring']
     : ['inputMethod', 'jsonStringBodyContent', 'queryParameters', 'paginationType', 'allowRedirects', 'stopOnHttpError', 'requestCompressedContent']
-  if (Object.keys(mapper).some(key => !common.includes(key) && !options.includes(key)) ||
-      mapper.shareCookies === true || !empty(mapper.timeout) ||
+  fields(mapper, [...common, ...options], at + '.mapper')
+  const switches = legacy ? ['gzip', 'serializeUrl', 'useMtls', 'followRedirect', 'followAllRedirects', 'rejectUnauthorized', 'useQuerystring']
+    : ['allowRedirects', 'stopOnHttpError', 'requestCompressedContent']
+  for (const key of [...switches, 'shareCookies', 'parseResponse']) {
+    if (mapper[key] !== undefined && typeof mapper[key] !== 'boolean') throw Error(key + ' must be a literal boolean')
+  }
+  if (config.useNewZLibDeCompress !== undefined && typeof config.useNewZLibDeCompress !== 'boolean')
+    throw Error('useNewZLibDeCompress must be a literal boolean')
+  if (mapper.shareCookies === true || !empty(mapper.timeout) ||
       (legacy
         ? !empty(mapper.qs) || !empty(mapper.authUser) || !empty(mapper.authPass) || !empty(mapper.ca) ||
-          mapper.useMtls === true || mapper.followAllRedirects === true || mapper.rejectUnauthorized === false || mapper.serializeUrl === true
+          mapper.useMtls === true || mapper.followAllRedirects === true || mapper.rejectUnauthorized === false || mapper.serializeUrl === true || mapper.useQuerystring === true
         : !empty(mapper.queryParameters) || !empty(mapper.paginationType) || mapper.stopOnHttpError === false))
     throw Error('HTTP authentication, query, pagination or transport settings need manual conversion')
   if (!empty(mapper.headers)) {
@@ -112,44 +122,75 @@ function httpStep(node: ObjectValue, hook: number, env: ImportTargetEnv): Step {
     throw Error('Use a raw application/json body or the JSON string body editor')
   const method = typeof mapper.method === 'string' && mapper.method.toUpperCase()
   if (!method || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) throw Error('Use POST, PUT, PATCH or DELETE with a JSON body')
+  const url = validateImportTargetUrl(env, mapper.url)
+  try { checkEgress(url) } catch { throw Error('Configure a public HTTPS import destination that Crank HTTP actions can reach') }
+  const redirect = legacy ? 'followRedirect' : 'allowRedirects'
+  if (mapper[redirect] !== false) difference(at + '.mapper.' + redirect, 'Crank stops on redirects for these requests.')
+  if (mapper.parseResponse !== undefined) difference(at + '.mapper.parseResponse', 'Crank parses the response according to its Content-Type.')
+  const compression = legacy ? 'gzip' : 'requestCompressedContent'
+  if (mapper[compression] !== undefined) difference(at + '.mapper.' + compression, 'Crank uses its HTTP transport’s compression settings.')
+  if (config.useNewZLibDeCompress !== undefined) difference(at + '.parameters.useNewZLibDeCompress', 'Crank uses its HTTP transport’s decompressor.')
   return {
     id: 'm' + node.id, name: 'HTTP request', type: 'http', body_kind: 'raw', content_type: 'application/json',
-    input: { method, url: { $literal: validateImportTargetUrl(env, mapper.url) }, body: jsonBody(legacy ? mapper.data : mapper.jsonStringBodyContent, hook) },
+    input: { method, url: { $literal: url }, body: { $fn: 'make.json_text', args: { value: jsonBody(legacy ? mapper.data : mapper.jsonStringBodyContent, hook) } } },
   }
 }
 
-/** Normalize legacy Basic Auth before the import kit screens and withholds the original. */
+/** Recognize Basic Auth aliases even when an HTTP module has no native mapping. */
 function normalizeLegacyAuth(value: Json): Json {
   if (Array.isArray(value)) return value.map(normalizeLegacyAuth)
   const node = object(value)
   if (!node) return value
-  if (node.module === LEGACY_HTTP) {
+  const normalized = Object.fromEntries(Object.entries(node).map(([key, item]) => [key, normalizeLegacyAuth(item)]))
+  if (typeof node.module === 'string' && node.module.startsWith('http:')) {
     const mapper = object(node.mapper)
-    if (mapper && !empty(mapper.authPass)) {
-      const { authPass, ...rest } = mapper
-      return { ...node, mapper: { ...rest, password: authPass } }
+    if (mapper && (!empty(mapper.authPass) || !empty(mapper.authUser))) {
+      return { ...normalized, basic_user_secret: mapper.authUser ?? '', basic_password: mapper.authPass ?? '', mapper: Object.fromEntries(
+        Object.entries(object(normalized.mapper)!).filter(([key]) => key !== 'authUser' && key !== 'authPass'),
+      ) }
     }
   }
-  return Object.fromEntries(Object.entries(node).map(([key, item]) => [key, normalizeLegacyAuth(item)]))
+  return normalized
 }
 
 function blueprint(value: Json, sourceId: string, ownerId: string, env: ImportTargetEnv): MappingResult {
-  const gaps: Note[] = [], supported: Note[] = []
+  const gaps: Note[] = [], supported: Note[] = [], differences: Note[] = []
   const gap = (field: string, reason: string) => gaps.push({ field, reason: 'Manual conversion required: ' + reason })
   const covered = (field: string, reason: string) => supported.push({ field, reason: 'Supported ' + reason })
-  const fields = (item: ObjectValue, allowed: string[], at: string) => {
-    if (Object.keys(item).some(key => !allowed.includes(key))) gap(at, 'Unsupported settings')
+  const difference = (field: string, reason: string) => differences.push({ field, reason: 'Source difference: ' + reason })
+  const fields: CheckFields = (item, allowed, at) => {
+    const extras = Object.keys(item).filter(key => !allowed.includes(key))
+    if (!extras.length) return true
+    const names = extras.slice(0, 10).map(key => /^[A-Za-z_][\w-]{0,40}$/.test(key) ? key : 'unnamed setting')
+    gap(at, 'Unsupported settings: ' + names.join(', ') + (extras.length > names.length ? ' and others' : ''))
+    return false
   }
   const root = object(value) ?? {}
   const named = label(root.name, 160)
   if (root.name !== undefined && !named) gap('blueprint.name', 'Expected a blueprint name of up to 160 characters')
   fields(root, ['id', 'name', 'flow', 'subflows', 'metadata'], 'blueprint')
+  if (root.id !== undefined && !moduleId(root.id) && !label(root.id, 160)) gap('blueprint.id', 'Expected a stable blueprint ID')
   const meta = object(root.metadata)
-  if (!empty(object(meta?.designer)?.orphans)) gap('blueprint.metadata', 'Disconnected modules need manual conversion')
-  if (meta?.scenario !== undefined) {
-    const scenario = object(meta.scenario)
-    if (!scenario || Object.entries(scenario).some(([key, setting]) => !Object.hasOwn(scenarioDefaults, key) || scenarioDefaults[key] !== setting))
-      gap('blueprint.metadata.scenario', 'Nondefault scenario settings need manual conversion')
+  if (root.metadata !== undefined && !meta) gap('blueprint.metadata', 'Expected blueprint metadata')
+  if (meta) {
+    fields(meta, ['version', 'instant', 'scenario', 'designer', 'zone', 'notes'], 'blueprint.metadata')
+    if (meta.version !== undefined && meta.version !== 1) gap('blueprint.metadata.version', 'Unsupported blueprint version')
+    if (meta.instant !== undefined && meta.instant !== true) gap('blueprint.metadata.instant', 'Only instant webhook scenarios are supported')
+    const designer = object(meta.designer)
+    if (meta.designer !== undefined && !designer) gap('blueprint.metadata.designer', 'Expected designer metadata')
+    if (designer && !empty(designer.orphans)) gap('blueprint.metadata.designer.orphans', 'Disconnected modules need manual conversion')
+    for (const key of ['designer', 'zone', 'notes']) if (meta[key] !== undefined)
+      difference('blueprint.metadata.' + key, 'Make editor metadata stays in import provenance.')
+    if (meta.scenario !== undefined) {
+      const scenario = object(meta.scenario)
+      const at = 'blueprint.metadata.scenario'
+      if (!scenario) gap(at, 'Expected scenario settings')
+      else if (fields(scenario, Object.keys(scenarioDefaults), at)) {
+        const changed = Object.keys(scenario).filter(key => scenarioDefaults[key] !== scenario[key])
+        if (changed.length) gap(at, 'Nondefault scenario settings: ' + changed.join(', '))
+        else difference(at, 'Crank uses native execution policies in place of Make’s scenario defaults (' + Object.keys(scenario).join(', ') + ').')
+      }
+    }
   }
   const subflow = Array.isArray(root.subflows) && root.subflows.length === 1 ? object(root.subflows[0]) : undefined
   if (subflow) fields(subflow, ['flow'], 'blueprint.subflows[0]')
@@ -162,7 +203,17 @@ function blueprint(value: Json, sourceId: string, ownerId: string, env: ImportTa
     if (!expected.includes(name)) { gap(at, name + ' has no native mapping at this position'); return }
     if (!moduleId(node.id) || seen.has(node.id)) { gap(at, name + ' needs a unique numeric module ID'); return }
     seen.add(node.id)
-    fields(node, ['id', 'module', 'version', 'parameters', 'mapper', 'metadata', ...allowed], at)
+    fields(node, ['id', 'module', 'version', 'parameters', 'mapper', 'metadata', 'onerror', ...allowed], at)
+    if (node.metadata !== undefined) {
+      const metadata = object(node.metadata)
+      if (!metadata) gap(at + '.metadata', 'Expected module metadata')
+      else if (fields(metadata, ['designer', 'restore', 'parameters', 'expect', 'interface', 'advanced'], at + '.metadata'))
+        difference(at + '.metadata', 'Make editor and schema metadata stays in import provenance (' + Object.keys(metadata).join(', ') + ').')
+    }
+    if (node.onerror !== undefined) {
+      const modules = Array.isArray(node.onerror) ? node.onerror.map(module => moduleName(object(module)?.module)) : []
+      gap(at + '.onerror', 'Error routes need manual conversion' + (modules.length ? ': ' + modules.slice(0, 10).join(', ') : ''))
+    }
     return node as ObjectValue & { id: number }
   }
   const steps: Step[] = []
@@ -179,6 +230,7 @@ function blueprint(value: Json, sourceId: string, ownerId: string, env: ImportTa
         gap('flow[0]', 'Unsupported custom webhook options')
       else {
         fields(config, ['hook', 'maxResults'], 'flow[0].parameters')
+        if (!empty(config.hook)) difference('flow[0].parameters.hook', 'The Make hook reference stays in import provenance. Create a Crank webhook after publishing.')
         covered('flow[0]', 'custom webhook as a POST trigger. Create a new Crank URL after publishing.')
       }
     }
@@ -206,7 +258,7 @@ function blueprint(value: Json, sourceId: string, ownerId: string, env: ImportTa
               const filter = object(node.filter)
               if (!filter || !Array.isArray(filter.conditions)) gap(here + '.filter', 'Expected a condition group list')
               else {
-                fields(filter, ['name', 'conditions'], here + '.filter')
+                const validFields = fields(filter, ['name', 'conditions'], here + '.filter')
                 if (filter.name !== undefined && filter.name !== '') {
                   if (label(filter.name, 80)) routeName = filter.name
                   else gap(here + '.filter', 'Expected a route name of up to 80 characters')
@@ -218,20 +270,21 @@ function blueprint(value: Json, sourceId: string, ownerId: string, env: ImportTa
                       return group.map(rule => condition(rule, hook.id))
                     })
                     if (index === fallbackIndex) children.push({ id: 'm' + router.id + '_fallback_filter', name: routeName, type: 'filter', when })
+                    if (validFields) covered(here + '.filter', 'route filter and its AND/OR groups')
                   } catch (error) { gap(here + '.filter', (error as Error).message) }
                 }
-                covered(here + '.filter', 'route filter and its AND/OR groups')
               }
             }
             try {
-              children.push(httpStep(node, hook.id, env))
-              covered(here, 'JSON HTTP action ' + node.id + (object(node.mapper)?.[node.module === HTTP ? 'allowRedirects' : 'followRedirect'] === true
-                ? '. Crank stops on redirects for these requests.' : ''))
+              const priorGaps = gaps.length
+              children.push(httpStep(node, hook.id, env, here, fields, difference))
+              if (gaps.length === priorGaps) covered(here, 'JSON HTTP action ' + node.id)
             } catch (error) { gap(here, moduleName(node.module) + ': ' + (error as Error).message) }
           }
           if (index === fallbackIndex) {
             fallback = { steps: children }
             covered(at, 'fallback route ' + routeName)
+            if (routeName !== name) difference(at, 'The draft displays this branch as Fallback. The Make route label stays in import provenance.')
           } else branches.push({ id: 'route_' + (index + 1), name: routeName, when, steps: children })
         }
         steps.push({ id: 'm' + router.id, name: 'Make router', type: 'paths', mode: 'parallel', branches, ...(fallback ? { fallback } : {}) })
@@ -241,11 +294,11 @@ function blueprint(value: Json, sourceId: string, ownerId: string, env: ImportTa
   }
   const graph = { trigger: { type: 'webhook', methods: ['POST'] }, steps }
   if (!gaps.length) try { validateGraph(graph) } catch (error) { gap('flow', (error as Error).message) }
-  if (gaps.length) return { effects: [], rejection: 'Resolve every manual conversion before importing this blueprint', unmapped: [...supported, ...gaps] }
+  if (gaps.length) return { effects: [], rejection: 'Resolve every manual conversion before importing this blueprint', unmapped: [...supported, ...differences, ...gaps] }
   return { effects: [{
     targetKind: 'workflow', targetId: 'import-graph-' + sha256(canonicalJson(['make', sourceId])),
     value: { name: named ? root.name : 'Make blueprint', graph: graph as unknown as Json, created_by: ownerId, status: 'draft' },
-  }], unmapped: supported }
+  }], unmapped: [...supported, ...differences] }
 }
 
 export function makeSource(env: ImportTargetEnv, ownerId: string): ImportDoorSource {
@@ -254,17 +307,19 @@ export function makeSource(env: ImportTargetEnv, ownerId: string): ImportDoorSou
     parse(value) {
       const root = object(value)
       const normalized = normalizeLegacyAuth(value)
-      const needsRebinding = removeCredentials(normalized).removed.some(liveCredentialRemoved)
+      const screened = removeCredentials(normalized)
+      const needsRebinding = screened.removed.some(liveCredentialRemoved)
       const sourceId = moduleId(root?.id) || label(root?.id, 160) ? 'id:' + root.id
-        : label(root?.name, 160) ? 'name:' + root.name : 'blueprint:' + sha256(canonicalJson(value))
+        : 'blueprint:' + sha256(canonicalJson(screened.value))
       return { kind: 'make-blueprint', sourceId, payload: { blueprint: normalized, needs_rebinding: needsRebinding } }
     },
     mapping: {
-      version: 'crank-make-blueprint-v1',
+      version: 'crank-make-blueprint-v2',
       map({ payload, sourceId }) {
         const stored = object(payload)!
-        if (stored.needs_rebinding) return { effects: [], rejection: 'Remove authentication material and upload the blueprint again' }
-        return blueprint(stored.blueprint, sourceId, ownerId, env)
+        const result = blueprint(stored.blueprint, sourceId, ownerId, env)
+        if (stored.needs_rebinding) return { ...result, effects: [], rejection: 'Remove authentication material and upload the blueprint again' }
+        return result
       },
     },
   }

@@ -11,7 +11,9 @@ function blueprint(origin) {
     mapper: {
       url: origin + '/' + route, method: 'post', contentType: 'json', inputMethod: 'jsonString',
       jsonStringBodyContent: body, shareCookies: false, allowRedirects: true, stopOnHttpError: true,
+      parseResponse: false, requestCompressedContent: true,
     },
+    metadata: { designer: { x: 300, y: 100 } },
   });
   return {
     name: 'Synthetic Make order routing',
@@ -67,7 +69,7 @@ export async function makeJourney() {
     const source = blueprint(origin);
     const unsupported = structuredClone(source);
     unsupported.flow[1].routes[0].flow.push({ id: 6, module: 'util:FunctionSleep', version: 1, mapper: { duration: '5' } });
-    const refused = await move('preview', { source: JSON.stringify(unsupported) });
+    const refused = await move('preview', { source: JSON.stringify([source, unsupported]) });
     assert.equal(refused.status, 200, refused.text);
     assert.match(refused.text, /Manual conversions/);
     assert.match(refused.text, /util:FunctionSleep has no native mapping/);
@@ -76,6 +78,7 @@ export async function makeJourney() {
     const rejected = await makeDoor('status', { planId: rejectedId });
     assert.equal(rejected.status, 200, rejected.text);
     assert.equal(rejected.value.job, null);
+    assert.match(refused.text, /2 workflows in the upload: 1 new/);
     const blocked = await move('apply', { planId: rejectedId, reviewedFingerprint: rejected.value.fingerprint });
     assert.equal(blocked.status, 409, blocked.text);
     assert.match(blocked.text, /rejected_import_records/);
@@ -85,25 +88,47 @@ export async function makeJourney() {
     assert.deepEqual(await h.get('workflows'), []);
     assert.equal((await move('undo', { planId: rejectedId })).location, '/app/import');
 
+    const errorRoute = structuredClone(source);
+    errorRoute.flow[1].routes[0].flow[0].onerror = [{ id: 7, module: 'builtin:Ignore', version: 1 }];
+    errorRoute.metadata.scenario.sequential = true;
+    const errorReview = await move('preview', { source: JSON.stringify(errorRoute) });
+    assert.equal(errorReview.status, 200, errorReview.text);
+    assert.match(errorReview.text, /flow\[0\]\.onerror .*Error routes need manual conversion: builtin:Ignore/);
+    assert.match(errorReview.text, /Nondefault scenario settings: sequential/);
+    assert.doesNotMatch(errorReview.text, /Approve this plan/);
+    assert.equal((await move('undo', { planId: hidden(errorReview.text, 'planId') })).location, '/app/import');
+
     const authenticated = structuredClone(source);
     const privateValue = crypto.randomUUID();
     authenticated.flow[1].routes[2].flow[0].mapper.authPass = privateValue;
+    authenticated.flow[1].routes[2].flow[0].module = 'http:ActionSendDataBasicAuth';
     const credentialReview = await move('preview', { source: JSON.stringify(authenticated) });
     assert.equal(credentialReview.status, 200);
     assert.match(credentialReview.text, /Remove authentication material/);
+    assert.match(credentialReview.text, /http:ActionSendDataBasicAuth has no native mapping/);
     assert.doesNotMatch(credentialReview.text, /Approve this plan/);
     assert.equal(credentialReview.text.includes(privateValue), false);
-    assert.equal((await move('undo', { planId: hidden(credentialReview.text, 'planId') })).location, '/app/import');
+    const credentialPlan = hidden(credentialReview.text, 'planId');
+    const retainedChunks = await h.db.prepare(`SELECT COUNT(*) AS count FROM ik_door_chunks c
+      JOIN ik_door_uploads u ON u.id=c.upload_id JOIN ik_door_plans p ON p.bundle_sha256=u.bundle_sha256
+      WHERE p.id=? AND u.namespace='make'`).bind(credentialPlan).first('count');
+    assert.equal(retainedChunks, 0, 'the original containing Basic Auth material was withheld');
+    assert.equal((await move('undo', { planId: credentialPlan })).location, '/app/import');
 
     const review = await move('preview', { source: JSON.stringify(source) });
     assert.equal(review.status, 200, review.text);
     assert.match(review.text, /Approve this plan/);
     assert.match(review.text, /Supported fallback route Other orders/);
+    assert.match(review.text, /Source differences/);
+    assert.match(review.text, /\.metadata: Make editor and schema metadata stays in import provenance \(designer\)/);
+    assert.match(review.text, /\.parseResponse: Crank parses the response according to its Content-Type/);
+    assert.match(review.text, /\.allowRedirects: Crank stops on redirects/);
     assert.deepEqual(await h.get('workflows'), []);
     assert.equal(outbound().length, 0);
     const fields = { planId: hidden(review.text, 'planId'), reviewedFingerprint: hidden(review.text, 'reviewedFingerprint') };
     assert.equal(hidden(review.text, 'importSource'), 'make');
     assert.equal((await door(h, 'status', { planId: fields.planId })).status, 404, 'Make plans have their own source namespace');
+    assert.equal((await door(h, 'status', { planId: fields.planId }, '', { 'X-Import-Source': 'make' })).status, 401);
     const applied = await move('apply', fields);
     assert.equal(applied.status, 200, applied.text);
     assert.match(applied.text, /1 native drafts verified/);
@@ -145,6 +170,36 @@ export async function makeJourney() {
       assert.deepEqual(outbound().slice(count).map(request => [
         request.method, request.url.pathname, request.headers['content-type'], JSON.parse(request.body),
       ]), paths.map(path => ['POST', path, 'application/json', { event: body.event, amount: body.amount }]));
+    }
+
+    const count = outbound().length;
+    const failedBody = await deliver(h, hook, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-event-id': 'invalid-json-body' },
+      body: JSON.stringify({ event: 'unescaped "quote"', amount: 101, region: 'US', plan: 'standard' }),
+    });
+    assert.equal(failedBody.status, 200, failedBody.text);
+    const failedRun = await settled(h, (await runs(h, workflow))[0].id);
+    assert.equal(failedRun.status, 'failed');
+    assert.match(JSON.stringify(failedRun.steps), /mapped Make HTTP body is not valid JSON/);
+    assert.equal(outbound().length, count, 'a malformed JSON mapping sends no requests');
+
+    const other = await harness('http://127.0.0.1:9051');
+    try {
+      const otherDoor = (action, body) => door(other, action, body, other.owner, { 'X-Import-Source': 'make' });
+      assert.equal((await otherDoor('status', { planId: fields.planId })).status, 404);
+      assert.deepEqual(await other.get('workflows'), []);
+      const local = blueprint('http://127.0.0.1:9051');
+      const bytes = Buffer.from(JSON.stringify(local));
+      const sha256 = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
+      const upload = await otherDoor('uploads', { name: 'make-blueprint.json', bundleSha256: sha256, totalBytes: bytes.length,
+        totalChunks: 1, index: 0, chunkSha256: sha256, base64: bytes.toString('base64') });
+      assert.equal(upload.status, 200, upload.text);
+      const localPlan = await otherDoor('plan', { uploadId: upload.value.uploadId });
+      assert.equal(localPlan.status, 200, localPlan.text);
+      assert.equal(localPlan.value.rejected.length, 1);
+      assert.ok(localPlan.value.diagnostics.some(note => note.message.includes('Configure a public HTTPS import destination')));
+    } finally {
+      await other.close();
     }
   } finally {
     await h.close();
