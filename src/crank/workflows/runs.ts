@@ -271,6 +271,7 @@ async function evaluateDraft(env: CrankEnv, actor: Actor, workflowId: string, gr
           continue
         }
         if (step.type === 'filter') {
+          if (captureWrite) resolve(step.input ?? {}, scope)
           const evaluation = evaluate(step.when as Groups, scope, zone, time)
           record({ path, type: 'filter', pass: evaluation.pass, outcome: evaluation.mismatch ? 'type mismatch' : evaluation.pass ? 'passed' : 'stopped by filter', trace: evaluation })
           if (!evaluation.pass) return evaluation.mismatch ? 'failed' : 'stopped'
@@ -329,6 +330,16 @@ export function isReplayMatchTarget(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= REPLAY_EVENT_LIMIT
 }
 
+export function replayDraftProblem(graph: Graph) {
+  const write = graph.steps.at(-1), earlier = graph.steps.slice(0, -1)
+  if (write?.type !== 'http' || (write.body_kind ?? 'json') !== 'json' || write.pagination !== undefined ||
+      !earlier.every(step => ['map', 'transform', 'filter'].includes(step.type))) {
+    return 'Replay supports mappings, transforms or filters followed by one JSON HTTP write'
+  }
+  if (graph.steps.length > Number(graph.settings?.max_steps ?? 10000)) return 'The draft reaches its per-run step limit before the HTTP write'
+  if (earlier.some(step => step.on_error === 'continue')) return 'Replay requires earlier steps to stop on errors'
+}
+
 function compareWrite(source: unknown, draft: unknown, field: string, differences: ReplayDifference[]) {
   if (source === draft) return
   if (Array.isArray(source) && Array.isArray(draft)) {
@@ -362,16 +373,17 @@ export async function sideBySideReplay(env: CrankEnv, actor: Actor, workflowId: 
   requireValue(workflow.status === 'draft' && !pendingRestore(workflow), 'Choose an inactive draft for replay', 409)
   const draftDigest = await digest(canonical(graph))
   requireValue(input.draft_digest === draftDigest, 'The draft needs review. Open its current version before replaying', 409)
-  const writeStep = graph.steps.at(-1)
-  requireValue(writeStep?.type === 'http' && (writeStep.body_kind ?? 'json') === 'json' && writeStep.pagination === undefined &&
-    graph.steps.slice(0, -1).every(step => ['map', 'transform', 'filter'].includes(step.type)),
-  'Replay supports mappings, transforms or filters followed by one JSON HTTP write', 422)
+  const problem = replayDraftProblem(graph)
+  if (problem) throw new CrankError(422, problem)
 
   const cutoverMatches = input.required_consecutive_matches === undefined ? DEFAULT_REPLAY_MATCHES : input.required_consecutive_matches
   requireValue(isReplayMatchTarget(cutoverMatches), `Required consecutive matches must be a whole number from 1 to ${REPLAY_EVENT_LIMIT}`, 422)
   const events = replayEntries(input.events, 'trigger events'), captures = replayEntries(input.source_results, 'source results')
   requireValue(events.size + captures.size > 0, 'Supply at least one event or source result', 422)
-  for (const event of events.values()) requireValue(isObject(event.trigger), 'Each trigger must be a JSON object', 422)
+  for (const event of events.values()) {
+    requireValue(isObject(event.trigger), 'Each trigger must be a JSON object', 422)
+    canonical(event.trigger)
+  }
   for (const { write } of captures.values()) {
     requireValue(isObject(write) && typeof write.method === 'string' && typeof write.url === 'string' && Object.hasOwn(write, 'body'),
       'Each source result needs a write with method, URL and JSON body', 422)

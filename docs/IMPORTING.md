@@ -9,17 +9,24 @@ activate a Crank flow. Importing never executes a workflow or sends an HTTP requ
 ## Compare a draft with captured source events
 
 In **Move in**, choose **Side-by-side replay** and select an inactive native
-workflow draft. Use a draft with mappings, transforms or filters followed by
-one JSON HTTP write. For an imported draft, the HTTP destination must meet
-the installation’s import-origin and HTTP destination rules. The two-node
-approval-flow example below uses a separate approval flow.
+workflow draft. Use a draft with optional mappings, transforms or filters
+followed by one JSON HTTP write. Earlier steps must stop on errors. For an
+imported draft, the HTTP destination must meet the installation’s import-origin
+and HTTP destination rules. The two-node example below creates an approval flow.
+
+To try this on a fresh installation, expand **Try an example replay** and
+choose **Create example draft**. Copy **Capture JSON example** into the capture
+field, set the match target to 1 and compare. Changing the captured source
+write’s `body.name` shows a field difference and blocks eligibility.
 
 Review the saved draft in the workflow editor, then paste the trigger events
 and source results into **Capture JSON**. Use the same `event_id` on both
 sides. List trigger events oldest first and include the full trigger object
 each draft mapping reads. A source result holds a `write` with the HTTP
-`method`, final `url` including query parameters, and parsed JSON `body`.
-The form includes an example and accepts up to 100 entries per list.
+`method`, request `url` including application query parameters, and parsed
+JSON `body`. Remove credentials from the capture, including any added to the
+URL by the source connection. The form accepts up to 100 entries per list,
+a request envelope up to 256 KiB and mapped write bodies up to 64 KiB.
 
 **Compare captured events** shows both values for differing fields and flags
 unpaired events. Correct the draft and compare again using its new revision.
@@ -27,7 +34,8 @@ Set **Required consecutive matches** for the comparison. It defaults to 20
 and accepts a whole number from 1 to 100. The draft is eligible for cutover
 review when the match streak meets that target and the capture has zero
 mismatched or unpaired events. The comparison sends no requests, retains no
-captures and leaves the draft inactive.
+captures and leaves the draft inactive. Publishing still requires its normal
+authorization and connection checks.
 
 The same owner-only JSON route is `POST /api/crank/workflows/{id}/side-by-side`.
 Supply `events`, `source_results` and the `draft_digest` from the reviewed
@@ -509,6 +517,11 @@ reviewed fingerprint; any source, mapping or destination change makes a new
 plan. Base persists the reviewed plan, its approval (owner email and time),
 source identities, native provenance and batch progress in D1, and repeating
 apply resumes the same job. Uploaded chunks are deleted once a plan is saved.
+The native graph review lists omitted metadata such as source version IDs,
+timestamps, activation, webhook addresses and assignment IDs. The legacy
+two-node conversion retains the workflow identity in import provenance and
+uses the workflow name and destination URL for its draft. Its source node
+layout, webhook identity, timestamps and activation are omitted.
 
 Each door request authenticates the owner's current native session with an exact
 `Origin`; the same session predicate is rechecked inside every mutation. Admins,

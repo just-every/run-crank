@@ -39,7 +39,8 @@ import { document, esc } from './document'
 import { flowsView, runsView } from './flows'
 import { runView } from './run'
 import { accessView, accountView, dataView, restoreSummary } from './settings'
-import { appliedView, importView, previewView, refusalView, replayPanel, replayReportView } from './move-in-view'
+import { appliedView, importView, previewView, refusalView, replayExample, replayPanel, replayReportView } from './move-in-view'
+import { isReplayMatchTarget } from '../workflows/runs'
 import { erasurePanels, subjectPreview } from './erasure-view'
 import { applyReviewed, DoorRefusal, undoPlan, uploadAndPlan } from './move-in'
 import { connectionsView } from './connections'
@@ -181,17 +182,25 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       }
       if (url.pathname.startsWith('/app/import/')) {
         requireOwner(actor)
+        if (url.pathname === '/app/import/replay-example') {
+          const response = await call('/api/crank/workflows', replayExample)
+          const result: any = await response.json()
+          const back = '/app/import#side-by-side'
+          if (!response.ok) return page('Example draft refused', `<p class="notice">${esc(result.error)}</p><a href="${back}">Return to side-by-side replay</a>`, {}, response.status)
+          return redirect(`/app/import?replay=${encodeURIComponent(result.id)}#side-by-side`)
+        }
         if (url.pathname === '/app/import/replay') {
           const workflowId = encodeURIComponent(form.workflow_id ?? '')
-          const back = `/app/import?replay=${workflowId}#side-by-side`
+          const matches = form.required_consecutive_matches?.trim()
+          const target = matches ? Number(matches) : undefined
+          const back = `/app/import?replay=${workflowId}${isReplayMatchTarget(target) ? `&matches=${target}` : ''}#side-by-side`
           const refused = (error: string, status: number) => page('Replay refused', `<p class="notice">${esc(error)}</p><a href="${esc(back)}">Return to side-by-side replay</a>`, {}, status)
           let capture: unknown
           try { capture = JSON.parse(form.capture ?? '') } catch { return refused('Supply valid capture JSON.', 400) }
           if (!isObject(capture)) return refused('Capture JSON must be an object.', 400)
-          const matches = form.required_consecutive_matches?.trim()
           const response = await call(`/api/crank/workflows/${workflowId}/side-by-side`, {
             events: capture.events, source_results: capture.source_results, draft_digest: form.draft_digest,
-            required_consecutive_matches: matches ? Number(matches) : undefined,
+            required_consecutive_matches: target,
           })
           const result: any = await response.json()
           return response.ok ? page('Side-by-side replay', replayReportView(result)) : refused(result.error, response.status)

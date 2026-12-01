@@ -211,14 +211,26 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
  network.routes.set('receiver.example', () => jsonResponse({received:true}));
  const local = await harness(declared, {edge:network.edge});
  try {
+  const form = (url, fields) => local.mf.dispatchFetch(local.origin + url, {method:'POST',redirect:'manual',
+   headers:{origin:local.origin,cookie:local.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields).toString()});
+  await form('/setup', {confirm:'yes'});
   const source = graphExport(declared, 'synthetic-crank-side-by-side');
   source.name = 'Captured leads';
+  source.versionId = 'synthetic-source-version';
   source.nodes = [source.nodes[0], source.nodes[1], source.nodes[4]];
   source.connections = {n0:source.connections.n0, n1:{main:[[{node:'n4',type:'main',index:0}]]}};
   source.nodes[1].parameters.assignments.assignments[1].value = '={{ $json.body.legacyMessage }}';
   const write = source.nodes[2].parameters;
   Object.assign(write, {sendQuery:true, queryParameters:{parameters:[{name:'team',value:'ops'}]}});
-  await doorImport(local, JSON.stringify(source));
+  const planPage = await form('/app/import/preview', {source:JSON.stringify(source)});
+  assert.equal(planPage.status, 200);
+  const planHtml = await planPage.text();
+  assert.match(planHtml, /Omitted source fields/);
+  assert.match(planHtml, /workflow.versionId: Omitted source version ID/);
+  assert.match(planHtml, /nodes.0.parameters.path: Omitted source webhook address/);
+  assert.ok(!planHtml.includes(source.versionId), 'omission diagnostics do not echo export values');
+  const planField = name => planHtml.match(new RegExp(`name="${name}" value="([^"]+)"`))[1];
+  assert.equal((await form('/app/import/apply', {planId:planField('planId'),reviewedFingerprint:planField('reviewedFingerprint')})).status, 200);
   const [listed] = await local.get('workflows');
   const path = `workflows/${listed.id}`;
   const original = await local.get(path);
@@ -230,13 +242,10 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
    event_id, write:{method:'POST',url:write.url + '?team=ops',body:{message,amount}}
   })).reverse()});
   const replay = (batch, draft = original, status = 200) => local.post(`${path}/side-by-side`, {...batch,draft_digest:draft.draft_digest}, local.owner, status);
-  const form = (url, fields) => local.mf.dispatchFetch(local.origin + url, {method:'POST',redirect:'manual',
-   headers:{origin:local.origin,cookie:local.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields).toString()});
   const pageReplay = (batch, draft, matches) => form('/app/import/replay', {
    workflow_id:listed.id,draft_digest:draft.draft_digest,capture:JSON.stringify(batch),
    ...(matches === undefined ? {} : {required_consecutive_matches:String(matches)})
   });
-  await form('/setup', {confirm:'yes'});
 
   const batch = capture(events);
   const blocked = await replay(batch);
@@ -247,6 +256,7 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
   assert.deepEqual(blocked.events[0], {event_id:'lead-1',status:'mismatched',differences:[{field:'/body/message',source:'Lead 1',draft:'<old value>'}]});
   assert.equal((await local.send(`/api/crank/${path}/side-by-side`, {...batch,draft_digest:original.draft_digest})).status, 401);
   assert.equal((await local.send(`/api/crank/${path}/side-by-side`, {...batch,draft_digest:original.draft_digest}, local.owner, {origin:'https://other.example'})).status, 403);
+  assert.equal((await h.send(`/api/crank/${path}/side-by-side`, {...batch,draft_digest:original.draft_digest}, h.owner)).status, 404, 'another installation cannot read the draft');
 
   const incomplete = capture(events.slice(0, 2));
   incomplete.source_results[0].event_id = 'source-only';
@@ -308,6 +318,36 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
   const revisePage = await local.send(`/app/import?replay=${listed.id}&matches=21`, undefined, local.owner);
   assert.match(revisePage.text, /name="required_consecutive_matches" min="1" max="100" step="1" value="21"/);
   assert.equal((await pageReplay(readyBatch, corrected, 'invalid')).status, 422);
+
+  const limited = await local.post(`${path}/draft`, {graph:{...graph,settings:{...graph.settings,max_steps:1}},draft_digest:corrected.draft_digest});
+  assert.match((await replay(readyBatch, limited, 422)).error, /per-run step limit/);
+  const limitedPage = await local.send(`/app/import?replay=${listed.id}`, undefined, local.owner);
+  assert.match(limitedPage.text, /per-run step limit/);
+  assert.doesNotMatch(limitedPage.text, /name="capture"/);
+
+  const http = graph.steps.at(-1);
+  http.input.headers = {'x-replay-note':{$ref:'trigger.body.header'}};
+  http.input.url.$literal += '#local-anchor';
+  const headerDraft = await local.post(`${path}/draft`, {graph,draft_digest:limited.draft_digest});
+  assert.equal((await replay(readyBatch, headerDraft)).cutover_eligible, true, 'URL fragments never reach the receiver');
+  const invalidHeader = structuredClone(readyBatch);
+  invalidHeader.events[0].trigger.body.header = 'broken\nline';
+  const invalidWrite = await replay(invalidHeader, headerDraft);
+  assert.equal(invalidWrite.cutover_eligible, false);
+  assert.deepEqual(invalidWrite.events[0], {event_id:'lead-1',status:'unpaired',reason:'Draft produced no comparable write (A mapped HTTP header name or value is invalid)'});
+
+  const example = await form('/app/import/replay-example', {});
+  assert.equal(example.status, 303);
+  const exampleLocation = new URL(example.headers.get('location'), local.origin);
+  const exampleDraft = await local.get(`workflows/${exampleLocation.searchParams.get('replay')}`);
+  const examplePage = await local.send(exampleLocation.pathname + exampleLocation.search, undefined, local.owner);
+  const exampleCapture = examplePage.text.match(/Capture JSON example<\/summary><pre>([^<]+)<\/pre>/)[1].replaceAll('&quot;', '"');
+  const sampleReport = await form('/app/import/replay', {workflow_id:exampleDraft.id,draft_digest:exampleDraft.draft_digest,capture:exampleCapture,required_consecutive_matches:'1'});
+  assert.equal(sampleReport.status, 200);
+  assert.match(await sampleReport.text(), /Draft eligible for cutover review/);
+  assert.equal(exampleDraft.status, 'draft');
+  assert.equal(exampleDraft.versions.length, 0);
+  assert.equal(exampleDraft.hooks.length, 0);
 
   const current = await local.get(path);
   assert.equal(current.status, 'draft');

@@ -1,26 +1,35 @@
+import type { Graph } from '../engine/graph'
 import { action, chip, esc, hidden, json, timestamp } from './document'
-import { DEFAULT_REPLAY_MATCHES, isReplayMatchTarget, REPLAY_EVENT_LIMIT, type sideBySideReplay } from '../workflows/runs'
+import { DEFAULT_REPLAY_MATCHES, isReplayMatchTarget, replayDraftProblem, REPLAY_EVENT_LIMIT, type sideBySideReplay } from '../workflows/runs'
 
 const list = (items:string[], empty='') => items.length ? `<ul class="list">${items.join('')}</ul>` : empty
 
 type ReplayDraft = { id: string; name: string }
 type ReplayReport = Awaited<ReturnType<typeof sideBySideReplay>>
+const exampleWrite = { method: 'POST', url: 'https://receiver.example/leads' }
+export const replayExample = { name: 'Example lead replay', graph: {
+  trigger: { type: 'webhook', methods: ['POST'] },
+  steps: [{ id: 'send', type: 'http', input: { ...exampleWrite, body: { $ref: 'trigger.body' } } }],
+} satisfies Graph }
 
-export function replayPanel(drafts: ReplayDraft[], draft?: ReplayDraft & { draft_digest: string }, matches?: number) {
+const exampleBody = { name: 'Example' }
+const exampleCapture = { events: [{ event_id: 'lead-1', trigger: { body: exampleBody } }],
+  source_results: [{ event_id: 'lead-1', write: { ...exampleWrite, body: exampleBody } }] }
+
+export function replayPanel(drafts: ReplayDraft[], draft?: ReplayDraft & { draft_digest: string; draft: Graph; restore: unknown }, matches?: number) {
   const target = isReplayMatchTarget(matches) ? matches : DEFAULT_REPLAY_MATCHES
-  const picker = drafts.length ? `<form method="get" action="/app/import#side-by-side"><label>Draft workflow<select name="replay" required><option value="">Choose a draft</option>${drafts.map(row => `<option value="${esc(row.id)}"${draft?.id === row.id ? ' selected' : ''}>${esc(row.name)}</option>`).join('')}</select></label><button class="btn btn-secondary">Choose draft</button></form>` : '<p>Import or create an inactive workflow draft to start replay.</p>'
-  const example = { events: [{ event_id: 'lead-1', trigger: { body: { name: 'Example' } } }],
-    source_results: [{ event_id: 'lead-1', write: { method: 'POST', url: 'https://receiver.example/leads', body: { name: 'Example' } } }] }
-  return `<section class="panel" id="side-by-side"><h2>Side-by-side replay</h2><p>Compare captured source results against an inactive draft. Replay sends no requests to the receiver.</p>${picker}${draft ? `
-    <form method="post" action="/app/import/replay">
+  const picker = drafts.length ? `<form method="get" action="/app/import#side-by-side"><label>Draft workflow<select name="replay" required><option value="">Choose a draft</option>${drafts.map(row => `<option value="${esc(row.id)}"${draft?.id === row.id ? ' selected' : ''}>${esc(row.name)}</option>`).join('')}</select></label><button class="btn btn-secondary">Choose draft</button></form>` : '<p>Import a native workflow draft or create the example below.</p>'
+  const review = draft ? `<p><a href="/app/workflows/${encodeURIComponent(draft.id)}">Review ${esc(draft.name)} in the workflow editor</a></p>` : ''
+  const problem = draft?.restore ? 'This restored draft needs adoption before replay.' : draft && replayDraftProblem(draft.draft)
+  const form = draft && !problem ? `<form method="post" action="/app/import/replay">
       ${hidden('workflow_id', draft.id)}${hidden('draft_digest', draft.draft_digest)}
-      <p><a href="/app/workflows/${encodeURIComponent(draft.id)}">Review ${esc(draft.name)} in the workflow editor</a></p>
-      <p>Use mappings, transforms or filters followed by one JSON HTTP write. Supply up to ${REPLAY_EVENT_LIMIT} trigger events in oldest-first order and up to ${REPLAY_EVENT_LIMIT} source results. The replay pairs them by event ID and compares the method, URL and JSON body.</p>
-      <details><summary>Capture JSON example</summary><pre>${json(example)}</pre></details>
+      <p>Supply up to ${REPLAY_EVENT_LIMIT} trigger events in oldest-first order and up to ${REPLAY_EVENT_LIMIT} source results. Replay compares the method, URL and JSON body. Leave credentials out of the capture.</p>
+      <details><summary>Capture JSON example</summary><pre>${json(exampleCapture)}</pre></details>
       <label>Capture JSON<textarea name="capture" required rows="8" spellcheck="false"></textarea></label>
       <label>Required consecutive matches<input type="number" name="required_consecutive_matches" min="1" max="${REPLAY_EVENT_LIMIT}" step="1" value="${target}" required></label>
       <button class="btn btn-primary">Compare captured events</button>
-    </form>` : ''}</section>`
+    </form>` : ''
+  return `<section class="panel" id="side-by-side"><h2>Side-by-side replay</h2><p>Compare captured source results against an inactive draft. Replay sends no requests to the receiver.</p>${picker}${review}${problem ? `<p class="notice">${esc(problem)}</p>` : ''}${form}<details><summary>Try an example replay</summary><p>Create an inactive example draft and compare it with one synthetic capture.</p><form method="post" action="/app/import/replay-example"><button class="btn btn-secondary">Create example draft</button></form></details></section>`
 }
 
 export function replayReportView(report: ReplayReport) {
@@ -49,10 +58,11 @@ export function previewView(plan:any) {
   const s = plan.summary, d = plan.differences
   const rejected = plan.rejected.map((r:any)=>`<li>${esc(r.sourceId)}: ${esc(r.reason)}</li>`)
   const supported = plan.diagnostics.filter((n:any)=>String(n.message ?? '').startsWith('Supported '))
-  const notes = plan.diagnostics.filter((n:any)=>!supported.includes(n)).map((n:any)=>`<li><span class="mono">${esc(n.code)}</span> ${esc(n.sourceId ?? '')} ${esc(n.field ?? n.location?.pointer ?? '')} ${esc(n.message ?? '')}</li>`)
-  const mapped = supported.map((n:any)=>`<li>${esc(n.field ?? '')}: ${esc(n.message)}</li>`)
+  const omitted = plan.diagnostics.filter((n:any)=>String(n.message ?? '').startsWith('Omitted '))
+  const notes = plan.diagnostics.filter((n:any)=>!supported.includes(n) && !omitted.includes(n)).map((n:any)=>`<li><span class="mono">${esc(n.code)}</span> ${esc(n.sourceId ?? '')} ${esc(n.field ?? n.location?.pointer ?? '')} ${esc(n.message ?? '')}</li>`)
+  const fields = (diagnostics: any[]) => list(diagnostics.map(n=>`<li>${esc(n.field ?? '')}: ${esc(n.message ?? '')}</li>`))
   return `<section class="panel import-review"><h2>Review before importing</h2><p>${esc(s.sourceRecords)} workflows in the upload: ${esc(s.created)} new, ${esc(s.updated)} replaced, ${esc(s.unchanged)} unchanged, ${esc(s.gone)} gone from the source.</p>
-  ${rejected.length?`<h3>Rejected</h3>${list(rejected)}`:''}${notes.length?`<h3>Manual conversions</h3>${list(notes)}`:''}${mapped.length?`<details><summary>Supported fields (${esc(mapped.length)})</summary>${list(mapped)}</details>`:''}
+  ${rejected.length?`<h3>Rejected</h3>${list(rejected)}`:''}${notes.length?`<h3>Manual conversions</h3>${list(notes)}`:''}${omitted.length?`<details><summary>Omitted source fields (${omitted.length})</summary>${fields(omitted)}</details>`:''}${supported.length?`<details><summary>Supported fields (${supported.length})</summary>${fields(supported)}</details>`:''}
   ${d.additions.length?`<h3>New drafts</h3>${list(d.additions.map((id:string)=>`<li class="mono">${esc(id)}</li>`))}`:''}
   <p class="notice">All imports remain inactive drafts. Review native workflow steps and explicitly publish them; two-node flows require activation and human approval. The original n8n webhook URL is not retained as a live endpoint.</p>
   ${rejected.length?`<p class="notice">Resolve every manual conversion and upload the complete graph again.</p><form method="post" action="/app/import/undo">${hidden('planId',plan.planId)}<button class="btn btn-secondary">Cancel plan</button></form></section>`:`<form method="post" action="/app/import/apply">${hidden('planId',plan.planId)}${hidden('reviewedFingerprint',plan.fingerprint)}<p class="mono flow-id">Plan ${esc(plan.fingerprint)}</p><div class="actions"><button class="btn btn-primary">Approve this plan</button><button class="btn btn-secondary" formaction="/app/import/undo" formnovalidate>Cancel plan</button></div></form></section>`}`
