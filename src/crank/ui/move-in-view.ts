@@ -27,8 +27,9 @@ export function previewView(plan:any, provider:ImportProvider = 'n8n') {
   return `<section class="panel import-review"><h2>Review before importing</h2><p>${esc(s.sourceRecords)} workflows in the upload: ${esc(s.created)} new, ${esc(s.updated)} replaced, ${esc(s.unchanged)} unchanged, ${esc(s.gone)} gone from the source.</p>
   ${rejected.length?`<h3>Rejected</h3>${list(rejected)}`:''}${notes.length?`<h3>${provider === 'zapier' ? 'Import notes' : 'Manual conversions'}</h3>${list(notes)}`:''}${mapped.length?`<details><summary>${provider === 'zapier' ? 'Mapped Zaps' : 'Supported fields'} (${esc(mapped.length)})</summary>${list(mapped)}</details>`:''}
   ${d.additions.length?`<h3>New drafts</h3>${list(d.additions.map((id:string)=>`<li class="mono">${esc(id)}</li>`))}`:''}
+  ${provider === 'zapier' ? '<p class="muted">Drafts use Crank’s owner, timestamps and inactive state. Zapier account and owner IDs, timestamps, on/off and pause states, and file-level metadata stay in the source export. Unchanged Zaps keep their previous disposition. Zaps absent from this upload remain in Crank.</p>' : ''}
   <p class="notice">${provider === 'zapier'
-    ? 'Review and test the inactive drafts before publishing. Use the new Crank webhook address when you switch senders. Zaps marked for manual conversion create no drafts.'
+    ? 'Review and test the inactive drafts with a sender that posts one JSON object per request. Other Catch Hook request shapes and methods need manual review. Use the new Crank webhook address when you switch senders. Zaps marked for manual conversion create no drafts.'
     : 'All imports remain inactive drafts. Review native workflow steps and explicitly publish them. The two-node flows require activation and human approval. Use the new Crank webhook address.'}</p>
   ${rejected.length?`<p class="notice">Resolve every manual conversion and upload the complete graph again.</p><form method="post" action="/app/import/undo">${hidden('planId',plan.planId)}${providerField(provider)}<button class="btn btn-secondary">Cancel plan</button></form></section>`:`<form method="post" action="/app/import/apply">${hidden('planId',plan.planId)}${providerField(provider)}${hidden('reviewedFingerprint',plan.fingerprint)}<p class="mono flow-id">Plan ${esc(plan.fingerprint)}</p><div class="actions"><button class="btn btn-primary">Approve this plan</button><button class="btn btn-secondary" formaction="/app/import/undo" formnovalidate>Cancel plan</button></div></form></section>`}`
 }
@@ -43,5 +44,5 @@ export function refusalView(body:any, provider:ImportProvider = 'n8n') {
   const reason = provider === 'zapier' && body?.error === 'source_parser_failed'
     ? 'Choose a Zapier Team or Enterprise workflow export containing at least one Zap.'
     : body?.details?.reason ?? body?.error ?? 'Import refused'
-  return `<p class="notice">${esc(reason)}${where}</p><p class="muted mono">${esc(body?.error ?? '')}</p><p>No success was reported and no data changed.</p><a href="/app/import">Back to move in</a>`
+  return `<p class="notice">${esc(reason)}${where}</p><p class="muted mono">${esc(body?.error ?? '')}</p><p>Check import history for the plan’s current state.</p><a href="/app/import">Back to move in</a>`
 }

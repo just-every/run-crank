@@ -1,4 +1,4 @@
-/** MIG-001: installed move-in and native graph pages through owner HTTP doors. */
+/** MIG-001 and MIG-002: installed move-in and native graph pages through owner HTTP doors. */
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {mkdir,readFile} from 'node:fs/promises';
@@ -56,6 +56,20 @@ try {
  };
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:1000});await page.goto(origin+'/app/import');await shot(width,'move-in');
+  const zapierFile=await readFile('tests/fixtures/zapier-workflows.json');
+  await page.getByLabel('Zapier workflow export').setInputFiles({name:'zapier-workflows.json',mimeType:'application/json',buffer:zapierFile});
+  await page.getByRole('button',{name:'Plan Zapier import',exact:true}).click();
+  await page.getByText(/15 workflows in the upload: 12 new/).waitFor();
+  await page.getByText('Mapped Zaps (12)',{exact:true}).click();
+  assert.ok(await page.getByText(/Supported draft: Montréal/).isVisible());
+  await shot(width,'zapier-preview');
+  await page.getByRole('button',{name:'Approve this plan',exact:true}).click();
+  await page.getByText(/12 native drafts verified/).waitFor();
+  await page.getByRole('link',{name:'Back to move in'}).click();
+  const zapierHistory=page.getByRole('listitem').filter({has:page.getByText('zapier',{exact:true})}).filter({has:page.getByRole('button',{name:'Undo unused import'})});
+  await zapierHistory.getByRole('button',{name:'Undo unused import'}).click();
+  await page.getByRole('heading',{name:'Move from Zapier',exact:true}).waitFor();
+  assert.deepEqual(await send('workflows'),[]);
   const search=page.getByRole('link',{name:'Search runs',exact:true});await search.focus();assert.equal(await page.locator('#search-tooltip').isVisible(),true);await page.locator('h1').click();await search.hover();await page.waitForTimeout(350);assert.equal(await page.locator('#search-tooltip').isVisible(),true);await shot(width,'search-tooltip');
   const account=page.locator('.person.control-tooltip');await account.focus();assert.equal(await page.locator('#account-tooltip').isVisible(),true);await page.locator('h1').click();await account.hover();await page.waitForTimeout(350);assert.equal(await page.locator('#account-tooltip').isVisible(),true);await shot(width,'account-tooltip');
   const source=loopExport(declared,'synthetic-crank-'+width),bad=structuredClone(source);

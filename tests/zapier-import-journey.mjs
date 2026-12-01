@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { harness } from './harness.mjs'
+import { deliver, hookUrl, settled } from './kit.mjs'
 
 const destination = 'https://receiving.example.test'
 const fixture = new URL('./fixtures/zapier-workflows.json', import.meta.url)
@@ -50,9 +52,13 @@ export async function zapierImportJourney() {
   const document = JSON.parse(bytes)
   const [first] = document.zaps
   const outbound = []
-  const a = await harness('http://127.0.0.1:9051', { edge(request) { outbound.push(request.url); return Response.json({}) } })
+  const edge = async request => {
+    outbound.push({ url: request.url, method: request.method, body: await request.json() })
+    return Response.json({})
+  }
+  const a = await harness(destination, { edge })
   try {
-    const b = await harness(destination, { bindings: { OWNER_EMAIL: 'separate-company@example.test' } })
+    const b = await harness(destination, { edge, bindings: { OWNER_EMAIL: 'separate-company@example.test' } })
     try {
       for (const company of [a, b]) assert.equal((await form(company, '/setup', { confirm: 'yes' })).status, 303)
       const moveIn = await a.send('/app/import', undefined, a.owner)
@@ -80,6 +86,24 @@ export async function zapierImportJourney() {
       const refusal = await privateFile.text()
       assert.match(refusal, /source_credential/)
       assert.doesNotMatch(refusal, /fixture-private-value/)
+      const badMetadata = { ...document, metadata: { hook: 'https://hooks.zapier.com/hooks/catch/example/fixture-private-hook/' } }
+      assert.equal((await upload(a, JSON.stringify(badMetadata))).status, 422, 'file-level data also receives the credential check')
+      const raw = Buffer.from(JSON.stringify(sensitiveZap))
+      const sha = createHash('sha256').update(raw).digest('hex')
+      const bypass = await a.send('/api/operator/import/uploads', {
+        name: 'zapier-workflows.json', bundleSha256: sha, totalBytes: raw.length, totalChunks: 1,
+        index: 0, chunkSha256: sha, base64: raw.toString('base64'),
+      }, a.owner, { 'X-Import-Source': 'zapier' })
+      assert.equal(bypass.status, 415, 'the direct chunk endpoint cannot bypass full-file screening')
+      assert.equal((await a.db.prepare('SELECT COUNT(*) AS n FROM ik_door_chunks').first()).n, 0, 'refused credential files never enter chunk custody')
+
+      const extra = structuredClone(first)
+      Object.values(extra.nodes)[1].retry_policy = 'always'
+      const extraPreview = await review(a, JSON.stringify({ ...document, zaps: [extra] }))
+      assert.match(extraPreview.html, /0 new/)
+      assert.match(extraPreview.html, /Additional POST settings require manual review: retry_policy/)
+      const canceled = await form(a, '/app/import/undo', extraPreview.fields)
+      assert.equal(canceled.status, 303)
 
       const { html, fields } = await review(a, bytes)
       assert.match(html, /15 workflows in the upload: 12 new/)
@@ -88,6 +112,7 @@ export async function zapierImportJourney() {
       assert.match(html, /\/zaps\/12.*Only Webhooks by Zapier Catch Hook and POST are mapped/)
       assert.match(html, /\/zaps\/13.*wrapped arrays/)
       assert.match(html, /\/zaps\/14.*no valid ID/)
+      assert.match(html, /Zapier account and owner IDs, timestamps, on\/off and pause states/)
       assert.deepEqual(await a.get('workflows'), [], 'review changes no workflows')
       assert.deepEqual(await b.get('workflows'), [], 'review changes no workflows in the other installation')
       assert.match(await apply(a, fields), /12 native drafts verified/)
@@ -132,6 +157,24 @@ export async function zapierImportJourney() {
       }
       assert.deepEqual(await a.get('workflows'), [])
       assert.equal((await b.get('workflows')).length, 1, 'undo changes no draft in another installation')
+
+      await b.restart()
+      assert.deepEqual((await b.get(`workflows/${created.id}`)).draft, detail.draft, 'restarting keeps the inactive draft and its exact mapping')
+      await b.post(`workflows/${created.id}/publish`, {}, b.owner, 201)
+      const hook = await hookUrl(b, created)
+      const event = await deliver(b, hook, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ case_id: 'R-102', ignored: 'not part of the outgoing mapping' }) })
+      assert.equal(event.status, 200, event.text)
+      const run = await settled(b, event.value.run_id)
+      assert.equal(run.status, 'succeeded', JSON.stringify(run.error))
+      assert.deepEqual(outbound, [{
+        url: destination + '/events/team-1', method: 'POST',
+        body: { case_id: 'R-102', source: 'Returns desk, Montréal', opened_at: '2026-10-20T22:44:41+00:00',
+          note: 'Client said "livrer mardi", then café.', optional: '' },
+      }])
+      const used = await form(b, '/app/import/undo', secondCompany.fields)
+      assert.equal(used.status, 409, 'undo refuses a published and used draft')
+      assert.equal((await b.get(`workflows/${created.id}`)).status, 'published')
     } finally { await b.close() }
   } finally { await a.close() }
 }

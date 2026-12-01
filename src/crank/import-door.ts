@@ -7,7 +7,7 @@ import { runtimeBindings } from '../auth.server'
 import { authority, authorize, requireOwner, requireWriteOrigin } from './access'
 import { IMPORT_DESTINATION, importFlowTargets } from './import-target.ts'
 import { N8N_MAX_WORKFLOWS, n8nSource } from './n8n.ts'
-import { zapierSource } from './zapier.ts'
+import { screenZapierUpload, zapierSource } from './zapier.ts'
 import { stmt, type Actor, type CrankEnv } from './model'
 import { auditStatement, auditStatementWhen } from './ops/audit'
 
@@ -23,13 +23,29 @@ const sources: Record<string, (env: CrankEnv, ownerId: string) => ImportDoorSour
 export const importSource = (env: CrankEnv, name: string, ownerId: string) => Object.hasOwn(sources, name) ? sources[name](env, ownerId) : null
 
 const SETTINGS = '/api/operator/import-settings'
+const limits = { maxBytes: IMPORT_MAX_BYTES, maxRecords: N8N_MAX_WORKFLOWS, maxRecordBytes: IMPORT_MAX_BYTES }
 const runtime = (env: CrankEnv, ownerPrincipalId: string) => ({ database: env.DB as never, targets: importFlowTargets, destination: IMPORT_DESTINATION, format: 'json' as const,
-  limits: { maxBytes: IMPORT_MAX_BYTES, maxRecords: N8N_MAX_WORKFLOWS, maxRecordBytes: IMPORT_MAX_BYTES }, ownerPrincipalId })
+  limits, ownerPrincipalId })
 const owner = (env: CrankEnv) => stmt(env, "SELECT id,email FROM oa_operators WHERE role='owner' AND status='active' ORDER BY id LIMIT 1").first<{ id: string; email: string }>()
 const predicate = (actor: Actor): D1Sql => { const fence = authority(actor, 'owner'); return { sql: fence.sql, params: fence.args } }
 
+/** The owner's browser screens the whole Zapier file before the kit stores it in chunks. */
+export async function screenedZapierImport(request: Request, env: CrankEnv, bytes: Uint8Array) {
+  await screenZapierUpload(bytes, limits)
+  const headers = new Headers(request.headers)
+  headers.delete('content-length')
+  headers.set('content-type', 'application/json')
+  headers.set('X-Import-Source', 'zapier')
+  return async (path: string, input: unknown) => {
+    const forwarded = new Request(new URL(path, request.url), { method: 'POST', headers, body: JSON.stringify(input) })
+    return (await handleImportDoor(forwarded, env, true))!
+  }
+}
+
 /** The signed-in owner's move-in door: upload, plan, reviewed apply, status, reconcile, undo. */
-export async function importDoor(request: Request, original: CrankEnv): Promise<Response | null> {
+export const importDoor = (request: Request, env: CrankEnv) => handleImportDoor(request, env, false)
+
+async function handleImportDoor(request: Request, original: CrankEnv, screenedZapierUpload: boolean): Promise<Response | null> {
   const path = new URL(request.url).pathname
   const env = runtimeBindings(original) as CrankEnv
   if (path === SETTINGS) return importSettings(request, env)
@@ -37,7 +53,7 @@ export async function importDoor(request: Request, original: CrankEnv): Promise<
     // Business grants: only with RER's trusted key ring, and only once the owner enables them.
     const principal = await owner(env)
     if (!env.RER_OWNER_CLAIM_PUBLIC_KEYS || !principal) return Response.json({ error: 'not_found' }, { status: 404 })
-    return createImportDoorHandler({ ...runtime(env, principal.id), source: name => importSource(env, name, principal.id), installationId: IMPORT_DOOR_KEY,
+    return createImportDoorHandler({ ...runtime(env, principal.id), source: name => name === 'n8n' ? importSource(env, name, principal.id) : null, installationId: IMPORT_DOOR_KEY,
       claim: { issuer: env.RER_OWNER_CLAIM_ISSUER ?? '', installationId: env.RER_OWNER_CLAIM_INSTALLATION_ID ?? '', appOrigin: env.AUTH_ORIGIN, expectedEmail: env.OWNER_EMAIL, publicKeys: JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS) },
     })(request)
   }
@@ -50,12 +66,16 @@ export async function importDoor(request: Request, original: CrankEnv): Promise<
   const response = await createImportOperatorHandler({
     ...runtime(env, principal.id), ...source, installationId: IMPORT_DOOR_KEY, appOrigin: env.AUTH_ORIGIN, ownerEmail: principal.email, namespace: name,
     async authorize(incoming) {
+      let signedIn: Actor
       try {
-        const signedIn = await authorize(incoming, env); requireOwner(signedIn); requireWriteOrigin(incoming, env, signedIn)
+        signedIn = await authorize(incoming, env); requireOwner(signedIn); requireWriteOrigin(incoming, env, signedIn)
         if (signedIn.tokenId) return null
-        actor = signedIn
-        return predicate(signedIn)
       } catch { return null }
+      if (name === 'zapier' && action === 'uploads' && !screenedZapierUpload) {
+        throw new DoorError('zapier_file_upload_required', 415, { reason: 'Upload the complete Zapier JSON file from Move in.' })
+      }
+      actor = signedIn
+      return predicate(signedIn)
     },
   })(request)
   // SEC-003: the finished apply and undo are audited once each, value-free. The plan comes

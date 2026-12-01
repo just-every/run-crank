@@ -6,22 +6,36 @@ In Zapier, open **Settings → Security and data → Download my Zap workflows**
 and save the JSON. Account owners and super admins can also choose **Download
 private and shared Zap workflows**. Remove credentials and private webhook URLs
 before uploading. [Zapier workflow export instructions](https://help.zapier.com/hc/en-us/articles/8496308481933-Import-and-export-Zap-workflows-in-your-Team-or-Enterprise-account).
+Other members can export their own Zaps. Free and Professional plans lack this
+export option.
 
 As a Crank owner, open **Move in → Move from Zapier**, select the downloaded
 JSON, and choose **Plan Zapier import**. Review mapped Zaps and manual conversions,
-then approve the plan. Crank reads the classic Zap export's `zaps` list and
+then approve the plan. The owner screen checks the complete file for credentials
+and private webhook data before saving upload chunks. Crank reads the classic Zap export's `zaps` list and
 ID-keyed `nodes` (up to 20 Zaps and 128 KiB per upload). A supported Zap starts
 with **Catch Hook** and sends a JSON **POST** to a static public HTTP or HTTPS URL
 without credentials or query parameters. The body can contain literals and whole references to
 top-level fields in the incoming JSON. Crank gives blank titles a name based on
 the Zap ID, collapses identical repeats, and reports conflicting IDs. Other
 graphs, app account bindings and advanced request settings need manual
-conversion and are identified in the review.
+conversion and are identified in the review. The original export is your
+reference for file metadata, source ownership, timestamps and activation
+state. New drafts use Crank's owner, timestamps and inactive state.
+
+The imported trigger expects one JSON object per POST. Check each sender for
+GET, PUT, non-JSON and top-level array deliveries before switching it. Zapier
+can split a top-level array into multiple runs, which this migration does not
+reconstruct. [Zapier Catch Hook behavior](https://help.zapier.com/hc/en-us/articles/8496288690317-Trigger-Zap-workflows-from-webhooks).
 
 Open each inactive draft in **Workflows**, review and test it, then explicitly
 publish and use Crank's new webhook address when switching the sender. Reusing
-the same export creates zero new drafts. **Import history → Undo unused import**
+the same export creates zero new drafts. Zaps omitted from a later upload stay
+in Crank. **Import history → Undo unused import**
 removes drafts that still match the imported version and have no recorded use.
+
+The importer has been exercised with a synthetic classic-format export. Live
+Zapier exports and side-by-side source execution still need verification.
 
 ## n8n
 

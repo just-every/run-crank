@@ -1,7 +1,9 @@
+import { sourceRefusal } from '../modules/import-kit/src/door/refusals'
 import type { ImportDoorSource } from '../modules/import-kit/src/door/types'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/provenance/identity'
 import { ReaderError } from '../modules/import-kit/src/readers/errors'
-import type { Json, MappingResult } from '../modules/import-kit/src/types'
+import { readFileSourceRemovals } from '../modules/import-kit/src/readers/file'
+import type { Json, MappingResult, ReaderLimits } from '../modules/import-kit/src/types'
 import { checkEgress } from './engine/egress'
 import { validateGraph } from './engine/graph'
 
@@ -28,6 +30,14 @@ function hasPrivateWebhookData(value: Json): boolean {
 const webhookApp = (value: Json | undefined) => typeof value === 'string' && /^WebHookCLIAPI(?:@\d+\.\d+\.\d+)?$/.test(value)
 const fieldName = (key: string) => /^[A-Za-z_][A-Za-z0-9_-]*$/.test(key) && !['__proto__', 'constructor', 'prototype'].includes(key)
 const manual = (field: string, reason: string): MappingResult => ({ effects: [], unmapped: [{ field, reason }] })
+const zapFields = new Set(['id', 'title', 'status', 'nodes'])
+const stepFields = new Set(['id', 'title', 'account_id', 'customuser_id', 'paused', 'type_of', 'params', 'parent_id',
+  'root_id', 'action', 'selected_api', 'authentication_id', 'created_at', 'last_changed'])
+
+function extraFields(value: ObjectValue, allowed: Set<string>) {
+  return Object.keys(value).filter(key => !allowed.has(key)).sort().slice(0, 8)
+    .map(key => /^[a-z_][a-z0-9_-]{0,59}$/i.test(key) ? key : '(nonstandard field name)').join(', ')
+}
 
 function mapZap(zap: ObjectValue, sourceId: string, ownerId: string, hasHeaders: boolean): MappingResult {
   const name = label(zap.title, 200) ?? (empty(zap.title) || (typeof zap.title === 'string' && !zap.title.trim()) ? `Zap ${sourceId}` : undefined)
@@ -45,6 +55,15 @@ function mapZap(zap: ObjectValue, sourceId: string, ownerId: string, hasHeaders:
   }
   if (!webhookApp(trigger.selected_api) || trigger.action !== 'hook_v2' || !webhookApp(action.selected_api) || action.action !== 'post') {
     return manual('nodes', 'Rebuild this Zap manually. Only Webhooks by Zapier Catch Hook and POST are mapped.')
+  }
+  const additional = extraFields(zap, zapFields)
+  if (additional) return manual('Zap fields', `Additional Zap fields require manual review: ${additional}. See the original export for the complete record.`)
+  for (const [kind, node] of [['Catch Hook', trigger], ['POST', action]] as const) {
+    const additional = extraFields(node, stepFields)
+    if (additional) return manual(kind, `Additional ${kind} settings require manual review: ${additional}. See the original export for the complete step.`)
+  }
+  if (typeof trigger.paused === 'boolean' && typeof action.paused === 'boolean' && trigger.paused !== action.paused) {
+    return manual('paused', 'The source steps have different pause states. Review which steps should run before rebuilding this Zap.')
   }
   if (!empty(trigger.authentication_id) || !empty(action.authentication_id)) {
     return manual('nodes', 'Rebuild this Zap and bind its accounts in Crank. Zapier app connections grant no access here.')
@@ -71,8 +90,8 @@ function mapZap(zap: ObjectValue, sourceId: string, ownerId: string, hasHeaders:
     }
     const match = typeof value === 'string' ? /^\{\{([1-9][0-9]*)__([A-Za-z_][A-Za-z0-9_-]*)\}\}$/.exec(value) : null
     if (match?.[1] === triggerId && fieldName(match[2]) && !match[2].includes('__')) body[key] = { $ref: `trigger.body.${match[2]}` }
-    else if (!JSON.stringify(value).includes('{{')) body[key] = { $literal: value }
-    else return manual('nodes', 'Rebuild the POST body manually. Only literal values and whole references to a top-level Catch Hook field are mapped.')
+    else if (portableLiteral(value)) body[key] = { $literal: value }
+    else return manual('nodes', 'Rebuild the POST body manually. Use whole references to top-level Catch Hook fields or JSON literals with safe integer precision.')
   }
   let url: string
   try {
@@ -87,29 +106,64 @@ function mapZap(zap: ObjectValue, sourceId: string, ownerId: string, hasHeaders:
       input: { method: 'POST', url: { $literal: url }, body } }],
   }
   validateGraph(graph)
+  const notices = [{ reason: `Supported draft: ${name}` }]
+  const replacedTitles = [trigger, action].filter(node => !empty(node.title) && !label(node.title, 80))
+  if (replacedTitles.length) notices.push({ reason: 'A source step title exceeded Crank’s title limits. Its draft uses the step type as the title.' })
   return {
     effects: [{ targetKind: 'workflow', targetId: 'import-graph-' + sha256(canonicalJson(['zapier', sourceId])),
       value: { name, graph, created_by: ownerId, status: 'draft' } }],
-    unmapped: [{ reason: `Supported draft: ${name}` }],
+    unmapped: notices,
+  }
+}
+
+function portableLiteral(value: Json): boolean {
+  if (typeof value === 'string') return !value.includes('{{')
+  if (typeof value === 'number') return !Number.isInteger(value) || Number.isSafeInteger(value)
+  if (value && typeof value === 'object') {
+    return Object.entries(value).every(([key, child]) => !key.includes('{{') && portableLiteral(child))
+  }
+  return true
+}
+
+/** Inspect the complete file before any upload chunk can enter durable custody. */
+export async function screenZapierUpload(bytes: Uint8Array, limits: ReaderLimits) {
+  let privateData = false
+  try {
+    const { source, liveCredentialsRemoved } = await readFileSourceRemovals({
+      bytes, namespace: 'zapier', name: 'zapier-workflows.json', format: 'json', credentials: 'remove',
+      parse(value) {
+        privateData ||= hasPrivateWebhookData(value)
+        return parseZaps(value)
+      },
+    }, limits)
+    if (privateData || liveCredentialsRemoved) {
+      throw new ReaderError('CREDENTIAL_IN_SOURCE_DATA', undefined, 'Zapier credential or private webhook address')
+    }
+    const conflict = source.diagnostics.find(item => item.code === 'DUPLICATE_SOURCE_CONFLICT')
+    if (conflict) throw new ReaderError(conflict.code, conflict.location)
+  } catch (error) {
+    throw sourceRefusal(error) ?? error
   }
 }
 
 /** The Team/Enterprise workflow download wraps classic Zap graphs in `zaps`. */
+function parseZaps(value: Json) {
+  const zaps = object(value)?.zaps
+  if (!Array.isArray(zaps) || !zaps.length) throw new Error('ZAPIER_WORKFLOW_EXPORT_REQUIRED')
+  return zaps.map((zap, index) => {
+    const sourceId = id(object(zap)?.id)
+    const nodes = Object.values(object(object(zap)?.nodes) ?? {})
+    // The kit can remove credential headers before mapping. Keep a flag so
+    // the resulting draft cannot silently drop configured headers.
+    const hasHeaders = nodes.some(node => !empty(object(object(node)?.params)?.headers))
+    return { kind: 'zapier-zap', sourceId: sourceId ?? `row-${index + 1}`, pointer: `/zaps/${index}`,
+      payload: { zap, hasHeaders, hasPrivateWebhookData: hasPrivateWebhookData(zap) } }
+  })
+}
+
 export function zapierSource(ownerId: string): ImportDoorSource {
   return {
-    parse(value) {
-      const zaps = object(value)?.zaps
-      if (!Array.isArray(zaps) || !zaps.length) throw new Error('ZAPIER_WORKFLOW_EXPORT_REQUIRED')
-      return zaps.map((zap, index) => {
-        const sourceId = id(object(zap)?.id)
-        const nodes = Object.values(object(object(zap)?.nodes) ?? {})
-        // The kit can remove credential headers before mapping. Keep a flag so
-        // the resulting draft cannot silently drop configured headers.
-        const hasHeaders = nodes.some(node => !empty(object(object(node)?.params)?.headers))
-        return { kind: 'zapier-zap', sourceId: sourceId ?? `row-${index + 1}`, pointer: `/zaps/${index}`,
-          payload: { zap, hasHeaders, hasPrivateWebhookData: hasPrivateWebhookData(zap) } }
-      })
-    },
+    parse: parseZaps,
     mapping: { version: 'crank-zapier-webhook-post-v1', map(record) {
       const payload = object(record.payload)!
       if (payload.hasPrivateWebhookData) throw new ReaderError('CREDENTIAL_IN_SOURCE_DATA', record.location, 'Zapier webhook secret, private webhook address or basic authentication value')

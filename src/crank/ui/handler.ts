@@ -28,7 +28,8 @@ import { crankApi } from '../api'
 import { workflowApi } from '../workflows/api'
 import { versionedApi } from '../platform/versioned'
 import { importApi } from '../import-api'
-import { importDoor } from '../import-door'
+import { importDoor, screenedZapierImport } from '../import-door'
+import { DoorError } from '../../modules/import-kit/src/door/protocol'
 import { dataApi } from '../data'
 import { encryptionPanel, retentionPanels, retentionPreview, sensitivePanel } from './retention-view'
 import { authorize, requireOwner, requireWriteOrigin } from '../access'
@@ -123,16 +124,21 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         const importCall = (path:string,input:unknown) => call(path,input,provider)
         try {
           if (preview) {
-            const source = zapierFile ? await readZapierFile(request) : form.source ?? ''
-            return page('Import preview',previewView(await uploadAndPlan(importCall,source,provider),provider))
+            if (zapierFile) {
+              const bytes = await readZapierFile(request)
+              const screenedCall = await screenedZapierImport(request, env, bytes)
+              return page('Import preview', previewView(await uploadAndPlan(screenedCall, bytes, provider), provider))
+            }
+            return page('Import preview',previewView(await uploadAndPlan(importCall,form.source ?? '',provider),provider))
           }
           if (url.pathname === '/app/import/apply') { const done = await applyReviewed(importCall,form.planId ?? '',form.reviewedFingerprint ?? ''); return page('Import applied',appliedView(done.report)) }
           if (url.pathname === '/app/import/undo') { await undoPlan(importCall,form.planId ?? ''); return redirect('/app/import') }
           if (url.pathname === '/app/import/settings') { const r = await call('/api/operator/import-settings',{enabled:form.enabled==='true'}); if(!r.ok) throw new DoorRefusal(r.status,await r.json()); return redirect('/app/import') }
           return page('Not found','<p>This import action does not exist.</p>',{},404)
         } catch (error) {
-          if (!(error instanceof DoorRefusal)) throw error
-          return page('Import refused',refusalView(error.body,provider),{},error.status)
+          if (!(error instanceof DoorRefusal || error instanceof DoorError)) throw error
+          const body = error instanceof DoorRefusal ? error.body : { error: error.code, details: error.details }
+          return page('Import refused',refusalView(body,provider),{},error.status)
         }
       }
       const form = await formValues(request)

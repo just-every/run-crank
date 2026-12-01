@@ -660,7 +660,7 @@ Buyers migrate Zaps, folders, schedules, paths and filters with every rule opera
 
 Current evidence: `src/crank/zapier.ts`; `tests/crank.test.mjs` (MIG-002 Zapier workflow export); `docs/IMPORTING.md`
 
-Remaining gap: The owner import door maps classic Catch Hook → JSON POST exports into reviewed inactive drafts and reports manual conversions. Broader Zap mappings, guided reconstruction, source parity and cutover still need live provider evidence and implementation.
+Remaining gap: The owner Move in screen screens classic Catch Hook → JSON POST exports before upload custody, creates reviewed inactive drafts, and itemizes manual conversions and source metadata excluded from drafts. The synthetic public-door journey proves restart, exact JSON delivery after explicit native publication, two-installation isolation and protected undo. Remaining: a live Team or Enterprise export, broader Zap mappings, guided reconstruction, source parity and cutover.
 
 ## MIG-003 — Make blueprint migration
 
