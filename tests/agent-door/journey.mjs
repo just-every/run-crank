@@ -4,7 +4,9 @@ import narrowingJourney from './narrowing-journey.mjs';
 import attribution from './attribution-journey.mjs';
 import namedApprovalsJourney from './named-approvals-journey.mjs';
 import {readFile} from 'node:fs/promises';
+import {webcrypto} from 'node:crypto';
 import {checkClasses} from '../../src/modules/agent-door/conformance/journey.mjs';
+import {accessToken, autonomousPolicy, policyEnvelope, signJws} from '../../src/modules/agent-door/conformance/crypto.mjs';
 import promptsJourney, {promptGuards} from './prompts-journey.mjs';
 
 export async function afterStep(context) {
@@ -100,7 +102,9 @@ export async function documentationJourney({request, origin, cookie, token}) {
   const listed=(await rpc(['tools', 'list'].join('/'))).tools;assert.deepEqual(listed.map(item=>item.name),names);
   assert.deepEqual((await rpc(['resources', 'templates', 'list'].join('/'))).resourceTemplates,doc.resourceTemplates);
   assert.deepEqual((await rpc(['prompts', 'list'].join('/'))).prompts,doc.prompts);
-  assert.deepEqual(Object.keys(discovered.capabilities),['tools','prompts']);
+  assert.deepEqual(Object.keys(discovered.capabilities),['tools','resources','prompts']);
+  const resourceText=decode(html.split('data-resource-templates')[1].split('</div>')[0]);
+  for(const template of doc.resourceTemplates) assert.ok(resourceText.includes(template.uriTemplate));
   const promptText=decode(html.split('data-prompts')[1].split('</div>')[0]);
   for(const prompt of doc.prompts)for(const value of [prompt.name,prompt.title,prompt.description])assert.ok(promptText.includes(value),'the page shows each admitted prompt');
   const refused=await rpc(['tools','call'].join('/'),{name:'crank.runs.get',arguments:{run_id:7}});
@@ -131,8 +135,123 @@ export async function documentationJourney({request, origin, cookie, token}) {
    }
   }
  }
- assert.deepEqual(doc.resourceTemplates,[]);assert.deepEqual(doc.eventTypes,[]);assert.deepEqual(doc.subscriptions,[]);
+ assert.deepEqual(doc.resourceTemplates.map(template=>template.uriTemplate).sort(),[...surface.resources].sort());
+ assert.deepEqual(doc.eventTypes,[]);assert.deepEqual(doc.subscriptions,[]);
  return {doc,html};
+}
+
+export async function resourceJourney() {
+ const {harness} = await import('../harness.mjs');
+ const {privateKey, publicKey: key} = await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+ const publicKey = await webcrypto.subtle.exportKey('jwk', key);
+ const signer = {privateKey,kid:'crank-resource-test',issuer:'https://crank-resource-test.invalid',installationId:'crank-resource-installation'};
+ const keys = {[signer.kid]:publicKey};
+ const h = await harness('http://127.0.0.1:9',{bindings:origin=>({
+  RER_OWNER_CLAIM_ISSUER:signer.issuer,RER_OWNER_CLAIM_INSTALLATION_ID:signer.installationId,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),
+  RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer:signer.issuer,audience:origin,subject:signer.installationId,keys}),
+ })});
+ try {
+  const {origin} = h, surface = JSON.parse(await readFile(new URL('../../agent-surface.json',import.meta.url),'utf8'));
+  const {email} = (await h.send('/auth/operators',undefined,h.owner)).value.find(person=>person.role==='owner');
+  const member = {id:'resource-viewer',email:['crank-resource-viewer','example.test'].join('@'),name:'Crank resource viewer',role:'member',invite:1};
+  const owner = {origin,signer,surface,business:'crank-resource-company',person:{sub:'resource-owner',email},agentId:'resource-owner-agent',consent:'resource-owner-consent',seq:0,revision:0};
+  const viewer = {...owner,person:{sub:member.id,email:member.email},agentId:'resource-viewer-agent',consent:'resource-viewer-consent'};
+  const iat = Math.floor(Date.now()/1000);
+  const settings = await signJws(privateKey,signer.kid,'rer-business-settings+jwt',{v:1,iss:signer.issuer,aud:origin,sub:signer.installationId,
+   business:owner.business,email,jti:crypto.randomUUID(),iat,exp:iat+3600,rev:1,values:{display_name:'Crank resource company'},logo:null,team:[member],owner_id:owner.person.sub});
+  assert.equal((await h.send('/api/rer/business-settings',{settings})).status,200);
+  const link = h.mail.at(-1).html.match(/href="([^"]*\/auth\/confirm\?token=[^"]+)"/)[1].replaceAll('&amp;','&');
+  const signed = await h.send('/auth/confirm',{token:new URL(link,origin).searchParams.get('token')});
+  assert.equal(signed.status,303);
+  const person = (await h.send('/auth/operators',undefined,h.owner)).value.find(person=>person.displayName===member.name);
+  assert.ok(person?.id);
+  const setPolicy = async document => {
+   const envelope = await policyEnvelope(owner,document);
+   assert.equal((await h.send('/api/rer/agent-policy',{policy:envelope.policy})).status,200);
+   owner.seq=envelope.payload.seq; owner.revision=envelope.payload.revision;
+  };
+  await setPolicy(autonomousPolicy());
+  const rpc = async (context,method,params={},id=crypto.randomUUID()) => h.send('/mcp',{jsonrpc:'2.0',id,method,
+   params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}},'',{
+   authorization:'Bearer '+await accessToken(context),'mcp-protocol-version':'2026-07-28','mcp-method':method,
+   ...(params.uri || params.name ? {'mcp-name':params.uri ?? params.name} : {}),
+  });
+  const result = reply => {
+   assert.equal(reply.status,200);
+   assert.ok(reply.value.result,reply.text);
+   assert.ok(!reply.value.result.isError,reply.text);
+   return reply.value.result;
+  };
+  const tool = async (context,name,arguments_) => result(await rpc(context,'tools/call',{name,arguments:arguments_}));
+  const links = answer => answer.content.filter(item=>item.type==='resource_link').map(item=>item.uri);
+  const read = (context,uri,id) => rpc(context,'resources/read',{uri},id);
+  const contents = (reply,uri) => {
+   const value=result(reply);
+   assert.equal(value.cacheScope,'private');
+   assert.equal(value.contents.length,1);
+   const [item]=value.contents;
+   assert.equal(item.uri,uri);
+   assert.equal(item.mimeType,'application/json');
+   assert.equal(item._meta['com.runeditrun/untrusted'],true);
+   return JSON.parse(item.text);
+  };
+  const templates = result(await rpc(owner,'resources/templates/list'));
+  assert.deepEqual(templates.resourceTemplates.map(item=>item.uriTemplate).sort(),[...surface.resources].sort());
+  assert.equal(templates.cacheScope,'private');
+
+  const graph={trigger:{type:'manual'},steps:[{id:'shape',type:'map',input:{fixture:'Private run value'}}]};
+  const created=await tool(owner,'crank.workflows.create',{name:'Resource journey draft',graph,idempotency_key:crypto.randomUUID()});
+  const draft=created.structuredContent;
+  const [workflowUri]=links(created);
+  const update={workflow_id:draft.id,draft_digest:draft.draft_digest,expected_revision:draft.revision,
+   description:'Saved through a linkable MCP write',idempotency_key:crypto.randomUUID()};
+  const updated=await tool(owner,'crank.workflows.update',update);
+  assert.deepEqual(links(updated),[workflowUri]);
+  assert.deepEqual(links(await tool(owner,'crank.workflows.update',update)),[workflowUri]);
+  assert.deepEqual(contents(await read(owner,workflowUri),workflowUri),updated.structuredContent);
+  const nativeDraft=await h.get('workflows/'+draft.id);
+  assert.equal(nativeDraft.description,update.description);
+  assert.equal(nativeDraft.draft_digest,updated.structuredContent.draft_digest);
+  assert.deepEqual(links(await tool(owner,'crank.workflows.list',{q:'Resource journey draft'})),[workflowUri]);
+  assert.deepEqual(links(await tool(owner,'crank.workflows.validate',{workflow_id:draft.id})),[workflowUri]);
+  const duplicate=await tool(owner,'crank.workflows.duplicate',{workflow_id:draft.id,idempotency_key:crypto.randomUUID()});
+  assert.deepEqual(links(duplicate),['crank://workflows/'+duplicate.structuredContent.id]);
+
+  const run=await h.post('workflows/'+draft.id+'/test',{input:{customer:'Private trigger value'},bindings:{}});
+  const outside=await h.post('workflows/'+duplicate.structuredContent.id+'/test',{bindings:{}});
+  await h.post('team/'+person.id,{role:'viewer',workflow_ids:[draft.id],connection_ids:[]});
+  const runs=await tool(owner,'crank.runs.list',{workflow:draft.id});
+  const [runUri]=links(runs);
+  assert.equal(runUri,'crank://runs/'+run.id);
+  const detail=await tool(owner,'crank.runs.get',{run_id:run.id});
+  assert.deepEqual(links(detail),[runUri]);
+  const nativeRun=await h.get('workflow-runs/'+run.id);
+  const nativeViewer=await h.get('workflow-runs/'+run.id,signed.cookie);
+  assert.equal(nativeViewer.payload,'restricted');
+  const ownerRead=await read(owner,runUri), viewerRead=await read(viewer,runUri);
+  assert.equal(ownerRead.value.result._meta['com.runeditrun/decision'].classes[0].class,'sensitive');
+  assert.equal(viewerRead.value.result._meta['com.runeditrun/decision'].classes[0].class,'standard');
+  assert.ok(nativeRun.source_id);
+  assert.deepEqual(contents(ownerRead,runUri),{...detail.structuredContent,source_id:nativeRun.source_id,business_key:nativeRun.business_key});
+  assert.deepEqual(contents(viewerRead,runUri),detail.structuredContent);
+  assert.deepEqual(contents(await read(viewer,workflowUri),workflowUri),updated.structuredContent);
+
+  for (const [uri,missing] of [[links(duplicate)[0],'crank://workflows/'],['crank://runs/'+outside.id,'crank://runs/']]) {
+   const id='resource-indistinguishability';
+   const forbidden=await read(viewer,uri,id), absent=await read(viewer,missing+crypto.randomUUID(),id);
+   assert.equal(forbidden.status,200);
+   assert.equal(forbidden.value.error?.data?.code,'resource_unavailable');
+   assert.equal(forbidden.status,absent.status);
+   assert.deepEqual(forbidden.value,absent.value);
+  }
+  const blocked=autonomousPolicy();
+  blocked.rules.push({id:'private-source',class:'sensitive',do:'blocked'});
+  await setPolicy(blocked);
+  const refused=await read(owner,runUri);
+  assert.equal(refused.value.error?.data?.code,'policy_blocked');
+  assert.equal(refused.value.result,undefined);
+  assert.deepEqual(contents(await read(viewer,runUri),runUri),detail.structuredContent);
+ } finally { await h.close(); }
 }
 
 // Real MCP contention against the existing inert tools, with native fixture

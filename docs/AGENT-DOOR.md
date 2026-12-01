@@ -38,20 +38,35 @@ tokens retain the canonical `/mcp` audience. Protected-resource discovery is at
 `/.well-known/oauth-protected-resource` and
 `/.well-known/oauth-protected-resource/mcp`.
 
-The explicit capability declaration contains the indivisible CORE duties
-`tools`, `policy`, `pause`, `audit` and `idempotency`, plus bounded `prompts`.
-Optional `resources`, `events` and `subscriptions` are undeclared and typed-refused. Their
-discovery lists are empty where the protocol supplies a list; they are not
-advertised as working families. No event-list tool is injected and tool replies
-emit no MCP resource links. A person's approval URL remains part of the policy
-handoff; it does not imply record-resource support.
+The explicit capability declaration contains the CORE duties
+`tools`, `policy`, `pause`, `audit` and `idempotency`, plus `resources` and
+`prompts`. Optional `events` and `subscriptions` are undeclared and typed-refused.
 
-The surface declares `resources: []`, an explicit scope-addition refusal fixture and
+The surface declares an explicit scope-addition refusal fixture and
 `spend: { "none": true }`. No paid or provider call is reachable from these
 thirteen declared tools. This no-spend boundary comes from the admitted native
 operations; it does not claim provider-spend-cap enforcement. Other native
 Crank routes, execution paths and connectors have broader purposes outside this
 registry.
+
+## Workflow and run resources
+
+Call `resources/templates/list` on `/mcp` to discover
+`crank://workflows/{id}` and `crank://runs/{id}`. Workflow and run tools include
+stable `resource_link` entries in their content. Pass a link's URI to
+`resources/read` on the same installation to retrieve the current record as JSON.
+A workflow resource includes its current metadata and draft revision. A run
+resource includes status, timing and step, wait and attempt counts. The run
+also includes the business key and source event ID when the native run view
+permits them. Reads that return a source identifier use the `sensitive` policy
+class. The run template requires both `standard` and `sensitive` to be answered
+in company policy.
+
+Resources recheck the current workflow grant on every read. An inaccessible
+record and a missing ID both return `resource_unavailable`. Record content
+carries the MCP untrusted marker. These templates cover workflow and run
+metadata. Draft graphs, hook URLs, run payloads and file bytes are outside
+their projections.
 
 ## Generated on-site reference
 
@@ -162,7 +177,7 @@ requests and the authentication, unset-policy, Pause, revocation and transport
 refusals without changing workflows.
 
 This slice keeps BASE-AGENT-001 partial. The publication-bound client connector
-MCP remains separate; resources belong to BASE-AGENT-003. Broader specialist and
+MCP remains separate. Workflow and run resources are tracked under BASE-AGENT-003. Broader specialist and
 provider jobs, optional events and subscriptions, full hosted and self-hosted
 compatibility and complete specialist acceptance remain owed. Existing owner,
 account, ct, enforcing-egress and device holds remain unchanged. No provider,
@@ -377,7 +392,7 @@ native/provider classification parity through every wrapper.
 This document records the implemented boundary. The historical integrated CORE receipt records 1,021/1,021 points on rer 0.2.91. Native
 Agents and pending/executed approval pages have browser proof at 1440 and 390.
 The complete ct registry, native UI parity for its omitted jobs and the seeded
-specialist week remain acceptance work. Only the bounded prompt capability is promoted.
+specialist week remain acceptance work.
 
 Ordinary health, setup and application requests do not construct Business or
 agent adapters. On door paths, native classification refusals use the shared

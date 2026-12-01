@@ -6,6 +6,7 @@ import { admitTeamRequest, workflowScope } from '../team/policy'
 import { commandReceipt, workflowCommand, type WorkflowRecoveryBinding } from '../workflows/idempotency'
 import { resolveActor } from './native'
 import { nativeGuard, pick, record } from './tool-native'
+import { recordLink } from './record-links'
 
 export async function workflowRevision(value: Record<string, unknown>) {
   return digest(canonical(pick(value, ['id', 'name', 'description', 'folder', 'draft_digest', 'draft_updated_at', 'published_version_id', 'status'])))
@@ -65,6 +66,6 @@ export async function recoverWorkflow(env: CrankEnv, tool: 'create' | 'update' |
     if (!live || live.owner_id === 'restore:awaiting-adoption') return null
     // Repeat the late native authority fence before releasing retained metadata.
     await guardedBatch(env, actor, 'prepare', [commandReceipt(env, command)])
-    return saved.outcome
+    return { ...saved.outcome, resources: [recordLink('workflow', command.existing.workflow_id)] }
   })
 }

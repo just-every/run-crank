@@ -870,7 +870,7 @@ Status: partial.
 
 Current evidence: `agent-surface.json`; `tests/agent-door/journey.mjs` native CORE journey; `tests/agent-door/prompts-journey.mjs` bounded draft preparation and redacted run inspection under autonomous and held policies, private discovery and refusal guards; `docs/AGENT-DOOR.md`.
 
-Remaining gap: Publication-bound client connector MCP remains a separate native door; full one-surface adoption is PARTIAL. Resources remain with BASE-AGENT-003. Broader specialist and provider jobs, optional events and subscriptions, full hosted and self-hosted compatibility and complete specialist acceptance remain required. Existing owner, account, ct, enforcing-egress and device holds remain unchanged; this prompt-only slice releases no provider, Business, IdP or queued-clause prerequisite.
+Remaining gap: Publication-bound client connector MCP remains a separate native door; full one-surface adoption is PARTIAL. Workflow and run resources are tracked under BASE-AGENT-003. Broader specialist and provider jobs, optional events and subscriptions, full hosted and self-hosted compatibility and complete specialist acceptance remain required. Existing owner, account, ct, enforcing-egress and device holds remain unchanged; this prompt-only slice releases no provider, Business, IdP or queued-clause prerequisite.
 
 ## BASE-AGENT-002 — The seed's jobs are tools, through the UI's own actions
 
@@ -888,9 +888,9 @@ Status: partial.
 
 *Tier:* Agent surface **Requirement.** Each primary record type has a URI template, and tools return `resource_link`s to the records they touch. A read returns exactly the fields the caller's role sees in the UI. File bytes count against any byte budget on the grant. A record the caller cannot open reads as not found, identical to a missing id. Text from customers, imports or files carries an untrusted marker in `_meta`. **Acceptance.** 1. `resources / templates / list` names every record type in the Agent surface. 2. Reads as two roles return exactly what the UI shows each. 3. An out-of-scope id and a missing id give identical responses. 4. A write's `resource_link` reads back the new state. 5. Bytes over budget return `budget_exhausted` and no partial content. 6. Customer-sourced text carries the untrusted marker.
 
-Current evidence: rer 0.2.91 hosted CORE conformance: 1,021/1,021 points (29 Oct 2026); `agent-surface.json`; `tests/agent-door/journey.mjs`; `docs/AGENT-DOOR.md`.
+Current evidence: `src/crank/agent-door/resources.ts`; `agent-surface.json`; `tests/agent-door/journey.mjs` resourceJourney uses production `/mcp` to follow a saved draft link, compare owner and scoped viewer results against native reads, and compare inaccessible workflow and run IDs to missing IDs. It also checks private discovery, untrusted markers and the sensitive policy for run source identifiers.
 
-Remaining gap: Undeclared family: resources. Templates, reads and links are refused; primary-record resources are not claimed.
+Remaining gap: Workflow and run metadata resources ship. Broader primary record coverage, full per-role field parity and file resource byte-budget evidence remain required.
 
 ## BASE-AGENT-004 — Business identity and short-lived, audience-bound tokens
 
@@ -920,7 +920,7 @@ Status: partial.
 
 Current evidence: rer 0.2.91 hosted CORE conformance: 1,021/1,021 points (29 Oct 2026); `agent-surface.json`; `tests/agent-door/journey.mjs`; `docs/AGENT-DOOR.md`.
 
-Remaining gap: Declared tools compute standard from inert effects. Provider leaf classification and sensitive record-content tools are not implemented at this door.
+Remaining gap: Declared tools compute standard from inert effects. Run source identifiers use the sensitive resource class. Provider leaf classification and sensitive record-content tools remain outside the declared tools.
 
 ## BASE-AGENT-007 — The company's policy decides, at one chokepoint
 
@@ -990,4 +990,4 @@ Status: partial.
 
 Current evidence: rer 0.2.91 hosted CORE conformance: 1,021/1,021 points (29 Oct 2026); `agent-surface.json`; `tests/agent-door/journey.mjs`; `docs/AGENT-DOOR.md`; `tests/agent-door/journey.mjs` documentationJourney: HTTP reference, exact MCP names, enriched schemas, scopes, classes and named classification cases; `vite.config.ts` admits the public registry declaration so native development startup and the on-site reference load; `tests/agent-door/documentation-browser.mjs` documentationBrowser: emitted page navigation, literal hostile names, keyboard schemas and 1440 and 390 proof through the existing MCP browser journey.
 
-Remaining gap: 1,021 integrated CORE checks passed, including native attribution, replay, review audit, consent and Pause refusals. Undeclared families: resources, prompts, events, subscriptions. Full specialist jobs and unscoped multiSponsor/mailEdges/resourceRefresh/timedLifecycle/dualHost/queuedLifecycle/ownerNativeApi remain PARTIAL. Stranger-specialist completion, omitted native and provider jobs, full specialist UI parity and existing account, egress and device holds remain required.
+Remaining gap: 1,021 integrated CORE checks passed, including native attribution, replay, review audit, consent and Pause refusals. Undeclared families: events and subscriptions. Full specialist jobs and unscoped multiSponsor/mailEdges/resourceRefresh/timedLifecycle/dualHost/queuedLifecycle/ownerNativeApi remain PARTIAL. Stranger-specialist completion, omitted native and provider jobs, full specialist UI parity and existing account, egress and device holds remain required.

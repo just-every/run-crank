@@ -7,6 +7,7 @@ import { currentScopes, scopeFence } from './scope-grants'
 import { LOCAL_AGENT_PREFIX, peopleAdapter } from './people'
 
 interface NativePerson { id: string; display_name: string; role: Role; version: number; status: string }
+export type NativeContext = Pick<ToolContext, 'person' | 'agent' | 'scopes' | 'consent' | 'clientId' | 'operationId'> & Partial<Pick<ToolContext, 'approvers'>>
 const requests = new WeakMap<Request, Actor>()
 
 /** An object-identity binding available only to server code, never an HTTP header. */
@@ -50,12 +51,12 @@ async function admittedActor(env: CrankEnv, actor: Actor): Promise<Actor> {
 }
 
 /** Resolve the current native person, without creating or impersonating a session. */
-async function currentActor(original: CrankEnv, ctx: ToolContext): Promise<Actor> {
+async function currentActor(original: CrankEnv, ctx: NativeContext): Promise<Actor> {
   const env = runtimeBindings(original) as CrankEnv
   const person = await stmt(env, 'SELECT id,display_name,role,version,status FROM oa_operators WHERE id=?', ctx.person.id).first<NativePerson>()
   requireValue(person?.status === 'active', 'The sponsoring person is no longer active', 403)
   const approvers = []
-  for (const verified of ctx.approvers) {
+  for (const verified of ctx.approvers ?? []) {
     const reviewer = await stmt(env, 'SELECT id,version,status FROM oa_operators WHERE id=?', verified.id).first<Pick<NativePerson, 'id' | 'version' | 'status'>>()
     requireValue(reviewer?.status === 'active', 'The approving person is no longer active', 403)
     approvers.push(Object.freeze({ id: reviewer.id, version: reviewer.version }))
@@ -78,7 +79,7 @@ async function currentActor(original: CrankEnv, ctx: ToolContext): Promise<Actor
 
 /** Classification may run for refusal audit while policy is unset or paused.
  * Keep the native fence and report its refusal through the shared door type. */
-export async function resolveActor(original: CrankEnv, ctx: ToolContext): Promise<Actor> {
+export async function resolveActor(original: CrankEnv, ctx: NativeContext): Promise<Actor> {
   try { return await currentActor(original, ctx) }
   catch (error) {
     if (error instanceof CrankError) throw new ToolRefusal(error.status === 403 ? 'native_authority_refused' : 'native_operation_refused')
