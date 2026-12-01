@@ -142,6 +142,9 @@ test('EXEC-007: published Send Email survives restart and only sends the exact a
   await h.tick(Date.now() + 60_000);
   assert.equal(inbox.messages.length, 1);
   assert.deepEqual(stepOf(await h.get('workflow-runs/' + inclusive.id), send.id).output, accepted);
+  const history = await h.send('/app/workflow-runs/' + inclusive.id, undefined, h.owner);
+  assert.equal(history.status, 200);
+  assert.match(history.text, /SMTP relay accepted/);
 
   const recipients = ['first@example.test', 'first@example.test'];
   const held = await run(recipients);

@@ -258,6 +258,26 @@ projects. They may keep their own runtime, tools, installer, commands and
 provider choices. RER executes only their declared operations and does not
 impose Base pins, aliases, outbox or state layout.
 
+## Send Email workflow steps
+
+Send Email uses a relay managed by the installation owner. Set
+`CRANK_SMTP_URL=smtps://smtp.example.com:465` and set `CRANK_SMTP_FROM` to the
+bare sender address authorized by the relay. Use a relay with a trusted TLS
+certificate that the Worker can reach. For SMTP AUTH PLAIN, supply both
+`CRANK_SMTP_USERNAME` and `CRANK_SMTP_PASSWORD` as private Worker bindings.
+These settings are independent of sign-in and run-notice mail.
+
+For a local SMTP inbox, put `CRANK_SMTP_URL=smtp://127.0.0.1:1025` and a test
+sender in the private `.dev.vars` file after setup. Use the inbox's actual
+port and restart local development. Plain SMTP is available only on local
+loopback with authentication turned off.
+
+In a manual workflow, choose **Add step → Send Email**. Enter one address per
+line or map an array of addresses, then fill in the subject and plain-text body.
+The step and workspace `mail` recipient caps both apply. Excess sends wait for
+review of the exact input in Approvals. Run history shows SMTP acceptance,
+refusal or uncertainty. Check the receiver before replaying an uncertain send.
+
 ## The front door (opt-in)
 
 With the installed `rer` command, one process on one port can serve every

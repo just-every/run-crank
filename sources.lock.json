@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "963430fe733bf4bf75b900c77b52c5d062c8b78b2394af427825b9a69a2936b9",
+      "sha256": "9f54c407a3b167f7f74e13cca14cc6aec788f7a6e9135b3d3707d8affd552362",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9a6c7e17729df0ecbab37f6c9da7a57af3b96b70cfd8830ae3cf48f0a80069a5",
+      "sha256": "2fc8a100fcf89317885c04bf8a39b46033d30ec138e3b174e8fad219f1e17357",
       "executable": false
     },
     "DEMO.md": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/API.md": {
-      "sha256": "0ebcd4a428b1c03e98148f124d2c3dbdda6e096e2fa97c89677fbf3d7ec2223a",
+      "sha256": "1906f55e65f3dd936b764b20988b85a3dba238c221c0d2f17b79baa57011da11",
       "executable": false
     },
     "docs/APP-TRIGGERS.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e7cb35d4cf8e9c429e381f7e32707ea73559639855b5b2152f1bfc33be74a79f",
+      "sha256": "fa550573998231c38167988aeabc7e230b6448fa878b31f1619afe9931494b6a",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "38e4b69daad04b77d31c2398cf029696a80f2207136cdb31314ff228d9625f4a",
+      "sha256": "d65d9704d52a51b9868c85f4db8b552759d8baefd4d749791af38926ee6ed2cb",
       "executable": false
     },
     "scripts/archive-migrations.d.mts": {
@@ -4260,7 +4260,7 @@
       "executable": false
     },
     "src/crank/ui/workflow-run.ts": {
-      "sha256": "155587b23d5b88ab380d880738e12557947de6a1978c9235d2d312f088ef6487",
+      "sha256": "8de19e6c44b75af42c4907ff2c8082a3abe7fc218c969f6045c53063a7c6f4b1",
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
@@ -7396,7 +7396,7 @@
       "executable": false
     },
     "tests/hosted-mail.test.mjs": {
-      "sha256": "a0046889d330707db064af9023e6700cde4aefb01663697742b66788a671650a",
+      "sha256": "4bba1483197d028c047ea90e19a4807b918792c1019448649cd119fee3e296a3",
       "executable": false
     },
     "tests/hubspot-search-browser.mjs": {
