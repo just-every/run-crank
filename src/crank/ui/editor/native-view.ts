@@ -1,17 +1,23 @@
 import { esc, hidden } from '../document'
+import { formatDate } from '../../engine/dates'
 import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
-import { destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
+import { nextOccurrence } from '../../triggers/schedule'
+import { destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, scheduleMode, type NamedField } from './native'
 
-export interface EditFeedback { form: Record<string,string>; field: string; message: string }
+export type EditFeedback = { form: Record<string, string> } & (
+  { field: string; message: string; schedulePreview?: never } |
+  { schedulePreview: Graph['trigger']; field?: never; message?: never }
+)
 export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback }
 type Values = Record<string, unknown>
 let serial = 0
 function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
   const fields = {operation,...identity}, submitted = ctx.feedback?.form
   const active = submitted && Object.entries(fields).every(([key,value]) => String(value) === submitted[key])
-  const error = active ? ctx.feedback : undefined
+  const error = active && ctx.feedback?.message ? ctx.feedback : undefined
+  const draftDigest = active ? submitted.draft_digest : ctx.digest
   const formId = 'native-' + ++serial
   const value = (key: string, fallback: unknown) => active && submitted[key] !== undefined ? submitted[key] : fallback
   const input = (key: string, label: string, initial: unknown, attrs = '') => {
@@ -22,10 +28,37 @@ function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
     const invalid = error?.field === key, errorId = formId + '-' + key + '-error'
     return `<label for="${formId}-${key}">${esc(label)}</label><select id="${formId}-${key}" name="${key}"${invalid ? ` aria-invalid="true" aria-describedby="${errorId}"` : ''}>${options.map(o=>`<option value="${esc(o.value)}"${String(value(key,initial))===o.value?' selected':''}>${esc(o.label)}</option>`).join('')}</select>${invalid ? `<p class="field-error" id="${errorId}">${esc(error.message)}</p>` : ''}`
   }
-  const form = (body: string, label: string, danger=false) => `<form class="native-form" method="post" action="/app/workflows/${esc(ctx.workflowId)}/edit" novalidate>${hidden('draft_digest',ctx.digest)}${Object.entries(fields).map(([k,v])=>hidden(k,v)).join('')}${error && !body.includes('aria-invalid') ? `<p role="alert" class="field-error">${esc(error.message)}</p>` : ''}${body}<button class="btn btn-${danger?'danger':'secondary'} btn-small">${esc(label)}</button></form>`
+  const form = (body: string, label: string, danger=false) => `<form class="native-form" method="post" action="/app/workflows/${esc(ctx.workflowId)}/edit" novalidate>${hidden('draft_digest',draftDigest)}${Object.entries(fields).map(([k,v])=>hidden(k,v)).join('')}${error && !body.includes('aria-invalid') ? `<p role="alert" class="field-error">${esc(error.message)}</p>` : ''}${body}<button class="btn btn-${danger?'danger':'secondary'} btn-small">${esc(label)}</button></form>`
   return {input,select,form}
 }
 const options = (items: Record<string,string>) => Object.entries(items).map(([value,label])=>({value,label}))
+
+function nextRun(trigger: Graph['trigger'], now: number) {
+  const zone = String(trigger.timezone)
+  const next = nextOccurrence(trigger, now)
+  return next ? `${formatDate(next.at, 'ddd, MMM D YYYY [at] h:mm A [UTC]Z', zone)} · ${zone}` : 'No upcoming run found.'
+}
+
+export function scheduleSettings(ctx: NativeContext, now: number, canPrepare: boolean) {
+  const trigger = ctx.graph.trigger, mode = scheduleMode(trigger)
+  const saved = trigger.type === 'schedule' && trigger.timezone
+    ? `<p><strong>Next draft run</strong><br>${esc(nextRun(trigger, now))}</p>` : ''
+  if (!canPrepare) return saved ? `<section class="inspector-block">${saved}</section>` : ''
+
+  const forms = (['interval', 'weekdays'] as const).map(kind => {
+    const b = builder(ctx, 'schedule', { schedule_mode: kind })
+    const submitted = ctx.feedback?.form.operation === 'schedule' && ctx.feedback.form.schedule_mode === kind
+    const preview = submitted && ctx.feedback?.schedulePreview
+    const recurrence = kind === 'interval'
+      ? b.input('every_minutes', 'Minutes between runs', trigger.every_minutes ?? 15, 'type="number" min="1" max="1440" step="1" required')
+      : b.input('at', 'Local run time', trigger.at ?? '09:00', 'type="time" required')
+    const zone = b.input('timezone', 'Timezone', trigger.timezone || 'UTC', 'maxlength="100" placeholder="America/New_York" required')
+    return `<details${(submitted || (!ctx.feedback && mode === kind)) ? ' open' : ''}><summary>${kind === 'interval' ? 'Interval' : 'Weekdays (Monday to Friday)'}</summary>${b.form(
+      recurrence + zone + '<button class="btn btn-secondary btn-small" name="intent" value="preview">Preview next run</button>', 'Save schedule')}${preview ? `<p role="status"><strong>Next run preview</strong><br>${esc(nextRun(preview, now))}</p>` : ''}</details>`
+  })
+  return `<section class="inspector-block native-settings"><h3>Schedule settings</h3>${saved}<p>${trigger.type !== 'schedule' || !mode ? 'Saving a schedule replaces the current draft trigger. ' : ''}The schedule takes effect when published.</p>${forms.join('')}</section>`
+}
+
 function valueControls(b: ReturnType<typeof builder>, value: unknown, fields: NamedField[]) {
   const ref=reference(value), literal=isObject(value) && '$literal' in value?value.$literal:value
   const type=ref?'field':literal===null?'null':typeof literal==='number'?'number':typeof literal==='boolean'?'boolean':'text'
