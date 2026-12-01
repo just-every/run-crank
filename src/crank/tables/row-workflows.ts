@@ -7,8 +7,9 @@ import { createRun, type WorkflowRow } from '../triggers/admission'
 import { presentState, stateGuard, stateKey, stateRecord, stateTable } from './state'
 
 const versionJoin = 'LEFT JOIN crank_workflow_versions v ON v.id=w.published_version_id AND v.workflow_id=w.id'
-const runnable = "w.status='published' AND w.data_class='none' AND v.mode='production' AND v.retired_at IS NULL AND v.published_by=w.owner_id"
-const workflowError = 'Choose a published, unclassified workflow published by the table owner'
+// Native operational tables belong to Production.
+const runnable = "w.status='published' AND w.environment='production' AND w.data_class='none' AND v.mode='production' AND v.retired_at IS NULL AND v.published_by=w.owner_id"
+const workflowError = 'Choose an unclassified Production workflow published by the table owner'
 
 export async function rowWorkflowChoices(env: CrankEnv, actor: Actor, tableId: string) {
   const table = await stateTable(env, tableId)

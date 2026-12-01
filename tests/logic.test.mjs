@@ -5,7 +5,7 @@ test('AI classification retains uncertain billed identities without replay and r
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
-import { archive } from './restore-journey.mjs';
+import { archive, inventory } from './restore-journey.mjs';
 import { estimateHold, connection, deliver, fakeEdge, fakeSecret, hookUrl, jsonResponse, publish, runs, settled, startRun, stepOf, until } from './kit.mjs';
 
 import { digestJourney } from './digest-journey.mjs';
@@ -464,9 +464,14 @@ test('WORK-007: the owner can run a configured workflow once per operational tab
       assert.equal(saved.status, 303, saved.text);
     }
     const record = await source.get(tablePath + '/records/dispatch');
-    const workflow = await publish(source, 'Use the selected record', { trigger: { type: 'manual' }, steps: [
+    const graph = { trigger: { type: 'manual' }, steps: [
       { id: 'copy', type: 'map', input: { key: '{{trigger.input.key}}', value: '{{trigger.input.value}}', revision: '{{trigger.input.revision}}' } },
-    ] });
+    ] };
+    const workflow = await publish(source, 'Use the selected record', graph);
+    const sandbox = await source.post('workflows', { name: 'Sandbox row workflow', environment: 'sandbox', graph }, source.owner, 201);
+    await source.post(`workflows/${sandbox.id}/publish`, {}, source.owner, 201);
+    await source.post(tablePath + '/workflow', { workflow_id: sandbox.id }, source.owner, 409);
+    assert.doesNotMatch((await source.send(pagePath, undefined, source.owner)).text, /Sandbox row workflow/);
     const configuration = await submit({ path: '/api/crank/' + tablePath + '/workflow', return_to: pagePath, workflow_id: workflow.id });
     assert.equal(configuration.status, 303, configuration.text);
     const runPath = recordsPath + '/dispatch/run';
@@ -491,13 +496,19 @@ test('WORK-007: the owner can run a configured workflow once per operational tab
     assert.deepEqual(firstRun.trigger, { input: record });
     assert.deepEqual(stepOf(firstRun, 'copy').output, { key: 'dispatch', value: [7, 12], revision: 1 });
 
+    const updated = await submit({ path: recordsPath, return_to: pagePath, key: 'dispatch', value: '[8,13]', operation: 'upsert', operation_id: crypto.randomUUID() });
+    assert.equal(updated.status, 303, updated.text);
     await source.restart();
     assert.equal((await submit(firstClick)).headers.get('location'), firstRunPath, 'retries survive a Worker restart');
+    assert.deepEqual((await source.get('workflow-runs/' + firstRun.id)).trigger, { input: record }, 'a retry keeps the original row snapshot');
     const secondClick = await clickForm();
     assert.notEqual(secondClick.click_id, firstClick.click_id);
     const second = await submit(secondClick);
     assert.equal(second.status, 303, second.text);
     assert.notEqual(second.headers.get('location'), firstRunPath);
+    const secondRun = await settled(source, second.headers.get('location').split('/').at(-1));
+    assert.deepEqual(secondRun.trigger, { input: await source.get(tablePath + '/records/dispatch') });
+    assert.deepEqual(stepOf(secondRun, 'copy').output, { key: 'dispatch', value: [8, 13], revision: 2 });
     assert.equal((await runs(source, workflow)).length, 2);
 
     const payload = { workflow_id: workflow.id, click_id: crypto.randomUUID() };
@@ -521,12 +532,22 @@ test('WORK-007: the owner can run a configured workflow once per operational tab
     await source.post(`workflows/${workflow.id}/resume`);
     assert.equal((await submit(firstClick)).status, 409, 'erasure fences a retry of the original click');
     restored = await harness('http://127.0.0.1:9');
-    await restored.post('data/restore', { archive: await archive(source), confirm: 'RESTORE' });
-    const restoredTable = (await restored.get(tablePath)).table;
-    assert.equal(restoredTable.row_workflow_id, workflow.id);
-    assert.equal(restoredTable.active, 0);
+    await restored.post(tablePath + '/records/dispatch/run', payload, restored.owner, 404);
+    const original = await source.get(tablePath);
+    const exported = await archive(source);
+    await restored.post('data/restore', { archive: exported, confirm: 'RESTORE' });
+    const received = await restored.get(tablePath);
+    assert.deepEqual(received.table, { ...original.table, active: 0 });
+    assert.equal(received.table.row_workflow_id, workflow.id);
+    assert.deepEqual(received.records, original.records);
     await restored.post(tablePath + '/records/dispatch/run', payload, restored.owner, 409);
-
+    const tableRows = text => inventory(text).filter(row => row.startsWith('{"table":"crank_state_'));
+    const portableRows = tableRows(exported);
+    assert.ok(portableRows.some(row => row.startsWith('{"table":"crank_state_operations"')), 'the comparison includes operation receipts');
+    assert.deepEqual(tableRows(await archive(restored)), portableRows);
+    await restored.post(tablePath + '/adopt', { digest: received.digest, confirm: 'ADOPT_OPERATIONAL_STATE' });
+    await restored.post(tablePath + '/records/dispatch/run', payload, restored.owner, 409);
+    assert.equal((await runs(restored, workflow)).length, 1, 'adopting the table alone confers no workflow authority');
   } finally {
     await restored?.close();
     await source.close();
