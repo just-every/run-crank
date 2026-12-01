@@ -21,6 +21,7 @@ import { branchesOf, type Graph } from '../engine/graph'
 import { resolve, type Scope } from '../engine/mapping'
 import { resolveWait } from '../engine/records'
 import { checkCaps } from '../engine/steps/flow'
+import { comparePayments, PAYMENT_RECONCILIATION } from '../engine/steps/reconcile-payments'
 import { runTransform } from '../engine/transforms'
 import type { RunRow, Step } from '../engine/types'
 import { isObject } from '../engine/values'
@@ -307,7 +308,7 @@ async function evaluateDraft(env: CrankEnv, actor: Actor, workflowId: string, gr
       if (path === options.stopBefore) { reached = true; return 'blocked' }
       try {
         const sample = saved.get(path)
-        if (sample && path !== options.editedStep?.path && !['approval','collect','delay','wait_for_callback','join','loop','subflow','filter','paths'].includes(step.type)) {
+        if (sample && path !== options.editedStep?.path && !['approval','collect','delay','wait_for_callback','join','loop','subflow','filter','paths',PAYMENT_RECONCILIATION].includes(step.type)) {
           scope.steps[step.id] = sample.payload
           sources.push(sample.source)
           record({ path, type: step.type, output: sample.payload, outcome: 'saved sample; step not run' })
@@ -335,6 +336,13 @@ async function evaluateDraft(env: CrankEnv, actor: Actor, workflowId: string, gr
           record({ path, type: 'filter', pass: evaluation.pass, outcome: evaluation.mismatch ? 'type mismatch' : evaluation.pass ? 'passed' : 'stopped by filter', trace: evaluation })
           if (!evaluation.pass) return evaluation.mismatch ? 'failed' : 'stopped'
           scope.steps[step.id] = { passed: true }
+          continue
+        }
+        if (step.type === PAYMENT_RECONCILIATION) {
+          const resolved = resolve(step.input ?? {}, scope, 0, true)
+          const output = comparePayments(step.id, resolved)
+          scope.steps[step.id] = output
+          record({ path, type: step.type, output })
           continue
         }
         if (step.type === 'transform' || step.type === 'map') {

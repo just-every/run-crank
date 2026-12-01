@@ -8,7 +8,7 @@ test('AI Summarize maps local model text downstream and stops on invalid output'
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
-import { archive } from './restore-journey.mjs';
+import { archive, inventory } from './restore-journey.mjs';
 import { estimateHold, connection, deliver, fakeEdge, fakeSecret, hookUrl, jsonResponse, publish, runs, settled, startRun, stepOf, until } from './kit.mjs';
 
 import { digestJourney } from './digest-journey.mjs';
@@ -34,6 +34,135 @@ const MINUTE = 60000, DAY = 86400000;
 const chicagoDate = days => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(Date.now() + days * DAY));
 const crmBodies = () => fake.to('crm.example').map(r => JSON.parse(r.body));
 const note = id => ({ id, type: 'map', input: { branch: id } });
+
+async function paymentReconciliationJourney() {
+  const network = fakeEdge();
+  const company = await harness('http://127.0.0.1:9', { edge: network.edge });
+  const form = (path, fields) => company.mf.dispatchFetch(company.origin + path, { method: 'POST', redirect: 'manual', headers: { origin: company.origin, cookie: company.owner, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields) });
+  let receiving;
+  try {
+    const setup = await form('/setup', { confirm: 'yes' });
+    assert.equal(setup.headers.get('location'), '/app');
+    const created = await form('/app/workflows/create', { name: 'October close' });
+    assert.equal(created.status, 303);
+    const workflowPath = created.headers.get('location').split('?')[0];
+    const workflowId = workflowPath.split('/').at(-1);
+    const editor = await company.send(workflowPath, undefined, company.owner);
+    assert.match(editor.text, /<option value="reconcile\.payments"[^>]*>Reconcile payments and invoices<\/option>/);
+    const draft = await company.get(`workflows/${workflowId}`);
+    const added = await form(`${workflowPath}/edit`, { draft_digest: draft.draft_digest, operation: 'add', type: 'reconcile.payments', after: 'start' });
+    assert.equal(added.status, 303);
+    const stepId = (await company.get(`workflows/${workflowId}`)).draft.steps[0].id;
+    const costs = Object.fromEntries(['orchestration', 'connectors', 'models', 'executors'].flatMap(kind => [
+      [`estimate_${kind}_usd_per_run`, '0'],
+      [`estimate_${kind}_assumption`, 'Local reconciliation fixture incurs no billed usage'],
+    ]));
+    const quoted = await form('/app/action', { path: `/api/crank/workflows/${workflowId}/estimate`, return_to: workflowPath, ...costs });
+    assert.equal(quoted.status, 303);
+    const published = await form('/app/action', { path: `/api/crank/workflows/${workflowId}/publish`, return_to: workflowPath });
+    assert.equal(published.status, 303);
+    assert.equal((await company.get(`workflows/${workflowId}`)).status, 'published');
+    const records = rows => rows.map(([business_key, amount_usd]) => ({ business_key, amount_usd }));
+    const sample = {
+      payments: records([['MATCH', '10.01'], [' MISS-<invoice>  ', '1'], ['OFF', '2.00'], ['DUP-P', '3.00'], ['DUP-P', '3.5'], ['DUP-I', '5.00']]),
+      invoices: records([['MATCH', '10.01'], ['OFF', '2.01'], ['DUP-P', '3.00'], ['DUP-I', '5.00'], ['DUP-I', '5.00'], ['UNPAID', '0.10']]),
+    };
+    sample.payments[0].source_reference = { batch: 'synthetic-October', line: 1 };
+    const preview = input => company.post(`workflows/${workflowId}/preview`, { sample: { input } });
+    const started = await form('/app/action', { path: `/api/crank/workflows/${workflowId}/run`, input: JSON.stringify(sample) });
+    assert.equal(started.status, 303);
+    const pagePath = started.headers.get('location');
+    assert.match(pagePath, /^\/app\/workflow-runs\//);
+    const run = await company.get(pagePath.replace('/app/', ''));
+    assert.equal(run.status, 'succeeded');
+    assert.deepEqual(run.attempts, []);
+    const output = stepOf(run, stepId).output;
+    assert.equal(output.currency, 'USD');
+    assert.deepEqual(output.totals, {
+      payments: { count: 6, amount_cents: '2451' }, invoices: { count: 6, amount_cents: '2512' },
+      matched: { count: 1, amount_cents: '1001' }, difference_cents: '-61',
+    });
+    const candidate = (row, amount_cents) => ({ row, amount_cents });
+    assert.deepEqual(output.exceptions, [
+      { business_key: ' MISS-<invoice>  ', status: 'missing_invoice', payments: [candidate(2, '100')], invoices: [], difference_cents: null },
+      { business_key: 'OFF', status: 'amount_mismatch', payments: [candidate(3, '200')], invoices: [candidate(2, '201')], difference_cents: '-1' },
+      { business_key: 'DUP-P', status: 'ambiguous', payments: [candidate(4, '300'), candidate(5, '350')], invoices: [candidate(3, '300')], difference_cents: null },
+      { business_key: 'DUP-I', status: 'ambiguous', payments: [candidate(6, '500')], invoices: [candidate(4, '500'), candidate(5, '500')], difference_cents: null },
+      { business_key: 'UNPAID', status: 'missing_payment', payments: [], invoices: [candidate(6, '10')], difference_cents: null },
+    ]);
+    assert.deepEqual((await preview(sample)).steps[0].output, output);
+    const large = (await preview({ payments: records([['BIG', '9007199254740993.01']]), invoices: records([['BIG', '9007199254740993.00']]) })).steps[0].output;
+    assert.equal(large.totals.payments.amount_cents, '900719925474099301');
+    assert.equal(large.exceptions[0].difference_cents, '1');
+    const bad = (await preview({ payments: records([['FRACTION', '1.001']]), invoices: [] })).steps[0];
+    assert.equal(bad.error.category, 'validation');
+    assert.match(bad.error.message, /payments row 1 needs amount_usd/);
+    const empty = (await preview({ payments: [], invoices: [] })).steps[0].output;
+    assert.equal(empty.totals.difference_cents, '0');
+    assert.deepEqual(empty.exceptions, []);
+
+    const page = await company.send(pagePath, undefined, company.owner);
+    assert.equal(page.status, 200);
+    assert.match(page.text, /Month-end reconciliation preview/);
+    assert.match(page.text, /Payments \(6\) · USD 24\.51.*Invoices \(6\) · USD 25\.12.*Matched pairs \(1\) · USD 10\.01.*Payments minus invoices · USD -0\.61/);
+    assert.match(page.text, /<code>&quot; MISS-&lt;invoice&gt;  &quot;<\/code><\/th><td>Missing invoice<\/td>/);
+    assert.match(page.text, /<code>&quot;OFF&quot;<\/code><\/th><td>Amount mismatch<\/td>.*<td>USD -0\.01<\/td><\/tr>/);
+    assert.match(page.text, /<code>&quot;DUP-P&quot;<\/code><\/th><td>Ambiguous key<\/td>.*Row 4 · USD 3\.00.*Row 5 · USD 3\.50/);
+    assert.match(page.text, /<code>&quot;UNPAID&quot;<\/code><\/th><td>Missing payment<\/td>/);
+    assert.equal((await company.send(pagePath)).status, 303);
+    await company.get(`workflow-runs/${run.id}`, '', 401);
+
+    receiving = await harness('http://127.0.0.1:9', { edge: network.edge });
+    await receiving.get(`workflow-runs/${run.id}`, receiving.owner, 404);
+    const exported = await archive(company);
+    await receiving.post('data/restore', { archive: exported, confirm: 'RESTORE' });
+    assert.equal((await receiving.get(`workflows/${workflowId}`)).status, 'paused');
+    const restored = await receiving.get(`workflow-runs/${run.id}`);
+    assert.equal(restored.status, 'succeeded');
+    assert.deepEqual(stepOf(restored, stepId), stepOf(run, stepId));
+    assert.deepEqual(stepOf(restored, stepId).input, sample);
+    const original = inventory(exported), reexported = inventory(await archive(receiving));
+    const addedRows = reexported.filter(row => !original.includes(row));
+    assert.deepEqual(addedRows.map(row => [JSON.parse(row).table, JSON.parse(row).row.action]), [['crank_audit', 'data.restore']]);
+    assert.deepEqual(reexported.filter(row => row !== addedRows[0]), original);
+    const inactive = await receiving.send(`/api/crank/workflows/${workflowId}/run`, { input: sample }, receiving.owner);
+    assert.equal(inactive.status, 409);
+    assert.equal(company.mail.length + receiving.mail.length, 0);
+
+    const email = 'reconciliation-viewer@example.test';
+    const invited = await company.send('/auth/invite', { email, displayName: 'Reconciliation viewer', role: 'member' }, company.owner);
+    assert.equal(invited.status, 202);
+    const message = company.mail.findLast(mail => mail.to.includes(email));
+    const link = new URL(message.html.match(/href="([^"]*\/auth\/confirm\?token=[^"]+)"/)[1].replaceAll('&amp;', '&'), company.origin);
+    const viewer = (await company.send('/auth/confirm', { token: link.searchParams.get('token') })).cookie;
+    const person = (await company.send('/auth/operators', undefined, company.owner)).value.find(operator => operator.email === email);
+    await company.post(`team/${person.id}`, { role: 'viewer', workflow_ids: [workflowId], connection_ids: [] });
+    const restricted = await company.get(`workflow-runs/${run.id}`, viewer);
+    assert.equal(stepOf(restricted, stepId).output, undefined);
+    const restrictedPage = await company.send(pagePath, undefined, viewer);
+    assert.equal(restrictedPage.status, 200);
+    assert.doesNotMatch(restrictedPage.text, /Month-end reconciliation preview|MISS-&lt;invoice&gt;/);
+
+    const mapped = await publish(company, 'Mapped close records', {
+      trigger: { type: 'manual' },
+      steps: [{ id: 'review', type: 'reconcile.payments', input: {
+        payments: ['{{trigger.input.first}}', '{{trigger.input.second}}'],
+        invoices: [],
+      } }],
+    });
+    const missingRow = { second: { business_key: 'SECOND', amount_usd: '3.01' } };
+    const mappedRun = await startRun(company, mapped, missingRow);
+    const mappedPreview = await company.post(`workflows/${mapped.id}/preview`, { sample: { input: missingRow } });
+    assert.equal(mappedRun.status, 'failed');
+    assert.equal(mappedRun.error.category, 'validation');
+    assert.match(mappedRun.error.message, /payments row 1 must be an object/);
+    assert.equal(mappedPreview.steps[0].error.message, mappedRun.error.message);
+    assert.equal(network.requests.length, 0);
+  } finally {
+    await receiving?.close();
+    await company.close();
+  }
+}
 
 test('WORK-013: parallel and exclusive paths with AND/OR groups, fallback, always-run and named type mismatches', async () => {
   const graph = mode => ({ settings: { timezone: 'America/Chicago' }, trigger: { type: 'manual' }, steps: [{ id: 'route', type: 'paths', mode, branches: [
@@ -84,6 +213,7 @@ test('WORK-013: parallel and exclusive paths with AND/OR groups, fallback, alway
 });
 
 test('WORK-012/WORK-002: no-code transforms, exact USD math, business days and line items write exact payloads or nothing', async () => {
+  await paymentReconciliationJourney();
   const w = await publish(h, 'Lead enrichment', { settings: { timezone: 'America/Chicago' }, trigger: { type: 'manual' }, steps: [
     { id: 'name', type: 'transform', fn: 'text.split', input: { value: '{{trigger.input.name}}', rule: 'last_word' } },
     { id: 'email', type: 'transform', fn: 'text.extract_email', input: { value: '{{trigger.input.message}}' } },

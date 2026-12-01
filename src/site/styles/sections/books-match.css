@@ -2,6 +2,7 @@
 .books-row { display: grid; grid-template-columns: minmax(0, 812fr) minmax(0, 440fr); align-items: center; gap: 72px; }
 /* Beside the ledger the subhead sets in even lines, as page-07 does. */
 @media (min-width: 1280px) { .books-match .sec-body { text-wrap: balance; } }
+.books-match .sec-body a { text-decoration: underline; text-underline-offset: .15em; }
 /* The heading breaks after "The books" only beside the ledger (desktop); stacked, it is one line (phone-07). */
 @media (max-width: 1180px) { .books-match .sec-head h2 br { display: none; } }
 /* The ledger lays itself out by its own width: one line per fix when it fits (page-07), else phone-07's stack. */
@@ -19,20 +20,16 @@
 .side-total { grid-area: total; margin-top: 6px; font: 700 24px/1.1 var(--font-head); letter-spacing: -.01em; white-space: nowrap; color: var(--ink); }
 .matched { position: relative; padding: 0 18px; }
 .matched::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #cfd8e3; }
-.matched .chip { position: relative; min-height: 38px; padding: 0 18px; border: 1px solid #cdebd6; font-size: 16px; }
+.matched .chip { position: relative; min-height: 38px; padding: 0 18px; font-size: 16px; }
 .ledger-kicker { margin-top: 34px; font-size: 14px; }
 .fixes { margin-top: 18px; border-top: 1px solid #ebe8e1; }
-.fixes li { display: grid; grid-template-columns: auto minmax(0, 1fr) 216px auto; align-items: center; column-gap: 0; padding: 18px 0; border-bottom: 1px solid #ebe8e1; font-size: 17px; color: #22345c; }
+.fixes li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 0; padding: 18px 0; border-bottom: 1px solid #ebe8e1; font-size: 17px; color: #22345c; }
 .fix-who, .fix-cause, .fix-how { white-space: nowrap; }
 .fix-cause { padding-right: 12px; }
-.fixes .check { margin-left: 12px; }
-.fix-arrow { display: none; }
 .fix-how { color: #4e5a73; }
 .fix-how code { font-family: inherit; }
-.fixes .check { width: 26px; height: 26px; }
 
-/* phone-07's ledger, wherever the card is too narrow for one line per fix: the two sides stacked with their
-   totals on the right and Matched between, each fix in its own box ("business · amount", then "cause → fix"). */
+/* Stack the totals and give each exception its own box when the card is narrow. */
 @container ledger (max-width: 649px) {
   .sides { grid-template-columns: minmax(0, 1fr); margin-top: 18px; }
   .side { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: 'tile name total'; column-gap: 16px; padding: 16px 20px; }
@@ -40,17 +37,16 @@
   .side .app-quickbooks { font-size: 18px; }
   .side-total { margin: 0; }
   .matched { justify-self: center; padding: 14px 0; }
-  .matched::before { left: 50%; right: auto; top: 0; bottom: 0; width: 1px; height: auto; background: #52b66f; }
+  .matched::before { left: 50%; right: auto; top: 0; bottom: 0; width: 1px; height: auto; }
   .matched .chip { min-height: 34px; font-size: 15px; }
   .ledger-kicker { margin-top: 26px; }
   .fixes { display: grid; gap: 10px; margin-top: 14px; border: 0; }
-  .fixes li { display: block; position: relative; padding: 14px 56px 14px 18px; border: 1px solid #ebe8e1; border-radius: 12px; background: #fff; font-size: 16px; line-height: 1.5; }
+  .fixes li { display: block; padding: 14px 18px; border: 1px solid #ebe8e1; border-radius: 12px; background: #fff; font-size: 16px; line-height: 1.5; }
   .fix-who { display: block; font-weight: 600; color: var(--ink); }
   .fix-cause { padding: 0; color: #4e5a73; }
   .fix-cause .sep { display: none; }
-  .fix-arrow { display: inline; }
+  .fix-how { display: block; }
   .fix-how code { font-family: var(--font-mono); font-size: .92em; color: var(--ink); white-space: nowrap; }
-  .fixes .check { position: absolute; right: 18px; top: 50%; margin: -13px 0 0; }
 }
 .limits { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; column-gap: 26px; margin-top: 84px; padding: 24px 36px; border-radius: 16px; box-shadow: 0 1px 2px rgba(6, 25, 67, .04); }
 .limits-icon { width: 40px; height: 40px; color: #ec6a2c; stroke-width: 1.6; }
@@ -88,8 +84,7 @@
   .matched .chip { min-height: 32px; font-size: 14.5px; }
   .ledger-kicker { margin-top: 22px; font-size: 13px; }
   .fixes { gap: 8px; margin-top: 12px; }
-  .fixes li { padding: 12px 48px 12px 14px; border-radius: 10px; font-size: 15px; }
-  .fixes .check { right: 14px; }
+  .fixes li { padding: 12px 14px; border-radius: 10px; font-size: 15px; }
   .limits { grid-template-columns: 34px minmax(0, 1fr); align-items: start; column-gap: 14px; row-gap: 10px; margin-top: 28px; padding: 18px 16px; }
   .limits-icon { width: 32px; height: 32px; }
   .limits p { font-size: 15.5px; }

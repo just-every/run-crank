@@ -8,6 +8,10 @@ export function ownershipGraph(connectionId,executorId) {
       { id: 'eligible', type: 'filter', when: [[{ field: 'trigger.input.amount', op: 'number.gt', value: 0 }]] },
       { id: 'customer', type: 'transform', fn: 'text.trim', input: { value: '{{trigger.input.customer}}' } },
       { id: 'summary', type: 'map', input: { customer: '{{steps.customer}}', amount: '{{trigger.input.amount}}' } },
+      { id: 'payment_preview', type: 'reconcile.payments', input: {
+        payments: [{ business_key: 'OCT-HARBOR', amount_usd: '{{trigger.input.amount}}' }],
+        invoices: [{ business_key: 'OCT-HARBOR', amount_usd: '521.00' }],
+      } },
       { id: 'route', type: 'paths', mode: 'exclusive', branches: [{ id: 'invoice', when: [[{ field: 'trigger.input.amount', op: 'number.gt', value: 0 }]], steps: [
         { id: 'routed', type: 'map', input: { customer: '{{steps.customer}}' } },
       ] }], fallback: { steps: [] } },

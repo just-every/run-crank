@@ -2,6 +2,7 @@ import { branchesOf, validateGraph, type Graph } from '../../engine/graph'
 import { SUMMARIZER } from '../../engine/steps/ai'
 import { parseDecimal } from '../../engine/decimal'
 import { isCalendarDate } from '../../engine/calendar'
+import { PAYMENT_RECONCILIATION } from '../../engine/steps/reconcile-payments'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
@@ -9,7 +10,7 @@ import { intakeFields } from '../../tables/intake-schema'
 import { requireZone } from '../../engine/dates'
 import { DAYS } from '../../triggers/definition'
 
-export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', approval: 'Approval', 'ai.summarize': 'Summarize', respond: 'Respond', 'email.send': 'Send Email' } as const
+export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', approval: 'Approval', 'ai.summarize': 'Summarize', respond: 'Respond', 'email.send': 'Send Email', [PAYMENT_RECONCILIATION]: 'Reconcile payments and invoices' } as const
 export const DEFAULT_SUMMARY_SOURCE = 'trigger.input.text'
 type NativeType = keyof typeof NATIVE_TYPES
 export class EditError extends Error {
@@ -133,6 +134,7 @@ export function namedFields(graph: Graph, target: string): NamedField[] {
       }
       if (step.type === 'respond') for (const [key,kind] of [['status','number'],['body','object']] as const) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key,kind})
       if (step.type === 'email.send') for (const [key,kind] of [['status','text'],['message_id','text'],['recipient_count','number']] as const) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key.replaceAll('_',' '),kind})
+      if (step.type === PAYMENT_RECONCILIATION) for (const [key, kind] of [['totals', 'object'], ['exceptions', 'list']] as const) fields.push({ ref: `steps.${step.id}.${key}`, label: `${name} · ${key}`, kind })
     }
     return false
   }
@@ -372,6 +374,7 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
     if (type === 'ai.summarize') { step.model = SUMMARIZER.model; step.input = { text: { $ref: DEFAULT_SUMMARY_SOURCE } } }
     if (type === 'respond') step.input={status:200,body:{$literal:''}}
     if (type === 'email.send') step.input={...EMAIL_INPUT}
+    if (type === PAYMENT_RECONCILIATION) step.input = { payments: '{{trigger.input.payments}}', invoices: '{{trigger.input.invoices}}' }
     insert(graph,step,form.after)
     selected=step.id
   } else {
