@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "2bcce93d2e8f76c69f989398c812ac9e6747c394119c8d69b15b8e85741743ff",
+      "sha256": "316b40fc3eb290715dba035d5301c1e15da26681be4693166d31f8285d806664",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -7132,7 +7132,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "139083b541873f97f0de5f4ded9cced234e48ddf6ee666415821a9e14a0d374b",
+      "sha256": "fdccb431e8e3c183266b1b0ca5e7c0b973bbab0e28a6ddd42666970df7d10771",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {

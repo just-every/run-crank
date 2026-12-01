@@ -213,6 +213,10 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
  try {
   const form = (url, fields) => local.mf.dispatchFetch(local.origin + url, {method:'POST',redirect:'manual',
    headers:{origin:local.origin,cookie:local.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields).toString()});
+  const applyPlan = async html => {
+   const field = name => html.match(new RegExp(`name="${name}" value="([^"]+)"`))[1];
+   assert.equal((await form('/app/import/apply', {planId:field('planId'),reviewedFingerprint:field('reviewedFingerprint')})).status, 200);
+  };
   await form('/setup', {confirm:'yes'});
   const source = graphExport(declared, 'synthetic-crank-side-by-side');
   source.name = 'Captured leads';
@@ -229,8 +233,7 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
   assert.match(planHtml, /workflow.versionId: Omitted source version ID/);
   assert.match(planHtml, /nodes.0.parameters.path: Omitted source webhook address/);
   assert.ok(!planHtml.includes(source.versionId), 'omission diagnostics do not echo export values');
-  const planField = name => planHtml.match(new RegExp(`name="${name}" value="([^"]+)"`))[1];
-  assert.equal((await form('/app/import/apply', {planId:planField('planId'),reviewedFingerprint:planField('reviewedFingerprint')})).status, 200);
+  await applyPlan(planHtml);
   const [listed] = await local.get('workflows');
   const path = `workflows/${listed.id}`;
   const original = await local.get(path);
@@ -282,10 +285,14 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
   for (const content of ['Cutover blocked','/body/message','Lead 1','&lt;old value&gt;','No captured source result','No captured trigger event','Missing']) assert.ok(blockedHtml.includes(content), content);
   assert.ok(!blockedHtml.includes('<old value>'));
 
-  const graph = structuredClone(original.draft);
-  const mapping = graph.steps[0];
-  mapping.input = JSON.parse(JSON.stringify(mapping.input).replace('body.legacyMessage', 'body.message'));
-  const corrected = await local.post(`${path}/draft`, {graph,draft_digest:original.draft_digest});
+  source.nodes[1].parameters.assignments.assignments[1].value = '={{ $json.body.message }}';
+  const replacement = await form('/app/import/preview', {source:JSON.stringify(source)});
+  assert.equal(replacement.status, 200);
+  const replacementHtml = await replacement.text();
+  assert.match(replacementHtml, /1 replaced/);
+  await applyPlan(replacementHtml);
+  const corrected = await local.get(path);
+  const graph = structuredClone(corrected.draft);
   assert.notEqual(corrected.draft_digest, original.draft_digest);
   assert.match((await replay(batch, original, 409)).error, /draft needs review/);
   assert.equal((await replay(capture(events.slice(0,19)), corrected)).cutover_eligible, false);

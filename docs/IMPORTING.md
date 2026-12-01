@@ -30,6 +30,8 @@ a request envelope up to 256 KiB and mapped write bodies up to 64 KiB.
 
 **Compare captured events** shows both values for differing fields and flags
 unpaired events. Correct the draft and compare again using its new revision.
+For an unused n8n import, upload the corrected export with the same source
+workflow ID and approve the replacement plan in **Move in**.
 Set **Required consecutive matches** for the comparison. It defaults to 20
 and accepts a whole number from 1 to 100. The draft is eligible for cutover
 review when the match streak meets that target and the capture has zero
