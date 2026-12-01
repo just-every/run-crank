@@ -73,6 +73,82 @@ test('WORK-008: draft tests retain labelled history without production reports, 
   }
 });
 
+test('EXEC-003: parked production runs share one provider outage through retries and restart, then record one recovery', async () => {
+  const fake = fakeEdge(), host = 'supplier-retry.example', origin = 'https://' + host;
+  let upstream = 503;
+  const calls = [];
+  fake.routes.set(host, ({ url }) => {
+    calls.push({ record: url.searchParams.get('record'), status: upstream });
+    return jsonResponse(upstream === 200 ? { ok: true } : { error: 'provider response details' }, upstream);
+  });
+  fake.routes.set('quota-retry.example', () => jsonResponse({}, 429, { 'retry-after': '31' }));
+  const clock = new Date().toISOString();
+  const r = await harness('http://127.0.0.1:9', { edge: fake.edge, clock });
+  const read = url => ({ trigger: { type: 'manual' }, steps: [
+    { id: 'read', type: 'http', retry_policy: { base_delay_ms: 31000 }, input: { url, query: { record: '{{trigger.input.record}}' } } },
+  ] });
+  const runPath = run => 'workflow-runs/' + run.id;
+  const retryOutages = async () => (await r.get('reports/operations')).recovery.retry_outages;
+  const nextTick = runs => new Date(Math.max(...runs.map(run => Date.parse(run.attempts.at(-1).retry_at)))).toISOString();
+  const page = async () => {
+    const result = await r.send('/app/operations', undefined, r.owner);
+    assert.equal(result.status, 200);
+    return result.text;
+  };
+  try {
+    const setup = await r.mf.dispatchFetch(r.origin + '/setup', { method: 'POST', redirect: 'manual',
+      headers: { origin: r.origin, cookie: r.owner, 'content-type': 'application/x-www-form-urlencoded' }, body: 'confirm=yes' });
+    assert.equal(setup.status, 303);
+    const firstFlow = await publish(r, 'Supplier invoices', read(origin + '/invoices'));
+    const secondFlow = await publish(r, 'Supplier receipts', read(origin + '/receipts'));
+    const quotaFlow = await publish(r, 'Quota wait', read('https://quota-retry.example/read'));
+    const first = await startRun(r, firstFlow, { record: 'private-record-1' });
+    assert.equal(first.status, 'waiting');
+    assert.deepEqual(await retryOutages(), { active: [], recent: [] }, 'an isolated 503 does not open an outage');
+    const second = await startRun(r, secondFlow, { record: 'private-record-2' });
+    const third = await startRun(r, firstFlow, { record: 'private-record-3' });
+    const quota = await startRun(r, quotaFlow, { record: 'quota' });
+    const runs = [first, second, third];
+    assert.ok([...runs, quota].every(run => run.status === 'waiting'));
+    const opened = await retryOutages();
+    assert.equal(opened.active.length, 1);
+    assert.deepEqual(opened.active[0], { id: opened.active[0].id, origin, started_at: clock, waiting_runs: 3, retrying_runs: 0 });
+    assert.deepEqual(opened.recent, []);
+    const waitingPage = await page();
+    assert.match(waitingPage, /supplier-retry\.example<\/strong> · 3 runs waiting/);
+    assert.doesNotMatch(waitingPage, /private-record|quota-retry\.example|provider response details/);
+    await r.get('reports/operations', '', 401);
+
+    const retryTime = nextTick(runs);
+    await r.restart({ clock: retryTime });
+    assert.deepEqual(await retryOutages(), opened);
+    await r.tick(Date.parse(retryTime));
+    const parkedAgain = await Promise.all(runs.map(run => r.get(runPath(run))));
+    for (const run of parkedAgain) {
+      assert.equal(run.status, 'waiting');
+      assert.deepEqual(run.attempts.map(attempt => attempt.http_status), [503, 503]);
+    }
+    assert.deepEqual(await retryOutages(), opened, 'moving from parked work to retry dispatch and back keeps the same alert');
+
+    upstream = 200;
+    const recoveryTime = nextTick(parkedAgain);
+    await r.restart({ clock: recoveryTime });
+    await Promise.all([r.tick(Date.parse(recoveryTime)), r.tick(Date.parse(recoveryTime))]);
+    for (const run of await Promise.all(runs.map(run => r.get(runPath(run))))) {
+      assert.equal(run.status, 'succeeded', JSON.stringify(run.error));
+      assert.deepEqual(run.attempts.map(attempt => attempt.http_status), [503, 503, 200]);
+    }
+    assert.equal(calls.length, 9);
+    const recovered = { active: [], recent: [{ id: opened.active[0].id, origin, started_at: clock, cleared_at: recoveryTime }] };
+    assert.deepEqual(await retryOutages(), recovered);
+    const recoveredPage = await page();
+    assert.match(recoveredPage, /No active retry outages/);
+    assert.equal((recoveredPage.match(/supplier-retry\.example<\/strong> · Retry backlog cleared/g) ?? []).length, 1);
+    await r.tick(Date.parse(recoveryTime));
+    assert.deepEqual(await retryOutages(), recovered);
+  } finally { await r.close(); }
+});
+
 test('OPS-001: scoped report and CSV reconcile real run outcomes, obligations and connector health', async () => {
   const vendor = await connection(h,{app:'http',label:'Business system',auth_kind:'bearer',domains:['business.example'],secret:{token:fakeSecret('vendor')}});
   const flow = await publish(h,'=Revenue, "daily"',{trigger:{type:'manual'},steps:[{id:'send',type:'http',timeout_ms:400,connection_id:vendor.id,input:{method:'POST',url:'https://business.example/{{trigger.input.route}}',body:{email:'{{trigger.input.email}}'}}}]});

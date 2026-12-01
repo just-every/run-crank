@@ -2,6 +2,7 @@ import { StepError } from '../engine/errors'
 import { isObject } from '../engine/values'
 
 export const RETRY_POLICY = { read_attempts: 6, idempotent_write_attempts: 2, elapsed_ms: 60000, base_delay_ms: 60000, write_base_delay_ms: 500, jitter_ms: 250, max_wait_ms: 3600000, run_parked_ms: 86400000 }
+export const OUTAGE_HTTP_STATUSES = [502, 503, 504]
 
 export function validateRetryPolicy(value: unknown) {
   if (!isObject(value) || Object.keys(value).some(key => !['read_attempts', 'base_delay_ms'].includes(key))) throw new StepError('validation', 'retry_policy accepts read_attempts and base_delay_ms')
