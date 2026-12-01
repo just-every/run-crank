@@ -7,13 +7,15 @@ import { runView } from './tool-metadata.ts'
 import { nativeRead, record, standard } from './tool-native.ts'
 
 async function readRecord(env: CrankEnv, ctx: ResourceContext, uri: string, kind: 'workflow' | 'run') {
-  const id = uri.slice(uri.lastIndexOf('/') + 1)
-  // Native workflow and run IDs are UUIDs. Reject alternate encodings and
-  // URL segments that could be normalized before reaching the native route.
-  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) || uri !== recordLink(kind, id).uri) return null
+  const segment = uri.slice(uri.lastIndexOf('/') + 1)
   try {
-    return record(await nativeRead(env, ctx, (kind === 'workflow' ? '/workflows/' : '/workflow-runs/') + id))
+    // Imports can retain non-UUID IDs. Accept only the canonical URI and keep
+    // its encoded ID in a single native route segment.
+    const id = decodeURIComponent(segment)
+    if (!id || id === '.' || id === '..' || uri !== recordLink(kind, id).uri) return null
+    return record(await nativeRead(env, ctx, (kind === 'workflow' ? '/workflows/' : '/workflow-runs/') + segment))
   } catch (error) {
+    if (error instanceof URIError) return null
     if (error instanceof ToolRefusal && ['native_authority_refused', 'resource_unavailable'].includes(error.code)) return null
     throw error
   }

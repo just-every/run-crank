@@ -55,7 +55,8 @@ Call `resources/templates/list` on `/mcp` to discover
 `crank://workflows/{id}` and `crank://runs/{id}`. Workflow and run tools include
 stable `resource_link` entries in their content. Pass a link's URI to
 `resources/read` on the same installation to retrieve the current record as JSON.
-A workflow resource includes its current metadata and draft revision. A run
+A workflow resource includes its current metadata and draft revision, including
+for drafts created through the n8n importer. A run
 resource includes status, timing and step, wait and attempt counts. The run
 also includes the business key and source event ID when the native run view
 permits them. Reads that return a source identifier use the `sensitive` policy

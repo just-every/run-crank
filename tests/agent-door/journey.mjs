@@ -7,6 +7,8 @@ import {readFile} from 'node:fs/promises';
 import {webcrypto} from 'node:crypto';
 import {checkClasses} from '../../src/modules/agent-door/conformance/journey.mjs';
 import {accessToken, autonomousPolicy, policyEnvelope, signJws} from '../../src/modules/agent-door/conformance/crypto.mjs';
+import {doorImport} from '../kit.mjs';
+import {graphExport} from '../n8n-graph-fixture.mjs';
 import promptsJourney, {promptGuards} from './prompts-journey.mjs';
 
 export async function afterStep(context) {
@@ -146,7 +148,8 @@ export async function resourceJourney() {
  const publicKey = await webcrypto.subtle.exportKey('jwk', key);
  const signer = {privateKey,kid:'crank-resource-test',issuer:'https://crank-resource-test.invalid',installationId:'crank-resource-installation'};
  const keys = {[signer.kid]:publicKey};
- const h = await harness('http://127.0.0.1:9',{bindings:origin=>({
+ const target = 'https://resource-import.example';
+ const h = await harness(target,{bindings:origin=>({
   RER_OWNER_CLAIM_ISSUER:signer.issuer,RER_OWNER_CLAIM_INSTALLATION_ID:signer.installationId,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),
   RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer:signer.issuer,audience:origin,subject:signer.installationId,keys}),
  })});
@@ -217,6 +220,20 @@ export async function resourceJourney() {
   const duplicate=await tool(owner,'crank.workflows.duplicate',{workflow_id:draft.id,idempotency_key:crypto.randomUUID()});
   assert.deepEqual(links(duplicate),['crank://workflows/'+duplicate.structuredContent.id]);
 
+  const source=graphExport(target);
+  await doorImport(h,JSON.stringify(source));
+  const imported=await tool(owner,'crank.workflows.list',{q:source.name});
+  assert.equal(imported.structuredContent.workflows.length,1);
+  const [importedWorkflow]=imported.structuredContent.workflows;
+  assert.match(importedWorkflow.id,/^import-graph-/);
+  const [importedUri]=links(imported);
+  assert.equal(importedUri,'crank://workflows/'+importedWorkflow.id);
+  const importedResource=contents(await read(owner,importedUri),importedUri);
+  assert.equal(importedResource.id,importedWorkflow.id);
+  assert.equal(importedResource.name,source.name);
+  assert.equal(importedResource.status,'draft');
+  assert.equal(importedResource.draft_digest,(await h.get('workflows/'+importedWorkflow.id)).draft_digest);
+
   await h.post('workflows/'+draft.id+'/publish',{},h.owner,201);
   const businessKey='Supplier receipt 42';
   const run=await h.post('workflows/'+draft.id+'/run',{input:{customer:'Private trigger value'},business_key:businessKey},h.owner,201);
@@ -254,13 +271,18 @@ export async function resourceJourney() {
   assert.equal(latest.structuredContent.status,'published');
   assert.deepEqual(contents(await read(viewer,workflowUri),workflowUri),latest.structuredContent);
 
-  for (const [uri,missing] of [[links(duplicate)[0],'crank://workflows/'],['crank://runs/'+outside.id,'crank://runs/']]) {
+  for (const [uri,missing] of [[links(duplicate)[0],'crank://workflows/'],[importedUri,'crank://workflows/'],['crank://runs/'+outside.id,'crank://runs/']]) {
    const id='resource-indistinguishability';
    const forbidden=await read(viewer,uri,id), absent=await read(viewer,missing+crypto.randomUUID(),id);
    assert.equal(forbidden.status,200);
    assert.equal(forbidden.value.error?.data?.code,'resource_unavailable');
    assert.equal(forbidden.status,absent.status);
    assert.deepEqual(forbidden.value,absent.value);
+  }
+  for (const uri of [workflowUri,importedUri,runUri]) {
+   const foreign=await read({...owner,business:'another-company'},uri);
+   assert.equal(foreign.status,401);
+   assert.equal(foreign.value.result,undefined);
   }
   const blocked=autonomousPolicy();
   blocked.rules.push({id:'private-source',class:'sensitive',do:'blocked'});

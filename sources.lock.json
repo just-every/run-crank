@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "970283f196771862299bbb6a4c6fc2f61e8b0ee76cb10d682613b79db77a07e3",
+      "sha256": "47823ec95ed14517899b2ef9cd1681971ed0ebe7a917e803ffcfe2b131347a11",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dc9933aaea814e8e8699511bfc758d7995af82f5f65d44e747043577b68a834e",
+      "sha256": "a26425ffc7a586bd818c8804dd67605b7d7eca2f8d339f26246c7ba82eb84ae3",
       "executable": false
     },
     "DEMO.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "d0116e0161e3c0736ed559f30d6b25d1319bcc6de659e7b555808012569c6098",
+      "sha256": "6dadba17829da239434a670583b007da74f177a1e914fded1eaf17ff181cfddb",
       "executable": false
     },
     "docs/API.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7efdecca0434caec3c69d746bfe4d75d69be1d4f514709d54149437e8f4b83c0",
+      "sha256": "d0de8fb20b864c383343aa5fe08e4170e4ec974d4b041dcb0cb4006e0800ddb6",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -3036,7 +3036,7 @@
       "executable": false
     },
     "src/crank/agent-door/resources.ts": {
-      "sha256": "30836ec49f4f440a95a2644f660218c17eeb11ff4d0b61dbaa76fc7e4f60f058",
+      "sha256": "ba041e4ef58541128c5c19f09c60bce09389cbc29521401b682477175968b118",
       "executable": false
     },
     "src/crank/agent-door/scope-grants.ts": {
@@ -7040,7 +7040,7 @@
       "executable": false
     },
     "tests/agent-door/journey.mjs": {
-      "sha256": "24c426a75aad0a754bf777f05db6c36898d0d4937c2e9e9eec0edf1aa47f643c",
+      "sha256": "bec3757e20b5b3cdbd4244c9c9669deeeed8a95b1b47e2a318ac5faed5b37070",
       "executable": false
     },
     "tests/agent-door/named-approvals-browser.mjs": {
@@ -7064,7 +7064,7 @@
       "executable": false
     },
     "tests/agent-door/recovery-journey.mjs": {
-      "sha256": "e8b88b30b0dd62921ef963b4494b8b6b5819c2a5b6b183aba778986048da1553",
+      "sha256": "071409495e932ae3c63cdf51fe5bd6de40806089ce4cdecb6f1763bdd6e93458",
       "executable": false
     },
     "tests/agent-policy-journey.mjs": {
