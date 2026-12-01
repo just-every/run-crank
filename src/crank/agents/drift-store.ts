@@ -1,10 +1,12 @@
 import { guardedBatch, requireOwner } from '../access'
 import { validateGraph, type Graph } from '../engine/graph'
-import { getWfRun, loadRecords } from '../engine/records'
+import { getWfRun } from '../engine/records'
 import { canonical, digest, id, now, requireValue, stmt, text, type Actor, type CrankEnv } from '../model'
 import { auditStatement } from '../ops/audit'
+import { openText } from '../ops/payload-seal'
 import { getWorkflow } from '../workflows/store'
-import { driftFields, safeField } from './drift-step'
+import { DRIFT_AGENT, supportsMappingRepair } from './drift-draft'
+import { changelogReplacement, driftFields, isDriftChangelog, isDriftSchema, safeField, type DriftRename } from './drift-step'
 
 export interface DriftProposal {
   id: string; incident_id: string; workflow_id: string; version_id: string; step_id: string; field: string
@@ -52,10 +54,42 @@ export async function latestDriftCases(env: CrankEnv, workflowId: string) {
   }
   return result
 }
-export async function listDrift(env: CrankEnv, actor: Actor) {
+
+async function observedMapperInput(env: CrankEnv, workflowId: string, inputJson: string | null): Promise<Record<string, unknown>> {
+  const plain = await openText(env, workflowId, inputJson, 'display')
+  return plain ? JSON.parse(plain) : {}
+}
+
+export async function listDrift(env: CrankEnv, actor: Actor, workflowId?: string) {
   requireOwner(actor)
-  return { incidents: (await stmt(env, 'SELECT * FROM crank_drift_incidents ORDER BY created_at DESC,id LIMIT 200').all()).results,
-    proposals: (await stmt(env, 'SELECT * FROM crank_drift_proposals ORDER BY created_at DESC,id LIMIT 200').all()).results }
+  const filter = workflowId ? 'WHERE workflow_id=?' : '', bindings = workflowId ? [workflowId] : []
+  const [incidents, proposals] = await Promise.all([
+    stmt(env, `SELECT * FROM crank_drift_incidents ${filter} ORDER BY created_at DESC,id LIMIT 200`, ...bindings).all<DriftIncident>(),
+    stmt(env, `SELECT * FROM crank_drift_proposals ${filter} ORDER BY created_at DESC,id LIMIT 200`, ...bindings).all<DriftProposal>(),
+  ])
+  const evidence = new Map<string, { changelog: DriftRename[]; changelog_replacement?: string }>()
+  const open = workflowId ? incidents.results.filter(incident => incident.kind === 'schema' && incident.state === 'open') : []
+  // Load a bounded group at a time. A mapper can retain most of a large provider response.
+  const batchSize = 8
+  for (let offset = 0; offset < open.length; offset += batchSize) {
+    const ids = open.slice(offset, offset + batchSize).map(incident => incident.id)
+    const rows = await stmt(env, `SELECT i.id,i.workflow_id,i.field,i.expected_type,s.input_json FROM crank_drift_incidents i
+      JOIN crank_wf_steps s ON s.run_id=i.run_id AND s.path=i.path AND s.type='drift.map'
+      WHERE i.workflow_id=? AND i.state='open' AND s.input_json IS NOT NULL
+        AND i.id IN (${ids.map(() => '?').join(',')})`, workflowId, ...ids)
+      .all<{ id: string; workflow_id: string; field: string; expected_type: string; input_json: string }>()
+    for (const row of rows.results) {
+      const input = await observedMapperInput(env, row.workflow_id, row.input_json)
+      evidence.set(row.id, {
+        changelog: isDriftChangelog(input.changelog) ? input.changelog.filter(change => change.from === row.field) : [],
+        changelog_replacement: changelogReplacement(input, row.field, row.expected_type)?.to,
+      })
+    }
+  }
+  return {
+    incidents: incidents.results.map(incident => ({ ...incident, ...evidence.get(incident.id) })),
+    proposals: proposals.results.map(proposal => ({ ...proposal, drafted_from_changelog: proposal.created_by === DRIFT_AGENT })),
+  }
 }
 export async function readDrift(env: CrankEnv, actor: Actor, proposalId: string) {
   requireOwner(actor)
@@ -67,14 +101,16 @@ export async function readDrift(env: CrankEnv, actor: Actor, proposalId: string)
     }>()).results
   // Values and provider errors remain behind the normal sealed run-detail door.
   const results = cases.map(({ source_run_id, test_run_id, source_digest, result, payload_expired_at }) => ({ source_run_id, test_run_id, source_digest, result, expired: !!payload_expired_at }))
-  const observed = (await loadRecords(env, incident.run_id)).get(incident.path), observation = observed?.input_json ? JSON.parse(observed.input_json) : {}
-  const providerEvidence = { schema: observation.provider_schema ?? null, changelog: observation.changelog ?? [], source_run_id: incident.run_id, source_path: incident.path }
+  const observed = await stmt(env, `SELECT input_json FROM crank_wf_steps WHERE run_id=? AND path=? AND type='drift.map'`, incident.run_id, incident.path).first<{ input_json: string | null }>()
+  const input = await observedMapperInput(env, proposal.workflow_id, observed?.input_json ?? null)
+  const providerEvidence = { schema: isDriftSchema(input.provider_schema) ? input.provider_schema : null,
+    changelog: isDriftChangelog(input.changelog) ? input.changelog : [], source_run_id: incident.run_id, source_path: incident.path }
   const detail = { proposal, incident: { ...incident, schema: JSON.parse(incident.schema_json) }, before: original, after: graph,
     provider_evidence: providerEvidence, changed_fields: proposal.kind === 'mapping' ? [{ step_id: proposal.step_id, field: proposal.field, before: proposal.source_before, after: proposal.source_after }] : [],
     new_scopes: JSON.parse(proposal.requested_scopes_json), business_meaning: 'Unchanged declared output name and type; the owner must confirm source-field equivalence',
     cases: results, required_cases: 20, workflow_status: workflow.status, current_version_id: workflow.published_version_id,
     continuations: (await stmt(env, 'SELECT * FROM crank_drift_continuations WHERE proposal_id=? ORDER BY run_id', proposalId).all()).results }
-  return { ...detail, digest: await digest(canonical(detail)) }
+  return { ...detail, digest: await digest(canonical(detail)), drafted_from_changelog: proposal.created_by === DRIFT_AGENT }
 }
 export async function proposeDrift(env: CrankEnv, actor: Actor, input: Record<string, unknown>) {
   requireOwner(actor)
@@ -84,7 +120,7 @@ export async function proposeDrift(env: CrankEnv, actor: Actor, input: Record<st
   requireValue(workflow.published_version_id === incident.version_id && workflow.status === 'published', 'Review drift on the current published version', 409)
   const source = await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE id=?', incident.version_id).first<{ graph_json: string }>()
   const graph = JSON.parse(source!.graph_json) as Graph
-  requireValue(!graph.steps.some(step => ['loop', 'paths', 'subflow'].includes(step.type)), 'This repair supports a linear workflow; review nested work explicitly', 422)
+  requireValue(supportsMappingRepair(graph), 'This repair supports a linear workflow; review nested work explicitly', 422)
   const kind = input.kind === 'scope' ? 'scope' : 'mapping', scopes = input.scopes ?? []
   let field = '', before = '', after = ''
   if (kind === 'mapping') {

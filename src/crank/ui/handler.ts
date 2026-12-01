@@ -577,7 +577,10 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       return page('Review generated workflow',authoringView(proposal,connections),{state,section:'Skills',crumbs:[['Skills','/app/skills']]})
     }
     const driftWorkflow=/^\/app\/workflows\/([^/]+)\/drift$/.exec(url.pathname), driftReview=/^\/app\/drift\/([^/]+)$/.exec(url.pathname)
-    if(driftWorkflow) { const workflow=await read('/api/crank/workflows/'+driftWorkflow[1]); return page('Provider drift',driftListView(workflow,await read('/api/crank/drift')),{state,crumbs:[['Workflow','/app/workflows/'+workflow.id]]}) }
+    if(driftWorkflow) {
+      const workflow=await read('/api/crank/workflows/'+driftWorkflow[1])
+      return page('Provider drift',driftListView(workflow,await read('/api/crank/drift?workflow_id='+encodeURIComponent(workflow.id))),{state,crumbs:[['Workflow','/app/workflows/'+workflow.id]]})
+    }
     if(driftReview) { const review=await read('/api/crank/drift/'+driftReview[1]); return page(review.proposal.kind==='scope'?'Review requested scopes':'Review mapping repair',driftReviewView(review,await read('/api/crank/connections')),{state}) }
     if(url.pathname==='/app/settings/email') return page('Email settings',emailSettings(await read('/api/crank/settings/email'),await read('/api/crank/workflows')),{state,section:'Account',crumbs:[['Account','/app/account']]})
     if(url.pathname==='/app/settings/mcp') {

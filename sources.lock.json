@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8739c97864a04eddfa2b46497fd15be9878c7091c3f062506f7c4192fde60690",
+      "sha256": "a382d3060b6ce31842924bd894ff9bbf5faa3ff88d151135b6a86c7a9dc7680c",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a3187bd0530077d645340da5d003e992eadc55e39bb30c34eeedda66479c01ff",
+      "sha256": "61cc84b34d47c1431cb67ff137ca3f51e7a40e9a5c834b70c752f831e34e4cb9",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7e7d659aedf8b290e3b4ec93228ffa9dde21d8761270cc8ec4c67ba90d1d7c7e",
+      "sha256": "dfcb8f0d56c42a7a6398ed8db8ae984979145c1c850c723bb59a37aa24ee1afb",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -3120,11 +3120,15 @@
       "executable": false
     },
     "src/crank/agents/drift-api.ts": {
-      "sha256": "6f84a797af5acaa6cf17006823e24bad34a54da55fa517f40a9800fa88cfa5f1",
+      "sha256": "0081d4b35c9864e8094c5a39c149e27a3f5add7d8004a639c8c8dd43a4aaff5e",
       "executable": false
     },
     "src/crank/agents/drift-approval.ts": {
       "sha256": "53153fa6c0085e71115be23d353073fd054f2fe24623c6768d68e8915ac6366b",
+      "executable": false
+    },
+    "src/crank/agents/drift-draft.ts": {
+      "sha256": "ffb5e6fbc79a26714e43f3c4a3c81b08c967c8b3c7f222dfe69526c56b9d14ba",
       "executable": false
     },
     "src/crank/agents/drift-permission.ts": {
@@ -3132,11 +3136,11 @@
       "executable": false
     },
     "src/crank/agents/drift-step.ts": {
-      "sha256": "5ca41c0954e52da5d3d65014799d5c454eca82b0914b8e0d4748f52043e62de3",
+      "sha256": "292b55ed8786263798ca45600fe574e15eccca62d20c8545b4575f60c49b64c3",
       "executable": false
     },
     "src/crank/agents/drift-store.ts": {
-      "sha256": "87f4bfb286974174bddf1f052f7b226923e85791cb0640789e300faa0c4dad10",
+      "sha256": "3c90a1ecf2098aa39383efe01a96e8733774a8154cecdb795d92e35f796dbbcc",
       "executable": false
     },
     "src/crank/agents/drift-testing.ts": {
@@ -3472,7 +3476,7 @@
       "executable": false
     },
     "src/crank/engine/executor.ts": {
-      "sha256": "dd918aa62f95353adb16d283d93d231019d3d04013d05c4f4580fb680814f122",
+      "sha256": "a2288b83b52f847bfbee654717b3e9e5ab5dc08aecdd77e0f56b013151c45683",
       "executable": false
     },
     "src/crank/engine/graph.ts": {
@@ -4176,7 +4180,7 @@
       "executable": false
     },
     "src/crank/ui/drift.ts": {
-      "sha256": "693185c47243775144ed022fe6948697d783fd457e0a5a6227ef1369e756a956",
+      "sha256": "d326a8b4b0252a7d6ef036318ce763b4a464adc5f1921cbc2c72d48eb9b24478",
       "executable": false
     },
     "src/crank/ui/editor/canvas.ts": {
@@ -4244,7 +4248,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "3db0383c9eeae168d6d06a80104ece4823250028b5786b7e430adadabc588872",
+      "sha256": "3be9224e39c4f10bfb24c12c3f93d799a0f2cdb9f842893079a1d6575938474a",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -7120,7 +7124,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "70749d8496f61fe5af7816653fc8294048fe7ef327e3ad3b7c910e7bad51dee7",
+      "sha256": "98d8ed93167f24e65f1591732adac58abd81e0be3fbd6f7204e029501ca2c344",
       "executable": false
     },
     "tests/accounting-poll-journey.mjs": {
@@ -7324,15 +7328,15 @@
       "executable": false
     },
     "tests/drift-browser.mjs": {
-      "sha256": "325bd06853608644c9407d51430dd22d5f8fc7e3e6de071dc0747c78ab220c9f",
+      "sha256": "73a39135105f425fc84b6ec882fe2a5977dc85661a7112e3657fe9ed65084809",
       "executable": false
     },
     "tests/drift-fixture.mjs": {
-      "sha256": "5d057502eb05b6dec8442033cb0f13646c446cd19304dd61c65397631b8e96db",
+      "sha256": "5d0b95bff38d18750f4627475155aaed9e38be702185fc41c57aaad9a9efe0e0",
       "executable": false
     },
     "tests/drift-journey.mjs": {
-      "sha256": "6e30d2abb71e54c50cec8e6872e8b29226d644af68b40046b5a521bdfd1028fe",
+      "sha256": "5f8ba3190f34ac02d51dbbfb4cb8fccefc04d7d462ec49ef6dffff0c6f8ae7ed",
       "executable": false
     },
     "tests/drift-live-provider.mjs": {
@@ -7344,11 +7348,11 @@
       "executable": false
     },
     "tests/drift-sandbox.mjs": {
-      "sha256": "985cc8bc1faf1cbb48199bae942014f03d62138032629bebcdefc8a66ceac5bb",
+      "sha256": "dfa3ee27ccabede243cbb9877fee99e349ea012f6cdeb5c8f8538ddefc8b00a2",
       "executable": false
     },
     "tests/drift.test.mjs": {
-      "sha256": "85c47ebc7ffb3e8b771b6c01b4ee65c4f4d5eab520474ff62bdb72ae30a9896e",
+      "sha256": "5c7c21a7dd1b8201ed18444c36a88d843b44e990565d47d38c91edf2607f687d",
       "executable": false
     },
     "tests/editor-browser.mjs": {

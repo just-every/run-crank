@@ -16,7 +16,12 @@ async function attach(h,width){
 try{for(const width of [1440,390]){
  await driftRepairJourney({inspect:async({h,workflow,proposal,bindings,state})=>{await attach(h,width);
  await page.goto(h.origin+'/app/workflows/'+workflow.id+'/drift');await expect(page.getByRole('heading',{name:'Detected provider changes',exact:true})).toBeVisible();await page.screenshot({path:join(evidence,`${width}-${state}-incidents.png`),fullPage:true});
- await page.goto(h.origin+'/app/drift/'+proposal.proposal.id);
+ if(state==='proposal') {
+   const draft=page.getByRole('link',{name:'Review the changelog draft',exact:true}).first();
+   await expect(draft).toHaveAttribute('href','/app/drift/'+proposal.proposal.id);
+   await draft.click();
+   await expect(page.getByText("affected run's provider changelog")).toBeVisible();
+ } else await page.goto(h.origin+'/app/drift/'+proposal.proposal.id);
  await expect(page.getByRole('heading',{name:state==='scope'?'Review requested scopes':'Review mapping repair',exact:true,level:2})).toBeVisible();
  if(state==='tested')await expect(page.getByRole('link',{name:'Sandbox succeeded',exact:true})).toHaveCount(20);
  if(state==='approved')await expect(page.getByRole('heading',{name:'Repair deployed',exact:true})).toBeVisible();
