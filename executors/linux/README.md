@@ -30,6 +30,7 @@ configuration (keep its secret file mode `0600`):
 | `CRANK_EXECUTOR_TOKEN` | Required bearer token, at least 32 bytes. |
 | `CRANK_EXECUTOR_DATA` | Required absolute private data directory. |
 | `CRANK_EXECUTOR_CGROUP` | Absolute delegated cgroup v2 subtree for aggregate quota tasks; see below. |
+| `CRANK_EXECUTOR_PYTHON_BUNDLE` | Optional absolute path to this owner's offline Python package bundle. |
 | `CRANK_EXECUTOR_PORT` | Optional TCP port; defaults to 8788. |
 
 Start as the dedicated service user:
@@ -68,7 +69,8 @@ terminal task.
   "timeout_ms": 5000,
   "memory_mb": 128,
   "aggregate_memory_mb": 96,
-  "allowed_egress": []
+  "allowed_egress": [],
+  "dependencies": {"example-dist": "1.2.3"}
 }
 ```
 
@@ -78,9 +80,9 @@ Languages are `python`, `javascript`, `typescript`. Python source defines
 stdout must contain only that value. Printing additional logs to stdout makes
 the output invalid. Stderr is discarded. JSON output is bounded to 1 MiB.
 TypeScript is transformed by the installed host esbuild before entering the
-sandbox, without evaluating the source or resolving imports. Only runtime builtin
-modules and Python's standard library are available; third-party dependencies
-and package installation are unsupported. `runtime_version`, if present, must
+sandbox, without evaluating the source or resolving imports. JavaScript and
+TypeScript jobs use runtime builtin modules. Python jobs use the standard library
+and any exact distributions declared in `dependencies`. `runtime_version`, if present, must
 equal the installed exact numeric runtime version, for example `22.20.0` for
 Node. TypeScript uses the declared Node runtime version. No runtime is acquired
 or silently substituted. Unknown fields and unsupported requests are rejected.
@@ -97,6 +99,31 @@ own child using a Linux pidfd, never a stored or reused numeric PID. Cancelling
 an unknown ID creates a durable cancelled tombstone, fencing later submissions.
 Cancelling a task already terminal returns its existing result. Poll task status
 after connection loss; never infer that a disconnected submission did not run.
+
+## Provision pinned Python packages
+
+Set `CRANK_EXECUTOR_PYTHON_BUNDLE` to a dedicated directory readable by the
+service account and writable only by the owner or administrator. Provision
+one reviewed distribution per `<distribution>/<version>` directory. Write
+distribution names in lowercase with runs of hyphens, underscores and periods
+replaced by a single hyphen. Use the exact literal version from the workflow.
+For example, install a reviewed local wheel into a new target directory using
+an administrator's Python with pip, compatible with the executor's runtime:
+
+```sh
+python3 -m pip install --no-index --no-deps \
+  --target /srv/crank/python-bundle/example-dist/1.2.3 \
+  /srv/reviewed-wheels/example_dist-1.2.3-py3-none-any.whl
+```
+
+Declare each required distribution separately, including transitive
+dependencies. Keep provisioned versions immutable and use real directories for
+both the distribution and the version. The service mounts only declared targets
+read-only and adds them to Python's import path after the standard library,
+in normalized distribution-name order. Python startup still skips `.pth` files
+and site configuration. Jobs do not install or download packages. A missing
+bundle or exact version yields a durable `dependency_unavailable` error before
+the source runs. For a 202 response, poll the same task ID for that result.
 
 ## Isolation, limits and lifecycle
 

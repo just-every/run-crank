@@ -183,7 +183,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     process.once('SIGTERM', stop);
     process.once('SIGINT', stop);
   } catch {
-    console.error('Executor startup failed: check Linux non-root user, runtime tools, token, private data directory and port.');
+    console.error('Executor startup failed: check Linux non-root user, runtime tools, token, private data directory, Python bundle path and port.');
     process.exitCode = 1;
   }
 }

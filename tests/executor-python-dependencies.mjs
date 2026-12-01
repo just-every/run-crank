@@ -24,6 +24,8 @@ try{
   if(body!==undefined)submitted.push({path:url.pathname,job:JSON.parse(body)});
   return fetch(executor.origin+url.pathname,{method:request.method,headers:{authorization:request.headers.get('authorization'),'content-type':'application/json'},body});
  }});
+ const setup=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',redirect:'manual',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({confirm:'yes'})});
+ assert.equal(setup.headers.get('location'),'/app');
  const account=await connection(h,{app:'http',label:'Harbour owned Linux code service',auth_kind:'bearer',domains:['executor.example'],secret:{token:executor.token}});
  const graph=(dependencies,source,language='python')=>({trigger:{type:'manual'},steps:[
   {id:'normalize',type:'code',connection_id:account.id,executor_url:'https://executor.example',language,source,input:{customer:'{{trigger.input.customer}}'},timeout_ms:5000,memory_mb:language==='python'?128:512,allowed_egress:[],dependencies},
@@ -33,8 +35,9 @@ try{
 from crank_fixture import VERSION, normalize
 
 def main(input):
-    assert os.listdir('/dependencies') == ['crank-fixture']
-    return {'version': VERSION, 'customer': normalize(input['customer'])}`;
+    return {'version': VERSION, 'customer': normalize(input['customer']),
+            'mounted': os.listdir('/dependencies'),
+            'readonly': bool(os.statvfs('/dependencies/crank-fixture').f_flag & os.ST_RDONLY)}`;
  const pins={Crank_Fixture:'1.2.3'};
  for(const [dependencies,language] of [
   [{'crank-fixture':'1.*'},'python'],
@@ -50,6 +53,12 @@ def main(input):
  }
  const workflow=await publish(h,'Harbour Workshop — use the pinned Python package',graph(pins,source));
  assert.deepEqual((await h.get(`workflows/${workflow.id}/versions/1`)).graph.steps[0].dependencies,pins);
+ const inspector=await h.send(`/app/workflows/${workflow.id}?step=normalize`,undefined,h.owner);
+ assert.equal(inspector.status,200);
+ assert.match(inspector.text,/<summary>Pinned Python dependencies<\/summary>.*Crank_Fixture.*1\.2\.3/);
+ const inventory=await h.get('data/flows');
+ assert.ok(inventory.flows.some(flow=>flow.kind==='code'&&flow.recipients.includes('https://executor.example')&&flow.fields.includes('Python dependency names and versions')));
+ assert.ok(!JSON.stringify(inventory).includes('Crank_Fixture'));
  await h.post(`workflows/${workflow.id}/draft`,{graph:graph({'crank-fixture':'2.0.0'},source)});
  const input={customer:'  Harbour Workshop & Supply  '};
  const run=await startRun(h,workflow,input);
@@ -61,7 +70,10 @@ def main(input):
  },'dependency task terminal status',10000);
  const remote=await terminal(path);
  assert.equal(remote.status,'succeeded',JSON.stringify(remote));
- assert.deepEqual(remote.output,{version:'1.2.3',customer:'Harbour Workshop & Supply'});
+ const {mounted,readonly,...result}=remote.output;
+ assert.deepEqual(mounted,['crank-fixture']);
+ assert.equal(readonly,true);
+ assert.deepEqual(result,{version:'1.2.3',customer:'Harbour Workshop & Supply'});
  assert.equal(submitted.length,1);
  assert.deepEqual(submitted[0].job.dependencies,pins);
  await executor.restart(true);
@@ -71,7 +83,7 @@ def main(input):
  assert.equal(done.status,'succeeded',JSON.stringify(done.error));
  assert.equal(done.executor_tasks[0].id,id);
  assert.equal(stepOf(done,'normalize').output.task_id,id);
- assert.deepEqual(stepOf(done,'finish').output,remote.output);
+ assert.deepEqual(stepOf(done,'finish').output,result);
  assert.deepEqual(submitted.map(task=>task.path),[path],'restart polls the original task without submitting again');
  assert.deepEqual((await executor.call(path,submitted[0].job)).value,remote);
  assert.equal((await executor.call(path,{...submitted[0].job,dependencies:{'crank-fixture':'2.0.0'}})).status,409);
@@ -88,6 +100,9 @@ def main(input):
   assert.equal(failed.status,'failed');
   assert.equal(stepOf(failed,'normalize').error.executor_error_category,'dependency_unavailable');
   assert.equal(stepOf(failed,'finish'),undefined);
+  const history=await h.send('/app/workflow-runs/'+failed.id,undefined,h.owner);
+  assert.equal(history.status,200);
+  assert.match(history.text,/dependency_unavailable/);
  }
  console.log('WORK-005 PASS: published exact package import, unavailable versions refused before execution, and task identity preserved across Worker and Linux service restarts.');
 }finally{await h?.close();await executor.close()}
