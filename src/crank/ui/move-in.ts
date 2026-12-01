@@ -16,10 +16,14 @@ async function door(call: Call, action: string, input: unknown) {
 }
 
 /** A source already imported plans as a reviewed catch-up of that history. */
-export async function uploadAndPlan(call: Call, source: string | Uint8Array, name = 'n8n-workflows.json') {
+export async function uploadAndPlan(call: Call, source: string | Uint8Array, name = 'n8n-workflows.json', catchup = false) {
   const bytes = typeof source === 'string' ? new TextEncoder().encode(source) : source
-  try { return await upload(call, bytes, name, false) }
-  catch (error) { if (error instanceof DoorRefusal && error.body?.error === 'catchup_required') return upload(call, bytes, name, true); throw error }
+  try { return await upload(call, bytes, name, catchup) }
+  catch (error) {
+    const retry = catchup ? 'catchup_requires_baseline' : 'catchup_required'
+    if (error instanceof DoorRefusal && error.body?.error === retry) return upload(call, bytes, name, !catchup)
+    throw error
+  }
 }
 async function upload(call: Call, bytes: Uint8Array, name: string, catchup: boolean) {
   const totalChunks = Math.max(1, Math.ceil(bytes.length / CHUNK)), bundleSha256 = await hex(bytes)

@@ -6,13 +6,14 @@ import type { D1Sql } from '../modules/import-kit/src/d1/types.ts'
 import { runtimeBindings } from '../auth.server'
 import { authority, authorize, requireOwner, requireWriteOrigin } from './access'
 import { IMPORT_DESTINATION, importFlowTargets } from './import-target.ts'
-import { N8N_MAX_BYTES, N8N_MAX_WORKFLOWS, n8nSource } from './n8n.ts'
+import { N8N_MAX_WORKFLOWS, n8nSource } from './n8n.ts'
 import { makeSource } from './make-blueprint'
 import { stmt, type Actor, type CrankEnv } from './model'
 import { auditStatement, auditStatementWhen } from './ops/audit'
 
 /** Permanent door key for settings, lineage and history. Never change it. */
 export const IMPORT_DOOR_KEY = 'crank'
+export const IMPORT_MAX_BYTES = 128 * 1024
 const OPERATOR = '/api/operator/import/'
 const sources: Record<string, (env: CrankEnv, ownerId: string) => ImportDoorSource> = {
   n8n: n8nSource,
@@ -23,7 +24,7 @@ export const importSource = (env: CrankEnv, name: string, ownerId: string) => Ob
 
 const SETTINGS = '/api/operator/import-settings'
 const runtime = (env: CrankEnv, ownerPrincipalId: string) => ({ database: env.DB as never, targets: importFlowTargets, destination: IMPORT_DESTINATION, format: 'json' as const,
-  limits: { maxBytes: N8N_MAX_BYTES, maxRecords: N8N_MAX_WORKFLOWS, maxRecordBytes: N8N_MAX_BYTES }, ownerPrincipalId })
+  limits: { maxBytes: IMPORT_MAX_BYTES, maxRecords: N8N_MAX_WORKFLOWS, maxRecordBytes: IMPORT_MAX_BYTES }, ownerPrincipalId })
 const owner = (env: CrankEnv) => stmt(env, "SELECT id,email FROM oa_operators WHERE role='owner' AND status='active' ORDER BY id LIMIT 1").first<{ id: string; email: string }>()
 const predicate = (actor: Actor): D1Sql => { const fence = authority(actor, 'owner'); return { sql: fence.sql, params: fence.args } }
 

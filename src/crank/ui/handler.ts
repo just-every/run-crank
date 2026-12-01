@@ -119,7 +119,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         requireOwner(actor)
         try {
           const bytes = await readMakeBlueprint(request)
-          const plan = await uploadAndPlan((path, input) => call(path,input,'make'), bytes, 'make-scenario.blueprint.json')
+          const plan = await uploadAndPlan((path, input) => call(path,input,'make'), bytes, 'make-scenario.blueprint.json', true)
           return page('Import preview',previewView(plan,'make'))
         } catch (error) {
           if (!(error instanceof DoorRefusal)) throw error

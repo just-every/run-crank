@@ -158,7 +158,10 @@ export function makeSource(env: ImportTargetEnv, ownerId: string): ImportDoorSou
         try {
           inspectRequestBodies(record.payload)
           const { name, graph } = compile(record.payload, env)
-          return { effects: [{ targetKind: 'workflow', targetId: `import-make-${record.sourceId}`, value: { name, graph, created_by: ownerId, status: 'draft' } }] }
+          return {
+            effects: [{ targetKind: 'workflow', targetId: `import-make-${record.sourceId}`, value: { name, graph, created_by: ownerId, status: 'draft' } }],
+            unmapped: [{ field: name, reason: `Supported Custom webhook followed by ${graph.steps.length} JSON POST requests.` }],
+          }
         } catch (error) {
           if (error instanceof CredentialError) throw error
           if (error instanceof ManualConversion) return { effects: [], rejection: error.message }

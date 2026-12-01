@@ -31,7 +31,7 @@
       "browser": false,
       "hosted": false,
       "commands": [
-        "node --test --test-concurrency=1 tests/crank.test.mjs tests/ownership.test.mjs tests/skills.test.mjs"
+        "node --test --test-concurrency=1 tests/crank.test.mjs tests/make-blueprint.test.mjs tests/ownership.test.mjs tests/skills.test.mjs"
       ]
     },
     {
