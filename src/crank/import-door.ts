@@ -1,13 +1,14 @@
 import { createImportDoorHandler, createImportOperatorHandler, readImportDoorHistory, writeImportDoorSettings } from '../modules/import-kit/src/door/index.ts'
-import { schemaCurrent } from '../modules/import-kit/src/door/store.ts'
+import { authorized, doorFence, erasures, loadSnapshot, planRow, schemaCurrent, sql } from '../modules/import-kit/src/door/store.ts'
 import { DoorError } from '../modules/import-kit/src/door/protocol.ts'
-import type { ImportDoorSource } from '../modules/import-kit/src/door/types.ts'
+import type { DoorRequest, ImportDoorSource } from '../modules/import-kit/src/door/types.ts'
 import type { D1Sql } from '../modules/import-kit/src/d1/types.ts'
 import { runtimeBindings } from '../auth.server'
 import { authority, authorize, requireOwner, requireWriteOrigin } from './access'
 import { IMPORT_DESTINATION, importFlowTargets } from './import-target.ts'
 import { N8N_MAX_WORKFLOWS, n8nSource } from './n8n.ts'
-import { screenZapierUpload, zapierSource } from './zapier.ts'
+import { screenZapierUpload } from './zapier-classic'
+import { previewZapierDrafts, ZAPIER_NAMESPACE, zapierSource } from './zapier'
 import { makeSource, screenMakeBlueprint } from './make-blueprint'
 import { workatoSource } from './workato'
 import { stmt, type Actor, type CrankEnv } from './model'
@@ -21,7 +22,7 @@ const sources: Record<string, (env: CrankEnv, ownerId: string) => ImportDoorSour
   n8n: n8nSource,
   make: makeSource,
   workato: workatoSource,
-  zapier: (_env, ownerId) => zapierSource(ownerId),
+  zapier: zapierSource,
 }
 /** The one server-owned allow-list of import sources; each is its own namespace. */
 export const importSource = (env: CrankEnv, name: string, ownerId: string) => Object.hasOwn(sources, name) ? sources[name](env, ownerId) : null
@@ -34,8 +35,15 @@ const owner = (env: CrankEnv) => stmt(env, "SELECT id,email FROM oa_operators WH
 const predicate = (actor: Actor): D1Sql => { const fence = authority(actor, 'owner'); return { sql: fence.sql, params: fence.args } }
 
 /** The owner's browser screens the whole Zapier file before the kit stores it in chunks. */
-export async function screenedZapierImport(request: Request, env: CrankEnv, bytes: Uint8Array) {
-  await screenZapierUpload(bytes, limits)
+export async function screenedZapierImport(request: Request, env: CrankEnv, bytes: Uint8Array, format: 'file' | 'version2' = 'file') {
+  if (format === 'file') await screenZapierUpload(bytes, limits)
+  else {
+    if (bytes.length > IMPORT_MAX_BYTES) throw new DoorError('source_byte_limit', 413)
+    let source
+    try { source = JSON.parse(new TextDecoder().decode(bytes)) }
+    catch { throw new DoorError('source_parser_failed', 422) }
+    if (source?.metadata?.version !== 2) throw new DoorError('zapier_version_required', 422, { reason: 'Paste a version 2 Zapier export or upload the classic export file.' })
+  }
   const headers = new Headers(request.headers)
   headers.delete('content-length')
   headers.set('content-type', 'application/json')
@@ -56,6 +64,28 @@ export function makeImportCall(request: Request, env: CrankEnv, bytes?: Uint8Arr
     const forwarded = new Request(new URL(path, request.url), { method: 'POST', headers, body: JSON.stringify(input) })
     return (await handleImportDoor(forwarded, env, bytes === undefined ? undefined : 'make'))!
   }
+}
+
+/** Private Move in readback. The sample stays in this request. */
+export async function reviewZapierPlan(original: CrankEnv, actor: Actor, plan: { planId: string; fingerprint: string }, sample?: Record<string, unknown>) {
+  requireOwner(actor)
+  const env = runtimeBindings(original) as CrankEnv
+  const principal = await owner(env)
+  if (!principal || actor.tokenId) throw new DoorError('owner_required', 401)
+  const options = { ...runtime(env, principal.id), ...zapierSource(env, principal.id) }
+  const epoch = await erasures(options.database, options.destination)
+  const current = predicate(actor), fence = doorFence(IMPORT_DOOR_KEY, ZAPIER_NAMESPACE, options.destination, epoch)
+  const request: DoorRequest = { options, epoch, via: 'operator',
+    authority: sql(`(${current.sql}) AND (${fence.sql})`, ...current.params ?? [], ...fence.params ?? []),
+    access: { action: 'plan', installationId: IMPORT_DOOR_KEY, namespace: ZAPIER_NAMESPACE, email: principal.email,
+      maxBytes: options.limits.maxBytes, maxRecords: options.limits.maxRecords, maxChunks: 1024 },
+  }
+  await authorized(request)
+  const row = await planRow(request, plan.planId)
+  if (row.fingerprint !== plan.fingerprint) throw new DoorError('review_fingerprint_mismatch', 409)
+  const snapshot = await loadSnapshot(request, row)
+  await authorized(request)
+  return previewZapierDrafts(snapshot.plan.entries, sample)
 }
 
 /** The signed-in owner's move-in door: upload, plan, reviewed apply, status, reconcile, undo. */

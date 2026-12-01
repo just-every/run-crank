@@ -1,178 +1,256 @@
-import { sourceRefusal } from '../modules/import-kit/src/door/refusals'
-import type { ImportDoorSource } from '../modules/import-kit/src/door/types'
-import { canonicalJson, sha256 } from '../modules/import-kit/src/provenance/identity'
-import { ReaderError } from '../modules/import-kit/src/readers/errors'
-import { readFileSourceRemovals } from '../modules/import-kit/src/readers/file'
-import type { Json, MappingResult, ReaderLimits } from '../modules/import-kit/src/types'
-import { checkEgress } from './engine/egress'
-import { validateGraph } from './engine/graph'
+import { zapierSource as classicZapierSource } from './zapier-classic'
+import { canonicalJson, sha256 } from '../modules/import-kit/src/provenance/identity.ts'
+import { removeCredentials } from '../modules/import-kit/src/provenance/credentials.ts'
+import type { ImportDoorSource } from '../modules/import-kit/src/door/types.ts'
+import type { Json, PlanEntry } from '../modules/import-kit/src/types.ts'
+import { evaluate, type Groups, type Rule } from './engine/conditions'
+import { validateGraph, type Graph } from './engine/graph'
+import { resolve } from './engine/mapping'
+import { isObject } from './engine/values'
+import { validateImportTargetUrl, type ImportTargetEnv } from './import-target'
 
-type ObjectValue = Record<string, Json>
-const object = (value: Json | undefined): ObjectValue | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value) ? value : undefined
-const id = (value: Json | undefined) => {
-  const text = typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : value
-  return typeof text === 'string' && /^[1-9][0-9]{0,23}$/.test(text) ? text : undefined
-}
-const label = (value: Json | undefined, limit: number) =>
-  typeof value === 'string' && value.trim() && value.trim().length <= limit && !/[\u0000-\u001f\u007f]/u.test(value.trim())
-    ? value.trim() : undefined
-const empty = (value: Json | undefined) =>
-  value === undefined || value === null || value === '' || (typeof value === 'object' && !Object.keys(value).length)
+const KIND = 'zapier-zap'
+const WORKFLOW_VERSION = 'crank-zapier-hook-filter-json-v2'
+export const ZAPIER_NAMESPACE = 'zapier'
+const NODE_FIELDS = ['id', 'parent_id', 'root_id', 'paused', 'type_of', 'action', 'selected_api', 'title', 'authentication_id', 'params', 'meta', 'triple_stores']
+const ZAP_STATE = ['paused', 'status', 'is_enabled']
+const EXPORT_METADATA = ['timestamp', 'exported_at']
+const EMPTY: unknown[] = [undefined, null, '']
+const EVENTS = ['WebHookCLIAPI/read/hook_v2', 'FilterAPI/filter/filter', 'WebHookCLIAPI/write/post']
 
-function hasPrivateWebhookData(value: Json): boolean {
-  if (typeof value === 'string') {
-    return /https?:\/\/hooks\.(?:zapier\.com\.?(?::\d+)?\/hooks\/(?:catch|standard)\/|slack\.com\.?(?::\d+)?\/services\/)/i.test(value)
-  }
-  return !!value && typeof value === 'object' && Object.entries(value).some(([key, child]) =>
-    (['basic_auth', '_zap_static_hook_code', '_zap_static_hook_seed'].includes(key.toLowerCase()) && !empty(child)) ||
-    hasPrivateWebhookData(child))
+function object(value: unknown, message: string): Record<string, unknown> {
+  if (!isObject(value)) throw new Error(message)
+  return value
 }
 
-const webhookApp = (value: Json | undefined) => typeof value === 'string' && /^WebHookCLIAPI(?:@\d+\.\d+\.\d+)?$/.test(value)
-const fieldName = (key: string) => /^[A-Za-z_][A-Za-z0-9_-]*$/.test(key) && !['__proto__', 'constructor', 'prototype'].includes(key)
-const manual = (field: string, reason: string): MappingResult => ({ effects: [], unmapped: [{ field, reason }] })
-const zapFields = new Set(['id', 'title', 'status', 'nodes', 'folder', 'folder_id', 'description',
-  'account_id', 'customuser_id', 'created_at', 'last_changed'])
-const stepFields = new Set(['id', 'title', 'account_id', 'customuser_id', 'paused', 'type_of', 'params', 'parent_id',
-  'root_id', 'action', 'selected_api', 'authentication_id', 'created_at', 'last_changed'])
-
-function extraFields(value: ObjectValue, allowed: Set<string>) {
-  return Object.keys(value).filter(key => !allowed.has(key)).sort().slice(0, 8)
-    .map(key => /^[a-z_][a-z0-9_-]{0,59}$/i.test(key) ? key : '(nonstandard field name)').join(', ')
+function extraFields(value: Record<string, unknown>, allowed: string[]) {
+  return Object.keys(value).filter(key => !allowed.includes(key))
 }
 
-function mapZap(zap: ObjectValue, sourceId: string, ownerId: string, hasHeaders: boolean): MappingResult {
-  const name = label(zap.title, 200) ?? (empty(zap.title) || (typeof zap.title === 'string' && !zap.title.trim()) ? `Zap ${sourceId}` : undefined)
-  if (!name) return manual('title', 'Use a Zap title of at most 200 characters without control characters.')
-  const nodes = object(zap.nodes)
-  if (!nodes || Object.keys(nodes).length !== 2) return manual('nodes', 'Rebuild this Zap manually. Automatic conversion supports a two-step Catch Hook → POST Zap.')
-  const entries = Object.entries(nodes).map(([key, value]) => [key, object(value)] as const)
-  if (entries.some(([key, node]) => id(node?.id) !== key)) return manual('nodes', 'Each Zap step needs a unique matching numeric ID.')
-  const [, trigger] = entries.find(([, node]) => node?.type_of === 'read') ?? []
-  const [, action] = entries.find(([, node]) => node?.type_of === 'write') ?? []
-  const triggerId = id(trigger?.id)
-  if (!trigger || !action || !triggerId || trigger.parent_id !== null || trigger.root_id !== null ||
-      id(action.parent_id) !== triggerId || id(action.root_id) !== triggerId) {
-    return manual('nodes', 'Rebuild this Zap manually. The POST action must directly follow the Catch Hook trigger.')
-  }
-  if (!webhookApp(trigger.selected_api) || trigger.action !== 'hook_v2' || !webhookApp(action.selected_api) || action.action !== 'post') {
-    return manual('nodes', 'Rebuild this Zap manually. Only Webhooks by Zapier Catch Hook and POST are mapped.')
-  }
-  const additional = extraFields(zap, zapFields)
-  if (additional) return manual('Zap fields', `Additional Zap fields require manual review: ${additional}. See the original export for the complete record.`)
-  for (const [kind, node] of [['Catch Hook', trigger], ['POST', action]] as const) {
-    const additional = extraFields(node, stepFields)
-    if (additional) return manual(kind, `Additional ${kind} settings require manual review: ${additional}. See the original export for the complete step.`)
-  }
-  if (typeof trigger.paused === 'boolean' && typeof action.paused === 'boolean' && trigger.paused !== action.paused) {
-    return manual('paused', 'The source steps have different pause states. Review which steps should run before rebuilding this Zap.')
-  }
-  if (!empty(trigger.authentication_id) || !empty(action.authentication_id)) {
-    return manual('nodes', 'Rebuild this Zap and bind its accounts in Crank. Zapier app connections grant no access here.')
-  }
-  const catchHook = object(trigger.params)
-  if (!catchHook || Object.entries(catchHook).some(([key, value]) => key !== 'child_key' || !empty(value))) {
-    return manual('nodes', 'Rebuild this Catch Hook manually. Picking a child key or changing trigger options requires a native mapping.')
-  }
-  const params = object(action.params)
-  if (!params || params.payload_type !== 'json') return manual('nodes', 'Set the Webhooks POST payload type to JSON and supply its data fields.')
-  if (hasHeaders || Object.entries(params).some(([key, value]) =>
-    !['url', 'data', 'payload_type', 'wrap_in_array', 'unflatten', 'headers', 'file', 'basic_auth'].includes(key) ||
-    (['headers', 'file', 'basic_auth'].includes(key) && !empty(value))) ||
-    ![undefined, 'no'].includes(params.wrap_in_array as string | undefined) ||
-    ![undefined, 'yes', 'no'].includes(params.unflatten as string | undefined)) {
-    return manual('nodes', 'Rebuild this POST manually. Header overrides, attachments, wrapped arrays and additional request options require review.')
-  }
-  const data = object(params.data)
-  if (!data || !Object.keys(data).length) return manual('nodes', 'Supply explicit JSON POST data fields. Blank bodies and raw templates require manual conversion.')
-  const body: ObjectValue = {}
-  for (const [key, value] of Object.entries(data)) {
-    if (!fieldName(key) || (params.unflatten !== 'no' && key.includes('__'))) {
-      return manual('nodes', 'Rebuild the POST body manually. Only simple field names without automatic nesting are mapped.')
-    }
-    const match = typeof value === 'string' ? /^\{\{([1-9][0-9]*)__([A-Za-z_][A-Za-z0-9_-]*)\}\}$/.exec(value) : null
-    if (match?.[1] === triggerId && fieldName(match[2]) && !match[2].includes('__')) body[key] = { $ref: `trigger.body.${match[2]}` }
-    else if (portableLiteral(value)) body[key] = { $literal: value }
-    else return manual('nodes', 'Rebuild the POST body manually. Use whole references to top-level Catch Hook fields or JSON literals with safe integer precision.')
-  }
-  let url: string
-  try {
-    if (typeof params.url !== 'string' || params.url.length > 2048 || /[\s\\?#{}]/u.test(params.url)) throw new Error('URL must be static')
-    url = checkEgress(params.url).href
-  } catch {
-    return manual('nodes', 'Set the POST URL to a static public HTTP or HTTPS address without authentication, a query or a fragment.')
-  }
-  const graph = {
-    trigger: { type: 'webhook', name: label(trigger.title, 80) ?? 'Catch Hook', methods: ['POST'] },
-    steps: [{ id: 'post', type: 'http', name: label(action.title, 80) ?? 'POST', body_kind: 'json',
-      input: { method: 'POST', url: { $literal: url }, body } }],
-  }
-  validateGraph(graph)
-  const notices = [{ reason: `Supported draft: ${name}` }]
-  const replacedTitles = [trigger, action].filter(node => !empty(node.title) && !label(node.title, 80))
-  if (replacedTitles.length) notices.push({ reason: 'A source step title exceeded Crank’s title limits. Its draft uses the step type as the title.' })
-  return {
-    effects: [{ targetKind: 'workflow', targetId: 'import-graph-' + sha256(canonicalJson(['zapier', sourceId])),
-      value: { name, graph, created_by: ownerId, status: 'draft' } }],
-    unmapped: notices,
-  }
+function only(value: Record<string, unknown>, allowed: string[], message: string) {
+  const fields = extraFields(value, allowed)
+  if (fields.length) throw new Error(message + ': ' + fields.join(', '))
 }
 
-function portableLiteral(value: Json): boolean {
-  if (typeof value === 'string') return !value.includes('{{')
-  if (typeof value === 'number') return !Number.isInteger(value) || Number.isSafeInteger(value)
-  if (value && typeof value === 'object') {
-    return Object.entries(value).every(([key, child]) => !key.includes('{{') && portableLiteral(child))
-  }
-  return true
+function validTitle(value: unknown): value is string {
+  return typeof value === 'string' && Boolean(value.trim()) && value.length <= 160 && !/[\u0000-\u001f\u007f]/u.test(value)
 }
 
-/** Inspect the complete file before any upload chunk can enter durable custody. */
-export async function screenZapierUpload(bytes: Uint8Array, limits: ReaderLimits) {
-  let privateData = false
-  try {
-    const { source, liveCredentialsRemoved } = await readFileSourceRemovals({
-      bytes, namespace: 'zapier', name: 'zapier-workflows.json', format: 'json', credentials: 'remove',
-      parse(value) {
-        privateData ||= hasPrivateWebhookData(value)
-        return parseZaps(value)
-      },
-    }, limits)
-    if (privateData || liveCredentialsRemoved) {
-      throw new ReaderError('CREDENTIAL_IN_SOURCE_DATA', undefined, 'Zapier credential or private webhook address')
-    }
-    const conflict = source.diagnostics.find(item => item.code === 'DUPLICATE_SOURCE_CONFLICT')
-    if (conflict) throw new ReaderError(conflict.code, conflict.location)
-  } catch (error) {
-    throw sourceRefusal(error) ?? error
-  }
+function emptySetting(value: unknown) {
+  return EMPTY.includes(value) || (Array.isArray(value) && !value.length) || (isObject(value) && !Object.keys(value).length)
 }
 
-/** The Team/Enterprise workflow download wraps classic Zap graphs in `zaps`. */
-function parseZaps(value: Json) {
-  const zaps = object(value)?.zaps
-  if (!Array.isArray(zaps) || !zaps.length) throw new Error('ZAPIER_WORKFLOW_EXPORT_REQUIRED')
-  return zaps.map((zap, index) => {
-    const sourceId = id(object(zap)?.id)
-    const nodes = Object.values(object(object(zap)?.nodes) ?? {})
-    // The kit can remove credential headers before mapping. Keep a flag so
-    // the resulting draft cannot silently drop configured headers.
-    const hasHeaders = nodes.some(node => !empty(object(object(node)?.params)?.headers))
-    return { kind: 'zapier-zap', sourceId: sourceId ?? `row-${index + 1}`, pointer: `/zaps/${index}`,
-      payload: { zap, hasHeaders, hasPrivateWebhookData: hasPrivateWebhookData(zap) } }
+function zapId(value: unknown): string | null {
+  if (typeof value === 'number' && !Number.isSafeInteger(value)) return null
+  if (typeof value !== 'number' && typeof value !== 'string') return null
+  return /^[A-Za-z0-9_-]{1,80}$/.test(String(value)) ? String(value) : null
+}
+
+function parse(value: Json) {
+  const bundle = object(value, 'Expected a Zapier export')
+  const metadata = object(bundle.metadata, 'Expected Zapier export metadata')
+  if (metadata.version !== 2 || !Array.isArray(bundle.zaps)) throw new Error('Expected Zapier version 2 with a zaps array')
+  const exportFields = extraFields(bundle, ['metadata', 'zaps'])
+  const metadataFields = extraFields(metadata, ['version'])
+  return bundle.zaps.map((value: Json, index) => {
+    const zap = object(value, 'Expected a Zap object')
+    const sourceId = zapId(zap.id)
+    if (!sourceId) throw new Error('A Zap must have a stable export ID')
+    // The reader removes these values before staging the record. A flag keeps
+    // their removal from turning an authenticated action into a different one.
+    const removedAuthority = removeCredentials(value).removed.length > 0
+    return { kind: KIND, sourceId, pointer: '/zaps/' + index, payload: { zap: value, exportFields, metadataFields, removedAuthority } }
   })
 }
 
-export function zapierSource(ownerId: string): ImportDoorSource {
+/** Zapier flattens nested Catch Hook fields with double underscores. */
+function hookField(value: string, hookId: string): string {
+  const prefix = hookId + '__'
+  const names = value.slice(prefix.length).split('__')
+  if (!value.startsWith(prefix) || value.length > 240 || names.some(name => !/^[A-Za-z0-9_-]+$/.test(name)))
+    throw new Error('Use a direct field from the Catch Hook')
+  return 'trigger.body.' + names.join('.')
+}
+
+function filterGroups(value: unknown, hookId: string): Groups {
+  if (!Array.isArray(value) || !value.length) throw new Error('Add at least one Filter rule')
+  const groups = new Map<string, Rule[]>()
+  for (const [index, valueOfRule] of value.entries()) {
+    try {
+      const rule = object(valueOfRule, 'Expected a Filter rule object')
+      only(rule, ['id', 'group', 'key', 'value', 'match', 'action'], 'Unsupported Filter rule setting')
+      const group = zapId(rule.group)
+      if (!group || typeof rule.key !== 'string' || rule.action !== 'continue') throw new Error('Expected a grouped Continue rule on a Catch Hook field')
+      const field = hookField(rule.key, hookId)
+      const op = rule.match === 'iexact' ? 'text.equals' : rule.match === 'icontains' ? 'text.contains' : null
+      if (!op || typeof rule.value !== 'string' || rule.value.includes('{{')) throw new Error('Use a literal Text (Exactly matches) or Text (Contains) operand')
+      const mapped = groups.get(group) ?? []
+      mapped.push({ field, op, value: { $literal: rule.value }, keep_whitespace: true })
+      groups.set(group, mapped)
+    } catch (error) {
+      throw new Error(`Filter rule ${index + 1}. ${(error as Error).message}`)
+    }
+  }
+  return [...groups.values()]
+}
+
+function jsonPost(params: Record<string, unknown>, hookId: string, env: ImportTargetEnv): Graph['steps'][number] {
+  only(params, ['url', 'payload_type', 'data', 'wrap_in_array', 'unflatten', 'headers', 'basic_auth'], 'Unsupported POST option')
+  const { data, headers, basic_auth, wrap_in_array, unflatten } = params
+  const disabled = [...EMPTY, false, 'no']
+  if (params.payload_type !== 'json' || !disabled.includes(wrap_in_array) || ![...disabled, true, 'yes'].includes(unflatten))
+    throw new Error('Use JSON without array wrapping')
+  if (!EMPTY.includes(basic_auth) || (!EMPTY.includes(headers) && Object.keys(object(headers, 'Headers require manual conversion')).length))
+    throw new Error('Headers and authentication require manual conversion')
+  let url: string
+  try { url = validateImportTargetUrl(env, params.url) }
+  catch { throw new Error('Use a literal POST URL at the configured import destination origin') }
+  if (/%7[bd]/i.test(url)) throw new Error('Dynamic POST URLs require manual conversion')
+  const body = Object.fromEntries(Object.entries(object(data, 'Use named JSON data fields')).map(([key, value]) => {
+    if (!/^[A-Za-z0-9_-]{1,160}$/.test(key) || key.includes('__') || ['constructor', 'prototype'].includes(key))
+      throw new Error('Use flat, literal POST field names')
+    if (typeof value === 'string' && value.includes('{{')) {
+      const ref = /^\{\{\s*([A-Za-z0-9_-]+)\s*\}\}$/.exec(value)
+      if (!ref) throw new Error('Use a single Catch Hook reference per mapped POST field')
+      return [key, { $ref: hookField(ref[1], hookId) }]
+    }
+    if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) throw new Error('Use scalar JSON POST literals or direct Catch Hook references')
+    if (typeof value === 'number' && Number.isInteger(value) && !Number.isSafeInteger(value))
+      throw new Error('Export large integer POST values as strings to preserve their digits: ' + key)
+    return [key, { $literal: value }]
+  }))
+  return { id: 'json_post', name: 'JSON POST', type: 'http', body_kind: 'json', input: { method: 'POST', url: { $literal: url }, body } }
+}
+
+function compile(value: Json, env: ImportTargetEnv) {
+  const record = object(value, 'Expected Zapier source data')
+  const zap = object(record.zap, 'Expected a Zap object')
+  const notes: { field: string; reason: string }[] = []
+  const gap = (field: string, reason: string) => notes.push({ field, reason: 'Manual conversion required. ' + reason })
+  const supported = (field: string, name: string) => notes.push({ field, reason: 'Supported ' + name })
+  const failed = () => ({ notes, draft: null })
+  if (record.removedAuthority) gap('Credentials', 'Source credentials were removed. Remove authenticated steps or configure a fresh connection manually.')
+  for (const field of record.exportFields as string[]) gap(field, 'Unsupported export setting')
+  for (const field of record.metadataFields as string[]) {
+    if (EXPORT_METADATA.includes(field)) notes.push({ field: 'metadata.' + field, reason: 'Export timestamp remains source provenance only.' })
+    else gap('metadata.' + field, 'Unsupported export metadata')
+  }
+  for (const field of extraFields(zap, ['id', 'title', 'nodes', ...ZAP_STATE])) gap(field, 'Unsupported Zap setting')
+  for (const field of ZAP_STATE.filter(name => Object.hasOwn(zap, name))) notes.push({ field, reason: 'Source activation state is left behind. The workflow is imported as a draft.' })
+  if (!validTitle(zap.title)) {
+    gap('title', 'Enter a Zap title of up to 160 characters')
+    return failed()
+  }
+  if (!isObject(zap.nodes)) {
+    gap('nodes', 'Expected the export’s node map')
+    return failed()
+  }
+
+  const nodes = new Map<string, { event: string; parent: string | null; root: unknown; title?: string; params: Record<string, unknown> }>()
+  for (const [index, [key, valueOfNode]] of Object.entries(zap.nodes).entries()) {
+    const at = `Step ${index + 1}`
+    try {
+      const node = object(valueOfNode, 'Expected a step object')
+      if (zapId(node.id) !== key || (node.parent_id !== null && !zapId(node.parent_id))) throw new Error('Invalid Zapier step ID or parent')
+      const api = typeof node.selected_api === 'string' ? node.selected_api.split('@', 1)[0] : ''
+      const event = `${api}/${node.type_of}/${node.action}`
+      if (!EVENTS.includes(event)) {
+        const label = /^[A-Za-z0-9_/]{1,120}$/.test(event) ? ` (${event})` : ''
+        throw new Error(`Unsupported step${label}. Only Catch Hook, Filter and Webhooks by Zapier POST are mapped`)
+      }
+      only(node, NODE_FIELDS, 'Unsupported step setting')
+      if (node.paused != null && node.paused !== false) throw new Error('Paused steps require manual conversion')
+      if (!EMPTY.includes(node.authentication_id)) throw new Error('The source account requires fresh connection review')
+      if (!EMPTY.includes(node.title) && !validTitle(node.title)) throw new Error('The step title must be at most 160 characters')
+      for (const field of ['meta', 'triple_stores']) {
+        if (!emptySetting(node[field])) gap(at + '.' + field, 'Unsupported step metadata')
+        else if (Object.hasOwn(node, field)) notes.push({ field: at + '.' + field, reason: 'Empty source metadata has no native setting.' })
+      }
+      const params = object(node.params, 'Expected step settings')
+      nodes.set(key, { event, parent: zapId(node.parent_id), root: node.root_id, title: validTitle(node.title) ? node.title : undefined, params })
+    } catch (error) { gap(at, (error as Error).message) }
+  }
+  const hook = [...nodes].find(([, node]) => node.event === EVENTS[0] && node.parent === null)
+  const filter = [...nodes].find(([, node]) => node.event === EVENTS[1] && node.parent === hook?.[0])
+  const post = [...nodes].find(([, node]) => node.event === EVENTS[2] && node.parent === filter?.[0])
+  if (Object.keys(zap.nodes).length !== 3 || !hook || !filter || !post ||
+    (!EMPTY.includes(hook[1].root) && zapId(hook[1].root) !== hook[0]) ||
+    ![filter[1], post[1]].every(node => node.root === undefined || zapId(node.root) === hook[0])) {
+    gap('nodes', 'Connect exactly one Catch Hook, one Filter, and one POST in that order')
+    return failed()
+  }
+  const graph: Graph = { trigger: { type: 'webhook', methods: ['POST'], name: hook[1].title ?? 'Catch Hook' }, steps: [] }
+  try {
+    only(hook[1].params, ['child_key'], 'Unsupported Catch Hook option')
+    if (!EMPTY.includes(hook[1].params.child_key)) throw new Error('Picking off a child key requires manual conversion')
+    supported('Catch Hook', 'incoming JSON POST body')
+  } catch (error) { gap('Catch Hook', (error as Error).message) }
+  try {
+    only(filter[1].params, ['filter_criteria'], 'Unsupported Filter option')
+    graph.steps.push({ id: 'filter', name: filter[1].title ?? 'Filter', type: 'filter', when: filterGroups(filter[1].params.filter_criteria, hook[0]) })
+    supported('Filter', 'literal text rules with AND/OR groups')
+  } catch (error) { gap('Filter', (error as Error).message) }
+  try {
+    const step = jsonPost(post[1].params, hook[0], env)
+    graph.steps.push({ ...step, name: post[1].title ?? step.name })
+    supported('JSON POST', 'JSON body with literal values and Catch Hook fields')
+  } catch (error) { gap('JSON POST', (error as Error).message) }
+  if (notes.some(note => note.reason.startsWith('Manual'))) return failed()
+  try { validateGraph(graph) }
+  catch (error) { gap('nodes', (error as Error).message); return failed() }
+  return { notes, draft: { name: zap.title, graph } }
+}
+
+export function zapierSource(env: ImportTargetEnv, ownerId: string): ImportDoorSource {
+  const classic = classicZapierSource(ownerId)
   return {
-    parse: parseZaps,
-    mapping: { version: 'crank-zapier-webhook-post-v1', map(record) {
-      const payload = object(record.payload)!
-      if (payload.hasPrivateWebhookData) throw new ReaderError('CREDENTIAL_IN_SOURCE_DATA', record.location, 'Zapier webhook secret, private webhook address or basic authentication value')
-      const zap = object(payload.zap)
-      if (!zap || !id(zap.id)) return manual('id', 'This Zap has no valid ID. Download its workflow export again.')
-      return mapZap(zap, record.sourceId, ownerId, payload.hasHeaders === true)
+    parse(value, index) {
+      return isObject(value) && isObject(value.metadata) && value.metadata.version === 2
+        ? parse(value)
+        : classic.parse(value, index)
+    },
+    requireCompleteMapping: true,
+    mapping: { version: WORKFLOW_VERSION, map(record) {
+      if (isObject(record.payload) && Object.hasOwn(record.payload, 'hasHeaders'))
+        return classic.mapping.map(record)
+      const { notes, draft } = compile(record.payload, env)
+      if (!draft) return { effects: [], rejection: 'Resolve every manual conversion before importing this Zap', unmapped: notes }
+      const targetId = 'import-graph-' + sha256(canonicalJson([ZAPIER_NAMESPACE, record.sourceId]))
+      return { effects: [{ targetKind: 'workflow', targetId, value: {
+        name: draft.name, graph: draft.graph as unknown as Json, created_by: ownerId, status: 'draft',
+      } }], unmapped: notes }
     } },
   }
+}
+
+type PostFields = Record<string, { $ref?: string; $literal?: Json }>
+interface DraftReview {
+  name: string
+  url: string
+  fields: PostFields
+  rules: Groups
+  outcome?: string
+  body?: Record<string, unknown>
+  omitted?: string[]
+}
+
+/** Preview the exact native draft effect the owner would approve. */
+export function previewZapierDrafts(entries: PlanEntry[], sample?: Record<string, unknown>): DraftReview[] {
+  return entries.flatMap(entry => entry.effects.flatMap(effect => {
+    const draft = effect.value as unknown as { name: string; graph: Graph }
+    const [filter, post] = draft.graph.steps
+    if (filter?.type !== 'filter' || post?.type !== 'http') return []
+    const input = post.input as { url: { $literal: string }; body: PostFields }
+    const rules = filter.when as Groups
+    const review = { name: draft.name, url: input.url.$literal, fields: input.body, rules }
+    if (!sample) return review
+    const scope = { trigger: { body: sample }, steps: {}, run: {} }
+    // The admitted rules are text-only and have no time or time zone dependency.
+    const result = evaluate(rules, scope, 'UTC', 0)
+    if (result.mismatch) return { ...review, outcome: 'Filter type mismatch' }
+    if (!result.pass) return { ...review, outcome: 'Stopped by filter.' }
+    const body = resolve(input.body, scope) as Record<string, unknown>
+    const omitted = Object.keys(input.body).filter(key => !Object.hasOwn(body, key))
+    return { ...review, outcome: 'Filter passed. Reached JSON POST.', body, omitted }
+  }))
 }

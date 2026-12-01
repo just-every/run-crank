@@ -28,7 +28,7 @@ import { crankApi } from '../api'
 import { workflowApi } from '../workflows/api'
 import { versionedApi } from '../platform/versioned'
 import { importApi } from '../import-api'
-import { importDoor, screenedZapierImport } from '../import-door'
+import { importDoor, reviewZapierPlan, screenedZapierImport } from '../import-door'
 import { DoorError } from '../../modules/import-kit/src/door/protocol'
 import { dataApi } from '../data'
 import { encryptionPanel, retentionPanels, retentionPreview, sensitivePanel } from './retention-view'
@@ -39,7 +39,8 @@ import { document, esc } from './document'
 import { flowsView, runsView } from './flows'
 import { runView } from './run'
 import { accessView, accountView, dataView, restoreSummary } from './settings'
-import { appliedView, importView, previewView, refusalView, workatoPreviewView } from './move-in-view'
+import { appliedView, importView, previewView, refusalView, workatoPreviewView, zapierSamplePreviewView } from './move-in-view'
+import { isObject } from '../engine/values'
 import { erasurePanels, subjectPreview } from './erasure-view'
 import { applyReviewed, DoorRefusal, readZapierFile, undoPlan, uploadAndPlan, type ImportProvider } from './move-in'
 import { workatoUpload } from './workato-move-in'
@@ -140,10 +141,26 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         const preview = url.pathname === '/app/import/preview'
         const zapierFile = preview && request.headers.get('content-type')?.startsWith('multipart/form-data')
         const form = zapierFile ? {} : await formValues(request)
-        const provider = zapierFile || (!preview && form.importProvider === 'zapier') ? 'zapier' : 'n8n'
+        const filterPreview = preview && form.importSource === 'zapier'
+        const provider = zapierFile || filterPreview || (!preview && (form.importProvider === 'zapier' || form.importSource === 'zapier')) ? 'zapier' : 'n8n'
         const importCall = (path:string,input:unknown) => call(path,input,provider)
         try {
           if (preview) {
+            if (filterPreview) {
+              let sample: Record<string, unknown> | undefined
+              if (form.sample?.trim()) {
+                let value: unknown
+                try { value = JSON.parse(form.sample) } catch { value = null }
+                if (!isObject(value)) throw new DoorRefusal(422, { error: 'The Catch Hook sample must be a JSON object.' })
+                sample = value
+              }
+              const bytes = new TextEncoder().encode(form.source ?? '')
+              const screenedCall = await screenedZapierImport(request, env, bytes, 'version2')
+              const plan = await uploadAndPlan(screenedCall, bytes, 'zapier')
+              const results = !plan.rejected.length && (plan.summary.created || plan.summary.updated)
+                ? await reviewZapierPlan(env, actor, plan, sample) : []
+              return page('Import preview', zapierSamplePreviewView(plan, 'zapier', results))
+            }
             if (zapierFile) {
               const bytes = await readZapierFile(request)
               const screenedCall = await screenedZapierImport(request, env, bytes)
