@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { harness } from './harness.mjs';
 import { publish, settled, startRun } from './kit.mjs';
-import { archive } from './restore-journey.mjs';
+import { archive, inventory } from './restore-journey.mjs';
 
 const endpoint = 'https://completion-receiver.example/events';
 
@@ -87,6 +87,18 @@ export async function completionWebhookJourney() {
       assert.equal(response.status, expected, path);
       return response.value;
     };
+    const submit = (path, fields = {}) => h.mf.dispatchFetch(h.origin + '/app/action', {
+      method: 'POST', redirect: 'manual',
+      headers: { origin: h.origin, cookie: h.owner, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ path: '/api/crank/' + path, return_to: ui, ...fields }),
+    });
+    const readSigningSecret = async response => {
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      const secret = (await response.text()).match(/<label>Signing secret<input[^>]+value="([A-Za-z0-9_-]{32,})"/)?.[1];
+      assert.ok(secret, 'The successful editor action shows a one-time signing secret');
+      return secret;
+    };
     const list = await h.send('/api/crank/' + base);
     assert.equal(list.status, 401);
     assert.equal(list.value.code, 'unauthenticated');
@@ -117,9 +129,9 @@ export async function completionWebhookJourney() {
     const target = `${base}/${subscription.id}`;
     assert.equal((await h.get(target)).signing_secret, undefined);
     await h.get(`v1/workflows/${other.id}/completion-webhooks/${subscription.id}/attempts`, h.owner, 404);
-    const inventory = (await h.get('data/flows')).flows.find(flow => flow.id === 'completion-webhook:' + subscription.id);
-    assert.deepEqual(inventory.recipients, [new URL(endpoint).origin]);
-    assert.match(inventory.region, /not verified/);
+    const disclosure = (await h.get('data/flows')).flows.find(flow => flow.id === 'completion-webhook:' + subscription.id);
+    assert.deepEqual(disclosure.recipients, [new URL(endpoint).origin]);
+    assert.match(disclosure.region, /not verified/);
 
     const preview = await h.post(`workflows/${workflow.id}/test`, { input, bindings: {} }, h.owner, 201);
     assert.equal(preview.mode, 'test');
@@ -148,19 +160,34 @@ export async function completionWebhookJourney() {
     assert.deepEqual(payload, { event_id: first.event_id, type: 'run.completed', occurred_at: payload.occurred_at,
       workflow_id: workflow.id, run_id: run.id, status: 'stopped_by_filter' });
 
-    const rotated = await webhookPost(target + '/rotate', {});
-    assert.equal(rotated.secret_version, 2);
-    assert.ok(typeof rotated.signing_secret === 'string' && rotated.signing_secret !== subscription.signing_secret);
-    receiver.keys.push(rotated.signing_secret);
+    const rotatedSecret = await readSigningSecret(await submit(target + '/rotate'));
+    assert.equal((await h.get(target)).secret_version, 2);
+    assert.ok(rotatedSecret !== subscription.signing_secret);
+    receiver.keys.push(rotatedSecret);
+    const extraEndpoint = 'https://completion-receiver.example/another-path';
+    const extraSecret = await readSigningSecret(await submit(base, { endpoint: extraEndpoint, approved: 'true' }));
+    const extra = (await h.get(base)).subscriptions.find(row => row.endpoint === extraEndpoint);
+    assert.ok(extra);
     const exported = await archive(h);
-    assert.ok(receiver.keys.every(key => !exported.includes(key)));
-    assert.ok(!exported.includes(endpoint));
+    assert.ok([...receiver.keys, extraSecret].every(key => !exported.includes(key)));
+    assert.ok(!exported.includes(endpoint) && !exported.includes(extraEndpoint));
+    const completionRows = text => inventory(text).filter(row => row.startsWith('{"table":"crank_completion_'));
+    assert.equal(completionRows(exported).length, 4, 'Archive includes two subscriptions, one delivery and one attempt');
+    const revokedExtra = await submit(`${base}/${extra.id}/revoke`);
+    assert.equal(revokedExtra.status, 303);
+    assert.equal(revokedExtra.headers.get('location'), ui);
     restored = await harness('http://127.0.0.1:9', { edge: receiver.edge });
     await restored.post('data/restore', { archive: exported, confirm: 'RESTORE' });
-    assert.deepEqual((await restored.get(base)).subscriptions, []);
+    const restoredSubscriptions = (await restored.get(base)).subscriptions;
+    assert.deepEqual(restoredSubscriptions.map(row => row.id).sort(), [subscription.id, extra.id].sort());
+    assert.ok(restoredSubscriptions.every(row => row.endpoint === null && row.signing_secret === undefined));
+    assert.deepEqual((await restored.get(target + '/attempts')).attempts, [first]);
+    await restored.post(target + '/rotate', {}, restored.owner, 409);
+    await restored.post(target + '/revoke', {}, restored.owner, 409);
     await restored.restart();
     await restored.tick(Date.parse(first.next_attempt_at) + 1_000);
     assert.equal(receiver.received.length, 1, 'Restore carries no delivery authority');
+    assert.deepEqual(completionRows(await archive(restored)), completionRows(exported));
 
     await h.restart();
     await h.tick(Date.parse(first.next_attempt_at) - 1);

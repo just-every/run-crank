@@ -429,9 +429,11 @@ HTTP 408, 429, 5xx and unconfirmed requests retry after 1, 5, 15 and 60 minutes,
 for at most five attempts. Other HTTP responses end delivery. A retry retains
 the same body and event ID and signs with the current key. An attempt claimed
 before rotation may still use the old key. Crank stores safe attempt metadata
-through the workflow run's local history retention or erasure. Subscriptions,
-secrets, pending deliveries and attempt records stay on the originating
-installation. Restoring an archive never resumes delivery.
+through the workflow run's local history retention or erasure. Archives retain
+delivery states and attempt metadata as a snapshot. Receiver URLs, signing secrets
+and delivery leases stay on the originating installation. A restored subscription
+has `endpoint: null` and its history is read-only. Approve a new subscription for
+future events after adopting the workflow.
 
 The dependency-free [JavaScript SDK](../sdk/README.md) supports native session
 cookies (Node), same-origin browser sessions, preparation bearer credentials

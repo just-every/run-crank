@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cbcf00cdb09c1b2ef6bc427b13e8c0d57d07b2ec27ad6b0059b0c83f8ee6231f",
+      "sha256": "8708a50901311468e43b8eaff254f27328c22e206dba927446ca5bedd2d480cc",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "241ba60413e54ca87daa56b399f456c8ef7644846cc58b7842cbf174b721f288",
+      "sha256": "3c4a3ba32dfbf5f33d02aef32dd3958b2b4a04ed02b0daf87aacf38c8706ec0f",
       "executable": false
     },
     "DEMO.md": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/API.md": {
-      "sha256": "71d4f7984aaa3247ef668a8fd2dc33f8fea60ba48299593d1e4bbc83b0908e9a",
+      "sha256": "4dab1cedf3e659940fe700798054fb999e1b6082e12fc8a9eb152669923bbfca",
       "executable": false
     },
     "docs/APP-TRIGGERS.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "8233a3dd3130b07ea676e57c4670ebb98899108ed49194a383f113add76d315f",
+      "sha256": "5a0ff30ded8cbacdca69a7f942dc0558265f43e0f732b3b1542fd99149b19d8a",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -232,7 +232,7 @@
       "executable": false
     },
     "docs/DATA-FLOWS.md": {
-      "sha256": "a7405af1fb3677c5f9b384ec25e7ee4e0e5afb148fc5c4440b5e1e63b4e2da39",
+      "sha256": "764740866bc6e3d00a4694d56d5f4d5d8b2098eadbb58ee5effc22a7be15377c",
       "executable": false
     },
     "docs/DIGESTS.md": {
@@ -1340,7 +1340,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "454324bf2f10078fd871c744cdcce1519328652fab7513f875b0f3252be8ac0b",
+      "sha256": "a43f1733774519f06919ef07f1216a1ed0303992f0af6e1a1f8bff1acab25beb",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1745,6 +1745,10 @@
     },
     "migrations/core/0098_completion_webhooks.sql": {
       "sha256": "d442075392e60b7c9ede8d14cbf3c744a7930cfcc6ec4362fbb80927f1977e50",
+      "executable": false
+    },
+    "migrations/core/0099_completion_webhook_history.sql": {
+      "sha256": "26d5e3be625da33f81d3ad513d70e671505d5cbcf96224afae2d7be55b75e128",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3176,7 +3180,7 @@
       "executable": false
     },
     "src/crank/archive-policy.mjs": {
-      "sha256": "c61c47a39a5204414a3fc50f1c7ca12add550b3369b3bf668b31c5e0df3177ae",
+      "sha256": "238ce6db4ab22fd0675fc015f5c82c7bc45bbb45239d19ae9d004fdbe1522c1b",
       "executable": false
     },
     "src/crank/archive-replay.d.mts": {
@@ -3384,7 +3388,7 @@
       "executable": false
     },
     "src/crank/data-flows.ts": {
-      "sha256": "5a181552822243cd34eab68cadce1061242a234400c7e4879ead6be0d8f9289e",
+      "sha256": "d4e7a3a247f9b364850d6948abba7523dd9e8cf6e207dd2471f8136e0fc79c55",
       "executable": false
     },
     "src/crank/data.ts": {
@@ -3832,7 +3836,7 @@
       "executable": false
     },
     "src/crank/platform/completion-webhooks.ts": {
-      "sha256": "391e481939c2efe3da531c2ab38e34045248dfad22f325568da1728cc1d1ab49",
+      "sha256": "a90b3521e2238106d8526054eac9c5cf4efd8ce65192bbc57c7c077e2257d593",
       "executable": false
     },
     "src/crank/platform/versioned.ts": {
@@ -3884,7 +3888,7 @@
       "executable": false
     },
     "src/crank/restore-policy.mjs": {
-      "sha256": "e925ad5573bec21b31c7d613c160f522447477d78a4952199035b9565754fd4c",
+      "sha256": "588a816d20c40c75a7a1794ea1f4065f6259239abc38ba5f0d1fcb255b59fc49",
       "executable": false
     },
     "src/crank/runs.ts": {
@@ -4076,7 +4080,7 @@
       "executable": false
     },
     "src/crank/ui/completion-webhooks.ts": {
-      "sha256": "d9b51979e993f1d49be1a0a8d2468664e0745b226327b935d4942056a1e61547",
+      "sha256": "35e336bbcc7ca409fa58331d70ff5c71ce108428283ba84eb3658cd406f0dd15",
       "executable": false
     },
     "src/crank/ui/connections.ts": {
@@ -7140,7 +7144,7 @@
       "executable": false
     },
     "tests/completion-webhook-journey.mjs": {
-      "sha256": "1485680105e0e7894295ceabf50f46373b6fa92bada89873ee30306932d233e6",
+      "sha256": "52c7ca83ca3c34d01d98e07361b008f7e21db15d34d8a09d65fdd919ebd36c80",
       "executable": false
     },
     "tests/connections.test.mjs": {

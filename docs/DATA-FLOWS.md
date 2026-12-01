@@ -40,8 +40,8 @@ Current request classes are:
   An S3 signing region is shown as owner-configured, not verified data residency.
 - Owner-approved workflow completion webhook receivers. Each request carries
   only event, workflow, run and subscription metadata with a per-subscription
-  signature. Signing secrets are sealed locally. Subscription authority and
-  delivery history are installation-local.
+  signature. Signing secrets are sealed locally. Archives carry inactive
+  delivery history without the receiver URL, signing secret or consent.
 - Local-only live development AI when Models service bindings are present. It
   forwards the caller's AI input and optional feature label with the installation
   key. The deployed Worker has no development AI door or production agent step.

@@ -10,7 +10,7 @@ import { RESTORED_OWNER } from '../restore-policy.mjs'
 import { getWorkflow } from '../workflows/store'
 
 type Subscription = {
-  id: string; workflow_id: string; endpoint: string; secret_version: number
+  id: string; workflow_id: string; endpoint: string | null; secret_version: number
   created_at: string; rotated_at: string | null; revoked_at: string | null
 }
 type Delivery = {
@@ -21,7 +21,7 @@ type AttemptResult = 'delivered' | 'rejected' | 'retryable' | 'unconfirmed' | 'c
 const EVENT = 'run.completed'
 const RETRY_DELAYS = [60_000, 300_000, 900_000, 3_600_000]
 const PAGE_SIZE = 50
-const SUBSCRIPTION_FIELDS = 'id,workflow_id,endpoint,secret_version,created_at,rotated_at,revoked_at'
+const SUBSCRIPTION_FIELDS = "id,workflow_id,NULLIF(endpoint,'') AS endpoint,secret_version,created_at,rotated_at,revoked_at"
 const eventId = (sequence: number) => `run-status-${sequence}`
 const binding = (subscription: string) => `crank-completion-subscription:${subscription}`
 const timestamp = (time: number) => new Date(time).toISOString()
@@ -64,7 +64,7 @@ async function rotateSubscription(env: CrankEnv, actor: Actor, row: Subscription
   const secret = randomToken(), encrypted = await seal(env, binding(row.id), secret), at = now()
   const [updated] = await guardedBatch(env, actor, 'owner', [
     stmt(env, `UPDATE crank_completion_subscriptions SET secret_iv=?,secret_ciphertext=?,secret_version=secret_version+1,rotated_at=?
-      WHERE id=? AND revoked_at IS NULL AND secret_version=?`, encrypted.iv, encrypted.ciphertext, at, row.id, row.secret_version),
+      WHERE id=? AND endpoint!='' AND revoked_at IS NULL AND secret_version=?`, encrypted.iv, encrypted.ciphertext, at, row.id, row.secret_version),
     auditStatementWhen(env, 'changes()=1', [], actor.id, 'completion_webhook.rotate', 'completion_webhook', row.id, { workflow_id: row.workflow_id }),
   ])
   requireValue(updated.meta.changes === 1, 'Subscription was revoked or rotated by another request', 409)
@@ -73,7 +73,7 @@ async function rotateSubscription(env: CrankEnv, actor: Actor, row: Subscription
 
 async function revokeSubscription(env: CrankEnv, actor: Actor, row: Subscription) {
   await guardedBatch(env, actor, 'owner', [
-    stmt(env, 'UPDATE crank_completion_subscriptions SET revoked_at=?,secret_iv=NULL,secret_ciphertext=NULL WHERE id=? AND revoked_at IS NULL', now(), row.id),
+    stmt(env, "UPDATE crank_completion_subscriptions SET revoked_at=?,secret_iv=NULL,secret_ciphertext=NULL WHERE id=? AND endpoint!='' AND revoked_at IS NULL", now(), row.id),
     auditStatementWhen(env, 'changes()=1', [], actor.id, 'completion_webhook.revoke', 'completion_webhook', row.id, { workflow_id: row.workflow_id }),
     stmt(env, "UPDATE crank_completion_deliveries SET state='cancelled',due_at=NULL WHERE subscription_id=? AND state='queued'", row.id),
   ])
@@ -110,6 +110,9 @@ export async function completionWebhookApi(request: Request, env: CrankEnv, url:
       const row = await subscriptionFor(env, workflow, text(decodeURIComponent(match[2]), 'subscription ID'))
       if (request.method === 'GET' && !match[3]) return json(row)
       if (request.method === 'GET' && match[3] === 'attempts') return json(await attemptsFor(env, row.id, url.searchParams.get('before')))
+      if (request.method === 'POST' && (match[3] === 'rotate' || match[3] === 'revoke')) {
+        requireValue(row.endpoint, 'Archived subscriptions are read-only. Create a new subscription to approve a receiver.', 409)
+      }
       if (request.method === 'POST' && match[3] === 'rotate') return json(await rotateSubscription(env, actor, row))
       if (request.method === 'POST' && match[3] === 'revoke') return json(await revokeSubscription(env, actor, row))
     }
@@ -124,7 +127,7 @@ export async function completionWebhookApi(request: Request, env: CrankEnv, url:
 async function finish(env: CrankEnv, row: Delivery, lease: string, result: AttemptResult, status: number | null, time: number) {
   const delay = result === 'retryable' || result === 'unconfirmed' ? RETRY_DELAYS[row.attempt_count - 1] : undefined
   const due = delay === undefined ? null : timestamp(time + delay)
-  const active = 'EXISTS(SELECT 1 FROM crank_completion_subscriptions s WHERE s.id=subscription_id AND s.revoked_at IS NULL)'
+  const active = "EXISTS(SELECT 1 FROM crank_completion_subscriptions s WHERE s.id=subscription_id AND s.endpoint!='' AND s.revoked_at IS NULL)"
   await env.DB.batch([
     stmt(env, `UPDATE crank_completion_attempts SET finished_at=?,outcome=?,http_status=? WHERE subscription_id=? AND event_seq=? AND number=?
       AND EXISTS(SELECT 1 FROM crank_completion_deliveries WHERE subscription_id=? AND event_seq=? AND lease_id=?)`,
@@ -160,7 +163,7 @@ async function dispatch(env: CrankEnv, row: Candidate, time: number) {
   const [claim] = await env.DB.batch([
     stmt(env, `UPDATE crank_completion_deliveries SET state='sending',due_at=NULL,lease_id=?,lease_until=?,attempt_count=attempt_count+1
       WHERE subscription_id=? AND event_seq=? AND state='queued' AND due_at<=? AND attempt_count=?
-      AND EXISTS(SELECT 1 FROM crank_completion_subscriptions WHERE id=? AND revoked_at IS NULL AND secret_version=?)`,
+      AND EXISTS(SELECT 1 FROM crank_completion_subscriptions WHERE id=? AND endpoint!='' AND revoked_at IS NULL AND secret_version=?)`,
       lease, timestamp(startedAt + 60_000), row.subscription_id, row.event_seq, timestamp(time), row.attempt_count, row.subscription_id, row.secret_version),
     stmt(env, `INSERT INTO crank_completion_attempts(subscription_id,event_seq,number,secret_version,started_at)
       SELECT subscription_id,event_seq,attempt_count,?,? FROM crank_completion_deliveries WHERE subscription_id=? AND event_seq=? AND lease_id=?`,
@@ -186,6 +189,6 @@ export async function flushCompletionWebhooks(env: CrankEnv, time: number) {
   for (const row of expired.results) await finish(env, row, row.lease_id, 'unconfirmed', null, Math.max(time, Date.now()))
   const due = await stmt(env, `SELECT d.*,s.workflow_id,s.endpoint,s.secret_version,s.secret_iv,s.secret_ciphertext
     FROM crank_completion_deliveries d JOIN crank_completion_subscriptions s ON s.id=d.subscription_id
-    WHERE d.state='queued' AND d.due_at<=? AND s.revoked_at IS NULL ORDER BY d.due_at,d.event_seq,d.subscription_id LIMIT 10`, at).all<Candidate>()
+    WHERE d.state='queued' AND d.due_at<=? AND s.endpoint!='' AND s.revoked_at IS NULL ORDER BY d.due_at,d.event_seq,d.subscription_id LIMIT 10`, at).all<Candidate>()
   await Promise.all(due.results.map(row => dispatch(env, row, time)))
 }

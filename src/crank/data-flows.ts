@@ -80,7 +80,7 @@ export async function dataFlows(env: CrankEnv) {
       ...(config.region ? { region: `${config.region} (owner-configured; not provider-verified)` } : {}) })
   }
   const completion = await stmt(env, `SELECT s.id,s.endpoint,w.name FROM crank_completion_subscriptions s
-    JOIN crank_workflows w ON w.id=s.workflow_id WHERE s.revoked_at IS NULL ORDER BY s.id`).all<{ id: string; endpoint: string; name: string }>()
+    JOIN crank_workflows w ON w.id=s.workflow_id WHERE s.endpoint!='' AND s.revoked_at IS NULL ORDER BY s.id`).all<{ id: string; endpoint: string; name: string }>()
   for (const s of completion.results) add({ id: `completion-webhook:${s.id}`, kind: 'webhook', label: s.name, state: 'enabled',
     recipients: [recipient(s.endpoint)], purpose: 'Signed notifications of terminal production workflow outcomes',
     fields: ['event ID, type and timestamps', 'workflow, run and subscription IDs', 'terminal run status'],
