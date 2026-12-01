@@ -4180,7 +4180,7 @@
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
-      "sha256": "6e9da5c134fbd7affd9f21ecc3f8eba8de984a941110d354f5547af9739e00de",
+      "sha256": "04ad6cbc4ac0d2405715c79d5458a104f824dd26280ae662f5d4a6bcd0078a92",
       "executable": false
     },
     "src/crank/ui/navigation.ts": {
@@ -4344,7 +4344,7 @@
       "executable": false
     },
     "src/crank/zapier.ts": {
-      "sha256": "3d4ed79c334b3e0e7fd19d5bd808948b2e69b69bd0e3f8fa48e46ffa3b1db5d5",
+      "sha256": "afe1689adccb9354d9136018b7ddda3e514d91ab0241192400986579bbe32980",
       "executable": false
     },
     "src/demo-usage.ts": {
@@ -7760,7 +7760,7 @@
       "executable": false
     },
     "tests/zapier-import-journey.mjs": {
-      "sha256": "2c206620f6fb970e02c10f70d4428e79acf1af68b975215b3dd54a09ce1e174c",
+      "sha256": "794420d82f5ddb1b3e29b7efdc3ff9515f30eaddf88bf656b3a5e7bc85f82214",
       "executable": false
     },
     "tsconfig.json": {

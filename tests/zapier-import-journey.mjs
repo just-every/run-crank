@@ -50,6 +50,7 @@ async function apply(installation, fields) {
 export async function zapierImportJourney() {
   const bytes = await readFile(fixture)
   const document = JSON.parse(bytes)
+  const multiChunk = Buffer.concat([Buffer.alloc(65_536, ' '), bytes])
   const [first] = document.zaps
   const outbound = []
   const edge = async request => {
@@ -105,7 +106,7 @@ export async function zapierImportJourney() {
       const canceled = await form(a, '/app/import/undo', extraPreview.fields)
       assert.equal(canceled.status, 303)
 
-      const { html, fields } = await review(a, bytes)
+      const { html, fields } = await review(a, multiChunk)
       assert.match(html, /15 workflows in the upload: 12 new/)
       assert.match(html, /Mapped Zaps \(12\)/)
       assert.match(html, /DUPLICATE_SOURCE/)
@@ -145,7 +146,7 @@ export async function zapierImportJourney() {
       assert.equal((await b.get(`workflows/${created.id}`)).name, 'Other company’s Zap')
       assert.deepEqual(await a.get('workflows'), drafts, 'the same source ID can be used independently')
 
-      const replay = await review(a, bytes)
+      const replay = await review(a, multiChunk)
       assert.match(replay.html, /0 new, 0 replaced, 15 unchanged/)
       await apply(a, replay.fields)
       assert.deepEqual(await a.get('workflows'), drafts, 'repeat import preserves draft identities and values')

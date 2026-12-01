@@ -53,25 +53,21 @@ export async function uploadAndPlan(call: Call, source: string | Uint8Array, pro
   // The Zapier preview compares every repeat upload with the applied head.
   // The default planning mode can return the original preview for identical bytes.
   const catchup = provider === 'zapier'
-  const uploadId = await upload(call, bytes, provider)
-  try { return await door(call, 'plan', { uploadId, ...(catchup ? { catchup } : {}) }) }
+  try { return await upload(call, bytes, provider, catchup) }
   catch (error) {
     const retry = catchup ? 'catchup_requires_baseline' : 'catchup_required'
-    if (error instanceof DoorRefusal && error.body?.error === retry) {
-      // A refused n8n plan may have discarded chunks containing credential data.
-      return door(call, 'plan', catchup ? { uploadId } : { uploadId: await upload(call, bytes, provider), catchup: true })
-    }
+    if (error instanceof DoorRefusal && error.body?.error === retry) return upload(call, bytes, provider, !catchup)
     throw error
   }
 }
-async function upload(call: Call, bytes: Uint8Array, provider: ImportProvider) {
+async function upload(call: Call, bytes: Uint8Array, provider: ImportProvider, catchup: boolean) {
   const totalChunks = Math.max(1, Math.ceil(bytes.length / CHUNK)), bundleSha256 = await hex(bytes)
   let uploadId: string | undefined
   for (let index = 0; index < totalChunks; index++) {
     const chunk = bytes.subarray(index * CHUNK, (index + 1) * CHUNK)
     uploadId = (await door(call, 'uploads', { ...(uploadId ? { uploadId } : {}), name: `${provider}-workflows.json`, bundleSha256, totalBytes: bytes.length, totalChunks, index, chunkSha256: await hex(chunk), base64: base64(chunk) })).uploadId
   }
-  return uploadId
+  return door(call, 'plan', { uploadId, ...(catchup ? { catchup } : {}) })
 }
 
 /** Repeat bounded calls until the job reaches `state`. */

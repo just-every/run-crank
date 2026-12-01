@@ -21,7 +21,9 @@ const empty = (value: Json | undefined) =>
   value === undefined || value === null || value === '' || (typeof value === 'object' && !Object.keys(value).length)
 
 function hasPrivateWebhookData(value: Json): boolean {
-  if (typeof value === 'string') return /https:\/\/(?:hooks\.zapier\.com\/hooks\/(?:catch|standard)\/|hooks\.slack\.com\/services\/)/i.test(value)
+  if (typeof value === 'string') {
+    return /https?:\/\/hooks\.(?:zapier\.com\.?(?::\d+)?\/hooks\/(?:catch|standard)\/|slack\.com\.?(?::\d+)?\/services\/)/i.test(value)
+  }
   return !!value && typeof value === 'object' && Object.entries(value).some(([key, child]) =>
     (['basic_auth', '_zap_static_hook_code', '_zap_static_hook_seed'].includes(key.toLowerCase()) && !empty(child)) ||
     hasPrivateWebhookData(child))
