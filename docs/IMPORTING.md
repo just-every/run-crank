@@ -23,13 +23,16 @@ The form includes an example and accepts up to 100 entries per list.
 
 **Compare captured events** shows both values for differing fields and flags
 unpaired events. Correct the draft and compare again using its new revision.
-At least 20 consecutive matches and zero mismatched or unpaired events make
-that draft eligible for cutover review. The comparison sends no requests,
-retains no captures and leaves the draft inactive.
+Set **Required consecutive matches** for the comparison. It defaults to 20
+and accepts a whole number from 1 to 100. The draft is eligible for cutover
+review when the match streak meets that target and the capture has zero
+mismatched or unpaired events. The comparison sends no requests, retains no
+captures and leaves the draft inactive.
 
 The same owner-only JSON route is `POST /api/crank/workflows/{id}/side-by-side`.
 Supply `events`, `source_results` and the `draft_digest` from the reviewed
-workflow. A stale digest returns HTTP 409.
+workflow. Set `required_consecutive_matches` to override the default for
+that comparison. A stale digest returns HTTP 409.
 
 ## Review and move in
 

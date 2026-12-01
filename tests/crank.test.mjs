@@ -243,6 +243,7 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
   assert.deepEqual(blocked.counts, {matched:20,mismatched:1,unpaired:0});
   assert.equal(blocked.consecutive_matches, 20);
   assert.equal(blocked.cutover_eligible, false, 'a mismatch anywhere in the reviewed batch blocks cutover');
+  assert.equal((await replay({...batch,required_consecutive_matches:1})).cutover_eligible, false, 'a lower target cannot waive a mismatch');
   assert.deepEqual(blocked.events[0], {event_id:'lead-1',status:'mismatched',differences:[{field:'/body/message',source:'Lead 1',draft:'<old value>'}]});
   assert.equal((await local.send(`/api/crank/${path}/side-by-side`, {...batch,draft_digest:original.draft_digest})).status, 401);
   assert.equal((await local.send(`/api/crank/${path}/side-by-side`, {...batch,draft_digest:original.draft_digest}, local.owner, {origin:'https://other.example'})).status, 403);
@@ -295,7 +296,6 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
   assert.equal(higherTarget.required_consecutive_matches, 21);
   assert.equal(higherTarget.cutover_eligible, false, '20 matches do not pass a higher target');
   assert.equal((await replay({...batch,required_consecutive_matches:21}, corrected)).cutover_eligible, true);
-  assert.equal((await replay({...batch,required_consecutive_matches:1})).cutover_eligible, false, 'a lower target cannot waive a mismatch');
   for (const invalid of [0, 1.5, 101, '20', null]) {
    assert.match((await replay({...readyBatch,required_consecutive_matches:invalid}, corrected, 422)).error, /whole number from 1 to 100/);
   }

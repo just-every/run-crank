@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1e3e6839e7fa44249028f8392147a4e193b4db5e5a867edd39f2e7ba9e7f0998",
+      "sha256": "5ce8fdf16c7b3783fa131bd3c5fd9782ef293ef754646b02b6dd0c6bb51df454",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "49ab4e1354ea70bfd90c14797fc294b396ef696a2976ac9f8259547928f2c53d",
+      "sha256": "3bf0f8f0efdf67c437c046760506ad6e817772b4b1ea168794cc97e22d75efc7",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "961f852a83d025886f6d9d4215ac4cc4ef3b3c0ee69d730f5b578f274a655b0a",
+      "sha256": "d400804205b4955e311a1bb88ac45c2bab9ea4c20a4598d22e3bec2c1a4e7b0a",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "fc6e37356ec098f31efe1a9804dd9660b7c216c1ec86aad75c054ba3c94d4576",
+      "sha256": "32c695c36d765fefde43a7478a528c692d673a0575b9ca44dcab951eba3ef454",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -7132,7 +7132,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "e1b7aa3eaea800c60cdf04967d8535e5decc69c03048e62ec538f7fc831a1b60",
+      "sha256": "bbe7ce7f913a7828205734bfc070e7c546dbf152339b9e7724e53beec4005adc",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {
