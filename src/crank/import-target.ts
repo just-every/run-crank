@@ -1,4 +1,4 @@
-import { importWorkflowTargets } from './import-workflow-target'
+import { importWorkflowTargets, observedImportWorkflow } from './import-workflow-target'
 import type { D1Sql, D1TargetAdapter } from '../modules/import-kit/src/d1/types.ts'
 import type { Json, TargetRow } from '../modules/import-kit/src/types.ts'
 
@@ -68,6 +68,17 @@ export const importFlowTargets: D1TargetAdapter = {
   matchesCount(count, destination) {
     scope(destination, 'flow')
     return sql('((SELECT COUNT(*) FROM crank_flows f JOIN crank_import_flow_state s ON s.flow_id=f.id)+(SELECT COUNT(*) FROM crank_import_workflow_state))=?', count)
+  },
+  matchesMany(rows, destination) {
+    return [importFlowTargets.matchesCount!(rows.length, destination), ...rows.map(row => {
+      scope(destination, row.targetKind)
+      if (row.targetKind === 'workflow') return observedImportWorkflow(row)
+      const v = row.value as unknown as FlowValue
+      return sql(`EXISTS(SELECT 1 FROM crank_flows f JOIN crank_import_flow_state s ON s.flow_id=f.id
+        WHERE f.id=? AND s.kit_revision=? AND f.name=? AND f.source_app=? AND f.destination_app=?
+        AND f.target_url=? AND f.created_by=? AND f.status=? AND f.revision=?)`,
+        row.targetId, row.revision, v.name, v.source_app, v.destination_app, v.target_url, v.created_by, v.status, v.revision)
+    })]
   },
   write(row) {
     scope(row.destination, row.targetKind)

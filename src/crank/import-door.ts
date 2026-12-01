@@ -8,6 +8,7 @@ import { authority, authorize, requireOwner, requireWriteOrigin } from './access
 import { IMPORT_DESTINATION, importFlowTargets } from './import-target.ts'
 import { N8N_MAX_WORKFLOWS, n8nSource } from './n8n.ts'
 import { screenZapierUpload, zapierSource } from './zapier.ts'
+import { makeSource, screenMakeBlueprint } from './make-blueprint'
 import { stmt, type Actor, type CrankEnv } from './model'
 import { auditStatement, auditStatementWhen } from './ops/audit'
 
@@ -17,6 +18,7 @@ export const IMPORT_MAX_BYTES = 128 * 1024
 const OPERATOR = '/api/operator/import/'
 const sources: Record<string, (env: CrankEnv, ownerId: string) => ImportDoorSource> = {
   n8n: n8nSource,
+  make: makeSource,
   zapier: (_env, ownerId) => zapierSource(ownerId),
 }
 /** The one server-owned allow-list of import sources; each is its own namespace. */
@@ -38,14 +40,26 @@ export async function screenedZapierImport(request: Request, env: CrankEnv, byte
   headers.set('X-Import-Source', 'zapier')
   return async (path: string, input: unknown) => {
     const forwarded = new Request(new URL(path, request.url), { method: 'POST', headers, body: JSON.stringify(input) })
-    return (await handleImportDoor(forwarded, env, true))!
+    return (await handleImportDoor(forwarded, env, 'zapier'))!
+  }
+}
+
+export function makeImportCall(request: Request, env: CrankEnv, bytes?: Uint8Array) {
+  if (bytes) screenMakeBlueprint(bytes)
+  const headers = new Headers(request.headers)
+  headers.delete('content-length')
+  headers.set('content-type', 'application/json')
+  headers.set('X-Import-Source', 'make')
+  return async (path: string, input: unknown) => {
+    const forwarded = new Request(new URL(path, request.url), { method: 'POST', headers, body: JSON.stringify(input) })
+    return (await handleImportDoor(forwarded, env, bytes === undefined ? undefined : 'make'))!
   }
 }
 
 /** The signed-in owner's move-in door: upload, plan, reviewed apply, status, reconcile, undo. */
-export const importDoor = (request: Request, env: CrankEnv) => handleImportDoor(request, env, false)
+export const importDoor = (request: Request, env: CrankEnv) => handleImportDoor(request, env)
 
-async function handleImportDoor(request: Request, original: CrankEnv, screenedZapierUpload: boolean): Promise<Response | null> {
+async function handleImportDoor(request: Request, original: CrankEnv, screenedSource?: 'zapier' | 'make'): Promise<Response | null> {
   const path = new URL(request.url).pathname
   const env = runtimeBindings(original) as CrankEnv
   if (path === SETTINGS) return importSettings(request, env)
@@ -71,8 +85,11 @@ async function handleImportDoor(request: Request, original: CrankEnv, screenedZa
         signedIn = await authorize(incoming, env); requireOwner(signedIn); requireWriteOrigin(incoming, env, signedIn)
         if (signedIn.tokenId) return null
       } catch { return null }
-      if (name === 'zapier' && action === 'uploads' && !screenedZapierUpload) {
+      if (name === 'zapier' && action === 'uploads' && screenedSource !== 'zapier') {
         throw new DoorError('zapier_file_upload_required', 415, { reason: 'Upload the complete Zapier JSON file from Move in.' })
+      }
+      if (name === 'make' && action === 'uploads' && screenedSource !== 'make') {
+        throw new DoorError('make_file_upload_required', 415, { reason: 'Upload the complete Make blueprint from Move in.' })
       }
       actor = signedIn
       return predicate(signedIn)

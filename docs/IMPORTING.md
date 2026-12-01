@@ -568,3 +568,31 @@ schemas follow verbatim as `0032_import_custody_replace.sql`,
 `0033_import_erasure_progress.sql` and `0034_import_door.sql`.
 
 The copied file inventory is recorded in `base-copies.json`.
+
+## Move from Make
+
+In the Make scenario editor, open the three-dot menu and select **Export
+blueprint**. In Crank, sign in as the owner and open **Move in → Move from
+Make**. Upload one `.blueprint.json` file (up to 128 KiB), select **Upload
+and plan Make import**, then review the destinations and any conversion notes.
+**Approve this plan** creates an inactive workflow draft. Test the requests,
+publish when ready and configure a new Crank webhook before switching your
+sender. [Make's blueprint guide](https://help.make.com/blueprints)
+
+The importer handles a single route from **Webhooks → Custom webhook**
+to one or more unauthenticated **HTTP → Make a request** JSON POSTs
+(versions 3 and 4). Each request needs a literal public HTTPS destination and
+a literal JSON object or array. Crank preserves the request body text, including
+number precision, and uses its native HTTP execution policy. It reports
+differences in webhook setup, annotations and layout, response settings and
+redirect behavior. Source workflow layout and settings remain in the retained
+original. Remove any credentials and private Make webhook URLs before uploading.
+The preview lists flagged modules and items in nested routes. Filters, routers,
+error routes, other apps, authenticated requests and expressions such as
+`{{1.data}}` require manual conversion. Rebuild any flagged steps before
+cutover. [Make Webhooks](https://apps.make.com/gateway) · [Make HTTP](https://apps.make.com/http)
+
+Make editor exports omit the scenario ID. Uploading the same blueprint
+again keeps the existing draft. A changed blueprint is a new snapshot and
+creates a separate draft. **Make import history** records each approval and
+offers **Undo unused import**.

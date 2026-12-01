@@ -52,6 +52,7 @@ import { skillsView, skillView } from './skills'
 import { recurringApi } from '../agents/recurring-api'
 import { recurringPanel, recurringTaskView } from './recurring'
 import { authoringCreateView, authoringInput, authoringPath, authoringView } from './authoring'
+import { makeMoveInAction, makeMoveInView } from './make-move-in'
 
 const redirect = (location:string) => new Response(null,{status:303,headers:{location,'cache-control':'no-store'}})
 // A form may name where to return after its action: a path inside the app, nothing else.
@@ -107,6 +108,13 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       }
       const view = editorView({...data,preview,editFeedback,customPicker,tokens:state.tokens ?? [],people:state.people ?? [],approvals:state.runs.filter((r:any)=>r.state==='pending').length+waiting.runs.length})
       return document(data.workflow.name,view.content,actor,status,view.page)
+    }
+    if (request.method === 'POST' && url.pathname.startsWith('/app/import/make/')) {
+      requireOwner(actor)
+      requireWriteOrigin(request, env, actor)
+      const result = await makeMoveInAction(request, env, formValues)
+      if (result instanceof Response) return result
+      return page(result.title, result.content, {}, result.status)
     }
     if (request.method === 'POST') {
       requireWriteOrigin(request,env,actor)
@@ -461,7 +469,13 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
     if (heldPath) return page('Held work', usageHoldView(await read('/api/crank/holds/' + encodeURIComponent(heldPath[1]))), {state})
     if(url.pathname==='/app/access') {const response=await call('/auth/operators'), people=response.ok?await response.json():[]; return page('Access','<section class="panel"><h2>AI clients</h2><a href="/app/settings/mcp">Manage client tool servers</a></section>'+accessView({...state,people,scopeGrants:actor.role==='owner'?(await read('/api/crank/agent-access')).grants:[]})+teamPanel(await read('/api/crank/team'),people as any[],await read('/api/crank/workflows'),[...await read('/api/crank/connections'),...(actor.role==='owner'?(await read('/api/crank/gateways')).gateways.filter((g:any)=>g.status==='active').map((g:any)=>({...g,id:gatewayScopeId(g.id)})):[])])+grantsPanel(await read('/api/crank/grants'),await read('/api/crank/workflows'),people as any[]),{state,intro:'Credentials for agents and sending apps, and the people who can sign in.'})}
     if(url.pathname==='/app/data') { const [retention,workflows,flows] = await Promise.all([read('/api/crank/data/retention'),read('/api/crank/workflows'),read('/api/crank/data/flows')]); return page('Data',dataFlowsPanel(flows)+dataView()+retentionPanels(retention,workflows)+sensitivePanel(retention.sensitive,workflows)+encryptionPanel(retention.sensitive)+erasurePanels((people=>Array.isArray(people)?people:people.operators??[])(await read('/auth/operators'))),{state,intro:'Export, restore and erase. Your data stays on this installation.'}) }
-    if(url.pathname==='/app/import') { const jobs=await call('/api/crank/imports'); if(!jobs.ok) throw new Error('Import journal unavailable'); return page('Move in',importView(await jobs.json() as any[],await read('/api/operator/import-settings')),{state,intro:'Bring workflows from another tool as drafts you review first.'}) }
+    if(url.pathname==='/app/import') {
+      const jobs=await call('/api/crank/imports')
+      if(!jobs.ok) throw new Error('Import journal unavailable')
+      const entries = await jobs.json() as any[]
+      const isMake = (entry:any) => entry.authority === 'door' && entry.namespace === 'make'
+      return page('Move in',makeMoveInView(entries.filter(isMake))+importView(entries.filter(entry=>!isMake(entry)),await read('/api/operator/import-settings')),{state,intro:'Bring workflows from another tool as drafts you review first.'})
+    }
     return page('Not found','<a href="/app">Return to flows</a>',{state},404)
   } catch(error:any) {
     if(error.status===401) return redirect('/signin?returnTo='+encodeURIComponent(url.pathname))
