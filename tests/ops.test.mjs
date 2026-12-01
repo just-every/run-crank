@@ -77,8 +77,13 @@ test('EXEC-003: parked production runs share one provider outage through retries
   const fake = fakeEdge(), host = 'supplier-retry.example', origin = 'https://' + host;
   let upstream = 503;
   const calls = [];
-  fake.routes.set(host, ({ url }) => {
+  const recoveryStarted = Promise.withResolvers(), responseGate = Promise.withResolvers();
+  fake.routes.set(host, async ({ url }) => {
     calls.push({ record: url.searchParams.get('record'), status: upstream });
+    if (upstream === 200) {
+      recoveryStarted.resolve();
+      await responseGate.promise;
+    }
     return jsonResponse(upstream === 200 ? { ok: true } : { error: 'provider response details' }, upstream);
   });
   fake.routes.set('quota-retry.example', () => jsonResponse({}, 429, { 'retry-after': '31' }));
@@ -133,7 +138,14 @@ test('EXEC-003: parked production runs share one provider outage through retries
     upstream = 200;
     const recoveryTime = nextTick(parkedAgain);
     await r.restart({ clock: recoveryTime });
-    await Promise.all([r.tick(Date.parse(recoveryTime)), r.tick(Date.parse(recoveryTime))]);
+    const ticks = Promise.all([r.tick(Date.parse(recoveryTime)), r.tick(Date.parse(recoveryTime))]);
+    try {
+      await Promise.race([recoveryStarted.promise, ticks.then(() => assert.fail('Cron did not dispatch a provider retry'))]);
+      assert.deepEqual(await retryOutages(), { active: [{ ...opened.active[0], waiting_runs: 0, retrying_runs: 3 }], recent: [] });
+    } finally {
+      responseGate.resolve();
+      await ticks;
+    }
     for (const run of await Promise.all(runs.map(run => r.get(runPath(run))))) {
       assert.equal(run.status, 'succeeded', JSON.stringify(run.error));
       assert.deepEqual(run.attempts.map(attempt => attempt.http_status), [503, 503, 200]);
@@ -146,6 +158,20 @@ test('EXEC-003: parked production runs share one provider outage through retries
     assert.equal((recoveredPage.match(/supplier-retry\.example<\/strong> · Retry backlog cleared/g) ?? []).length, 1);
     await r.tick(Date.parse(recoveryTime));
     assert.deepEqual(await retryOutages(), recovered);
+
+    upstream = 503;
+    const later = await Promise.all([startRun(r, firstFlow, {}), startRun(r, secondFlow, {})]);
+    assert.ok(later.every(run => run.status === 'waiting'));
+    const laterAlert = (await retryOutages()).active[0];
+    assert.notEqual(laterAlert.id, opened.active[0].id);
+    assert.equal(laterAlert.waiting_runs, 2);
+    await r.post(runPath(later[0]) + '/cancel');
+    assert.equal((await retryOutages()).active[0].waiting_runs, 1);
+    await r.post(runPath(later[1]) + '/cancel');
+    const cleared = await retryOutages();
+    assert.deepEqual(cleared.active, []);
+    assert.equal(cleared.recent.length, 2);
+    assert.equal(cleared.recent.filter(outage => outage.id === laterAlert.id).length, 1);
   } finally { await r.close(); }
 });
 

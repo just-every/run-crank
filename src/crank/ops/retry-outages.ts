@@ -14,6 +14,7 @@ const WAITING = "r.status IN ('waiting','awaiting_approval')"
 const RETRYING = "r.status IN ('queued','running')"
 const EARLIER_FAILURE = `EXISTS(SELECT 1 FROM crank_wf_attempts earlier
   WHERE earlier.run_id=a.run_id AND earlier.path=a.path AND earlier.request_key=a.request_key
+  AND earlier.budget_started_at=a.budget_started_at
   AND earlier.retry_number<a.retry_number AND earlier.http_status IN (${OUTAGE_HTTP_STATUSES.join(',')}))`
 
 // While a run is dispatched again, keep its parked attempt in the backlog.
@@ -26,16 +27,20 @@ const BACKLOG = `SELECT h.id, r.id AS run_id, ${WAITING} AS waiting FROM active 
         OR (${RETRYING}) AND a.retry_parked_at>=h.started_at )`
 const ACTIVE = `SELECT * FROM (${HISTORY}) WHERE cleared_at IS NULL`
 
+export function clearRetryOutages(env: CrankEnv, at = now()) {
+  return stmt(env, `WITH active AS (${ACTIVE}), backlog AS (${BACKLOG})
+    INSERT INTO crank_audit(id,at,actor_id,action,subject_kind,subject_id,detail_json)
+    SELECT 'retry-outage-cleared:'||h.id,?,'system:recovery','retry_outage.cleared','retry_outage',h.id,'{}'
+    FROM active h WHERE NOT EXISTS(SELECT 1 FROM backlog b WHERE b.id=h.id)
+    ON CONFLICT(id) DO NOTHING`, at)
+}
+
 /** Append-only incident history uses the same company database and recovery
  * journal as Operations. The batch serializes opening and clearing with the
  * run settlement, so concurrent runs cannot create duplicate alerts. */
-export function retryOutageStatements(env: CrankEnv, at = now()) {
+export function retryOutageStatements(env: CrankEnv) {
   return [
-    stmt(env, `WITH active AS (${ACTIVE}), backlog AS (${BACKLOG})
-      INSERT INTO crank_audit(id,at,actor_id,action,subject_kind,subject_id,detail_json)
-      SELECT 'retry-outage-cleared:'||h.id,?,'system:recovery','retry_outage.cleared','retry_outage',h.id,'{}'
-      FROM active h WHERE NOT EXISTS(SELECT 1 FROM backlog b WHERE b.id=h.id)
-      ON CONFLICT(id) DO NOTHING`, at),
+    clearRetryOutages(env),
     stmt(env, `WITH active AS (${ACTIVE}), candidates AS (
         SELECT a.destination_origin AS origin, MIN(a.retry_parked_at) AS started_at
         ${ATTEMPTS} AND (${WAITING}) AND ${RETRY_WAIT_CHECKPOINT}

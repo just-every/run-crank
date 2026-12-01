@@ -25,6 +25,7 @@ import type { RunRow, Step } from '../engine/types'
 import { isObject } from '../engine/values'
 import { canonical, CrankError, digest, now, requireValue, stmt, type Actor, type CrankEnv } from '../model'
 import { auditStatement, auditStatementWhen } from '../ops/audit'
+import { clearRetryOutages } from '../ops/retry-outages'
 import { openRow, openText, plain } from '../ops/payload-seal'
 import { workspaceSettings } from '../ops/settings'
 import { createRun } from '../triggers/admission'
@@ -201,6 +202,7 @@ export async function cancelRun(env: CrankEnv, actor: Actor, runId: string) {
     stmt(env, 'DELETE FROM crank_queue_items WHERE run_id=? AND released_at IS NULL AND EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=? AND status=\'cancelled\')', runId, runId),
     stmt(env,"UPDATE crank_subflow_calls SET status='cancelled',lease_id=NULL,lease_expires_at=NULL,finished_at=? WHERE run_id=? AND status IN ('queued','running','paused','interrupted') AND EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=? AND status='cancelled')",at,runId,runId),
     auditStatement(env, actor.id, 'run.cancel', 'run', runId),
+    clearRetryOutages(env, at),
   ])
   requireValue(result[0].results.length > 0, 'This run cannot be cancelled now', 409)
   await cancelExecutorTasks(env,runId)

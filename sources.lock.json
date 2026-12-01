@@ -3784,7 +3784,7 @@
       "executable": false
     },
     "src/crank/ops/retry-outages.ts": {
-      "sha256": "2c067e87f6116ad370c8261a0ce7fb257058743429c66de7b9446fe32bcbc1a1",
+      "sha256": "482dc9822e68ecdd7937b207253f341fcf10d0e59e6b4052c9a732916ff9df28",
       "executable": false
     },
     "src/crank/ops/run-notices.ts": {
@@ -4308,7 +4308,7 @@
       "executable": false
     },
     "src/crank/workflows/runs.ts": {
-      "sha256": "4f3f3f23cea1f0dd35ee0d2f42e8fd8e8498f90f4a5ccfdd388a2d19db608323",
+      "sha256": "0c3627121676ca6292498bd1a7a04105fbf16ec9ddc99b0587d50643ffef5fed",
       "executable": false
     },
     "src/crank/workflows/sample-schema.ts": {
@@ -4324,7 +4324,7 @@
       "executable": false
     },
     "src/crank/workflows/store.ts": {
-      "sha256": "9fec326308b44b767ee3e62447597aa9da519c553c286cc715f8ef2ea2b91c8c",
+      "sha256": "a744dc626d7319de49d6f6a32542d96dd4fb660a941d1a2b68d5f62b0df88c5d",
       "executable": false
     },
     "src/crank/workflows/subflow-calls.ts": {
@@ -7504,7 +7504,7 @@
       "executable": false
     },
     "tests/ops.test.mjs": {
-      "sha256": "f47a7f1332db3285c2ec6f7609baab678e320815af673eaa1b1e4e67bd5d03eb",
+      "sha256": "ced97081ab92c1cb94f95677a9812a8aae528a56fa2061a835f9aa3e32492b23",
       "executable": false
     },
     "tests/orbit-fixture.mjs": {
