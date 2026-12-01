@@ -715,6 +715,42 @@ These rules implement ct's 21 October gateway ruling. SQL Server and other real-
 Enterprise GET proposals use the same `POST /api/crank/custom-connectors/propose` door with the reviewed recipe request documented in `docs/enterprise-connectors.md`. SFTP/S3 gateway manifests and their source-bound cursor protocol are documented in `gateways/node/README.md`. Connector re-review rotates consent generation: existing published snapshots and sandbox receipts cannot confer authority on the new review.
 
 
+### Send Email (EXEC-007)
+
+An `email.send` step sends through the owner-configured installation relay
+using an installation sender. Example for a manual or webhook workflow:
+
+```json
+{
+  "id": "send_receipt",
+  "type": "email.send",
+  "input": {
+    "recipients": "{{trigger.input.recipients}}",
+    "subject": "Receipt {{trigger.input.reference}}",
+    "text": "{{trigger.input.message}}"
+  },
+  "cap": { "max_recipients": 2 }
+}
+```
+
+The recipients input is an array of 1 to 100 bare ASCII email addresses. For
+webhooks, use the relevant payload path, such as `trigger.body.recipients`.
+The subject is limited to 200 characters and the plain-text body to 65,536
+characters. If the workspace has a `mail` recipient cap, the stricter of that
+cap and the optional step cap applies. Counts include duplicates. Approval is
+digest-bound to the frozen input and effective cap and uses the existing
+workflow-run decision route. A draft live test also binds the approval to the
+sender and relay origin. Sandbox workflows have no SMTP relay.
+
+Run history records SMTP acceptance with `status: "accepted"`, `smtp_code`,
+`message_id` and `recipient_count`. A refusal records the SMTP reply code.
+SMTP acceptance means the relay took responsibility for the message. A missing
+reply after DATA is uncertain and remains ineligible for replay. Check the
+receiver with the recorded Message-ID. Each dispatch makes one bounded SMTP
+attempt. Relay bindings and credentials stay installation-local. A live test's
+review history retains the sender and credential-free relay origin.
+See [the relay setup](../RUN-LOCALLY.md#send-email-workflow-steps).
+
 ### Run failure and approval notices (EXEC-003)
 
 The native owner explicitly authorizes each workflow's Slack destination with

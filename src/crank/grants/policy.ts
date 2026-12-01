@@ -61,6 +61,7 @@ export async function validateGrantPolicy(env: CrankEnv, graph: Graph, value: un
     for (const key of ['recipient_field', 'amount_field'] as const) if (raw[key] !== undefined)
       requireValue(validFieldPath(raw[key], fields), `${key} must be an exact dotted path rooted in an allowed input field`)
     requireValue(!recipients.length || raw.recipient_field !== undefined, 'Allowed recipients need recipient_field')
+    if (step.type === 'email.send') requireValue(raw.recipient_field === 'recipients', 'Send Email grants must use the recipients input as their recipient_field')
     requireValue((raw.max_usd === undefined) === (raw.amount_field === undefined), 'A USD limit needs both max_usd and amount_field')
     if (raw.max_usd !== undefined) {
       const amount = parseDecimal(raw.max_usd)

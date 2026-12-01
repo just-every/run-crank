@@ -281,6 +281,31 @@ service receives the mapped text without credentials. Your Ollama configuration
 controls service logging and retention. Ollama does not report a USD charge to
 Crank. The owner estimate accounts for local operating costs.
 
+## Send Email workflow steps
+
+Send Email uses a relay managed by the installation owner. Set
+`CRANK_SMTP_URL=smtps://smtp.example.com:465` and set `CRANK_SMTP_FROM` to the
+bare sender address authorized by the relay. Use a relay with a trusted TLS
+certificate that the Worker can reach. For SMTP AUTH PLAIN, supply both
+`CRANK_SMTP_USERNAME` and `CRANK_SMTP_PASSWORD` as private Worker bindings.
+Supply these optional settings through the private deployment `--env-file`.
+They are independent of sign-in and run-notice mail.
+
+For a local SMTP inbox, put `CRANK_SMTP_URL=smtp://127.0.0.1:1025` and a test
+sender in the private `.dev.vars` file after setup. Use the inbox's actual
+port and restart local development. Plain SMTP is available only on local
+loopback with authentication turned off.
+
+In a manual workflow, choose **Add step → Send Email**. Enter one address per
+line or map an array of addresses, then fill in the subject and plain-text body.
+The step and workspace `mail` recipient caps both apply. Excess sends wait for
+review of the exact input in Approvals. If the effective cap changes and the
+send still exceeds it, the reviewer gets a fresh proposal. A draft live test
+names the sender and relay and requires an independent owner's confirmation.
+Sandbox workflows cannot send through the production relay. Run history shows
+SMTP acceptance, refusal or uncertainty. Check the receiver using the recorded
+Message-ID if the relay did not confirm the send.
+
 ## The front door (opt-in)
 
 With the installed `rer` command, one process on one port can serve every

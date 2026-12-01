@@ -4,10 +4,12 @@ import type { Step } from './engine/types'
 import { isObject } from './engine/values'
 import { stmt, type CrankEnv } from './model'
 import { type DataFlow, fields, recipient, queryFields, providerFlow } from './data-flow-types'
+import { workflowMail } from '../mail.server.mjs'
 
 /** Project graph request declarations without exposing input values. */
 export async function graphDataFlows(env: CrankEnv, credential: (id: unknown) => string) {
   const flows: DataFlow[] = []
+  const mail = workflowMail(env)
   const siblings = (await stmt(env, "SELECT id,sibling_binding_json FROM crank_connections WHERE app IN ('nook','orbit')").all<{ id: string; sibling_binding_json: string | null }>()).results
   const siblingOrigin = (connectionId: unknown) => { const row = siblings.find(c => c.id === connectionId); return row?.sibling_binding_json ? JSON.parse(row.sibling_binding_json).origin : 'Unbound sibling installation' }
   // Include old versions still retained by nonterminal work, not just the latest graph.
@@ -30,6 +32,13 @@ export async function graphDataFlows(env: CrankEnv, credential: (id: unknown) =>
         const path = prefix + step.id, input = isObject(step.input) ? step.input : {}
         if (step.type === 'paths') for (const b of branchesOf(step)) walk(b.steps, `${path}/${b.id}/`)
         else if (step.type === 'loop') walk(step.steps as Step[], `${path}/items/*/`)
+        else if (step.type === 'email.send') flows.push(providerFlow({
+          id: `version:${v.id}:${path}`, kind: step.type, label: `${v.name} · ${path}`, state: v.state,
+          recipients: [mail?.origin ?? 'Installation SMTP relay (unconfigured)', 'Mailboxes selected by the mapped recipients'],
+          purpose: 'Send a workflow email from the installation sender',
+          fields: ['sender and recipient email addresses', 'subject', 'plain-text body', 'message identifier'],
+          credentials: 'Optional installation SMTP credentials; sent only to the owner-configured relay over TLS',
+        }))
         else if (step.type === 'ai.classify') emit(path, 'ai.classify', { text: 'declared text only', categories: 'builder-selected category enum', model: 'pinned model identity' }, step.connection_id, ['https://api.openai.com'])
         else if (step.type === 'ai.summarize') flows.push({
           id: `version:${v.id}:${path}`, kind: step.type, label: `${v.name} · ${path}`, state: v.state,
