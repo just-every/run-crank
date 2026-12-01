@@ -674,13 +674,13 @@ Remaining gap: No delivered product workflow.
 
 ## MIG-004 — Workato recipe and project migration
 
-Status: missing.
+Status: partial.
 
 Authorized Workato RLCM ZIP packages and accessible API definitions migrate recipes, recipe functions/callable recipes, custom connectors, lookup/data tables, shared schemas, message templates, API endpoints/collections, event topics, skills/genies/MCP declarations, properties, test cases, schedules, environments and error handling with source IDs/provenance and a complete dependency report. Dependency coverage includes workflow-app configuration where present; unavailable package assets receive explicit reconstruction tasks. Enterprise connection, on-prem gateway and role policies are deliberately rebound. Items unavailable to export receive a guided reconstruction and acceptance case, never a false compatibility claim. **Acceptance evidence:** Preview an authorized Workato package with callable recipes and environment properties, account for dependencies and unsupported actions, compare sandbox outcomes, approve production account/gateway binding and cut over with a documented rollback checkpoint.
 
-Current evidence: None recorded.
+Current evidence: `src/crank/workato.ts`; `src/crank/ui/workato-move-in.ts`; `tests/workato-import.test.mjs`; `docs/IMPORTING.md`
 
-Remaining gap: No delivered product workflow.
+Remaining gap: Owner-reviewed RLCM ZIP import supports a bounded daily Scheduler slice with literal string defaults and unauthenticated JSON POST actions. Other recipes and package files are reported for manual conversion. Full dependency reconstruction, API definitions, fresh enterprise binding, sandbox comparisons and cutover remain outstanding. Local acceptance uses synthetic packages shaped after the documented format.
 
 ## MIG-005 — Gumloop and Pipedream move-in
 

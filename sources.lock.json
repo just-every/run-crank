@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "963430fe733bf4bf75b900c77b52c5d062c8b78b2394af427825b9a69a2936b9",
+      "sha256": "fbf3246b2e4439f0db95c0b521e5494422e2de0c833826883c2324b0aa23aae6",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9a6c7e17729df0ecbab37f6c9da7a57af3b96b70cfd8830ae3cf48f0a80069a5",
+      "sha256": "74aa7c3ec4a62db5d7fd48892533af4ae58a01a5b095f9ddeafa899df8e65c30",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e7cb35d4cf8e9c429e381f7e32707ea73559639855b5b2152f1bfc33be74a79f",
+      "sha256": "554c47e0149cd7569deda566964a54aebfb30a17ae0aec932ecc7e87fde06021",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "21b0043244b587f7a294831a7ec36d58d10d4eb1eab7a40313e18e21208c660d",
+      "sha256": "c1e054ebcd2dbd0a5b9cb2e97c7f8e6041f36464a3ce9b726301329f92d09099",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -1756,7 +1756,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "e0df272cda5adab66ce9f713dd51749dab9224a4b01307fc90bdfe4fbdd4302c",
+      "sha256": "fdccbd8d6286bf8df6d497b614a4adc49437f468acae101606c3e30565ef3048",
       "executable": false
     },
     "packaging.json": {
@@ -3636,7 +3636,7 @@
       "executable": false
     },
     "src/crank/import-workflow-target.ts": {
-      "sha256": "681f6e0e630f182db9cba1f9babb0869a744e9e50cc86672069af290c362891e",
+      "sha256": "95bc1104e2fd70b1fba4aba21b9be058126bf78eb1f8e1048dc5f9e5939b0b8f",
       "executable": false
     },
     "src/crank/imports.ts": {
@@ -4176,7 +4176,7 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "2828fd5ff23cf706f91bb9c80b78d9b4e6aebcef365ef72997eb3d54dc96e097",
+      "sha256": "5ffb3074088107946a7a4d1e16b02382f59583ff92843520429465504c13b693",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
@@ -4252,7 +4252,7 @@
       "executable": false
     },
     "src/crank/ui/workato-move-in.ts": {
-      "sha256": "6ae5fb9b7f546080ded6ca03cbd7111182123e7e1a45dd16b1b1f94e00fcf328",
+      "sha256": "f12e3501cead05bfb53e2636699c46b87e299d34f14492db623dbc5991205921",
       "executable": false
     },
     "src/crank/ui/workflow-data.ts": {
@@ -4264,7 +4264,7 @@
       "executable": false
     },
     "src/crank/workato.ts": {
-      "sha256": "03d51993dea5f0fe6faf630d89408e166f3bb94a599e0abc2cfcfbf8d040e297",
+      "sha256": "629927aeb418c8d68325c87882bc3b9b3a744218110cef2b45d2af34503a2457",
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
@@ -7760,7 +7760,7 @@
       "executable": false
     },
     "tests/workato-import.test.mjs": {
-      "sha256": "c1b00d13a28cc306f120fe6d6128e7cd39573ac1a0dd56b4f2c01bea026b1e20",
+      "sha256": "e7215cda5c6fc2c5b44c12d7a861cf2d9e5ea59c658747e53bc80d31d80ba2e7",
       "executable": false
     },
     "tests/worker.ts": {

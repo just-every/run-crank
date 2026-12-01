@@ -1,10 +1,12 @@
-import { readWorkatoPackage, workatoRefusal, WORKATO_MAX_BYTES } from '../workato'
+import { readWorkatoPackage, workatoRefusal, workatoTimezone, WORKATO_MAX_BYTES } from '../workato'
 import { DoorRefusal } from './move-in'
 
 export const workatoMoveIn = `<section class="panel"><h2>Move from Workato</h2>
   <p class="muted">Upload a Recipe lifecycle management package. Preview the inactive drafts and recipes that need manual conversion.</p>
   <form method="post" action="/app/import/workato/preview" enctype="multipart/form-data">
     <label>Workato package (.zip)<input type="file" name="package" accept=".zip,application/zip" required></label>
+    <label>Workato account timezone (optional)<input type="text" name="timezone" placeholder="America/New_York" maxlength="80"></label>
+    <p class="muted">Supply the account’s IANA timezone if any daily triggers inherit it.</p>
     <button class="btn btn-primary">Plan Workato import</button>
   </form></section>`
 
@@ -40,8 +42,15 @@ export async function workatoUpload(request: Request): Promise<string> {
     throw new DoorRefusal(400, { error: 'Choose one Workato package ZIP.' })
   }
   if (file.size > WORKATO_MAX_BYTES) throw new DoorRefusal(413, { error: 'Choose a Workato ZIP of at most 128 KiB.' })
+  const zones = form.getAll('timezone')
+  let timezone: string | undefined
+  try {
+    if (zones.length > 1 || (zones.length && typeof zones[0] !== 'string')) throw new Error('Invalid timezone field')
+    const input = (zones[0] as string | undefined)?.trim()
+    if (input) timezone = workatoTimezone(input)
+  } catch { throw new DoorRefusal(422, { error: 'Enter the Workato account’s IANA timezone, such as America/New_York.' }) }
   let source: string
-  try { source = JSON.stringify(await readWorkatoPackage(new Uint8Array(await file.arrayBuffer()))) }
+  try { source = JSON.stringify(await readWorkatoPackage(new Uint8Array(await file.arrayBuffer()), timezone)) }
   catch (error) { throw new DoorRefusal(422, { error: workatoRefusal(error) }) }
   if (new TextEncoder().encode(source).byteLength > WORKATO_MAX_BYTES) {
     throw new DoorRefusal(413, { error: 'The extracted recipes are too large. Export a smaller Workato package.' })

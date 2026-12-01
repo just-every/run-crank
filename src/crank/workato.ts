@@ -3,6 +3,7 @@ import { canonicalJson, sha256, assertNoCredentials } from '../modules/import-ki
 import type { ImportDoorSource } from '../modules/import-kit/src/door/types.ts'
 import type { Json, MappingResult } from '../modules/import-kit/src/types.ts'
 import { requireZone } from './engine/dates'
+import { checkEgress } from './engine/egress'
 import { validateGraph } from './engine/graph'
 import { validateImportTargetUrl, type ImportTargetEnv } from './import-target'
 
@@ -27,9 +28,16 @@ const disabled = (value: Json | undefined) => value === false || value === 'fals
 const disabledOrUnset = (value: Json | undefined) => value === undefined || disabled(value)
 const name = (value: unknown): value is string => plainText(value, 160)
 const time = /^(?:[01]\d|2[0-3]):[0-5]\d:00\.000$/
+const minute = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+const schemaMetadata = ['name', 'type', 'label', 'optional', 'control_type', 'parent', 'hint']
 
 class ManualConversion extends Error {}
 const manual = (message: string): never => { throw new ManualConversion(message) }
+
+export function workatoTimezone(value: unknown): string {
+  if (!plainText(value, 80) || !/^[A-Za-z][A-Za-z0-9_+/-]*$/.test(value)) throw new Error('Invalid timezone')
+  return requireZone(value)
+}
 
 function literal(value: Json, depth = 0): boolean {
   if (depth > 16) return false
@@ -38,7 +46,8 @@ function literal(value: Json, depth = 0): boolean {
   if (value && typeof value === 'object') {
     return Object.entries(value).every(([key, item]) => !['__proto__', 'constructor', 'prototype'].includes(key) && literal(item, depth + 1))
   }
-  return value === null || typeof value === 'boolean' || Number.isFinite(value)
+  return value === null || typeof value === 'boolean' ||
+    typeof value === 'number' && Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value))
 }
 
 function variable(input: ObjectValue): Json {
@@ -52,9 +61,10 @@ function variable(input: ObjectValue): Json {
   for (const entry of schema) {
     const field = object(entry), key = field?.name
     if (typeof key !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(key) ||
-      Object.hasOwn(defaults, key) || field?.type !== 'string')
+      Object.hasOwn(defaults, key) || field?.type !== 'string' || !only(field, schemaMetadata))
       return manual('Only string variable declarations have a native conversion.')
     const value = Object.hasOwn(data, key) ? data[key] : null
+    if (value === null && disabled(field.optional)) return manual('Set a default for the required Workato variable manually.')
     if (value !== null && (typeof value !== 'string' || !literal(value)))
       return manual('Convert the variable formula or datapill manually.')
     defaults[key] = value
@@ -79,14 +89,19 @@ function http(input: ObjectValue): Json {
   let body: Json
   try { body = JSON.parse(request.body) } catch { return manual('Replace the HTTP body formula with a JSON object.') }
   if (!object(body) || !literal(body)) return manual('Convert the HTTP body formula or non-object JSON body manually.')
-  return { kind: 'post', url: request.url, body }
+  const label = plainText(input.request_name, 160) ? input.request_name : undefined
+  if (!blank(input.request_name) && !label) return manual('Review the HTTP action name manually.')
+  return { kind: 'post', url: request.url, body, ...(label ? { label } : {}) }
 }
 
-function recipe(root: ObjectValue): ObjectValue {
+function recipe(root: ObjectValue, accountTimezone?: string): ObjectValue {
   if (!only(root, ['id', 'name', 'version', 'version_no', 'private', 'concurrency', 'config', 'code',
     'created_at', 'updated_at', 'running', 'description', 'parameters', 'parameters_schema']))
     return manual('Review additional Workato recipe settings manually.')
   if (!name(root.name)) return manual('Give the recipe a nonblank name of at most 160 characters.')
+  if (!blank(root.description) && (typeof root.description !== 'string' || root.description.length > 2000 ||
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(root.description)))
+    return manual('Review the recipe description manually.')
   if (root.concurrency !== undefined && (!Number.isInteger(root.concurrency) || Number(root.concurrency) < 1 || Number(root.concurrency) > 100))
     return manual('Set the recipe concurrency manually.')
   const parameters = object(root.parameters)
@@ -112,22 +127,31 @@ function recipe(root: ObjectValue): ObjectValue {
   if (!input || !only(input, ['time_unit', 'trigger_every', 'trigger_at', 'timezone', 'start_after']) ||
     input.time_unit !== 'days' || input.trigger_every !== '1' ||
     typeof input.trigger_at !== 'string' || !time.test(input.trigger_at) || !blank(input.start_after) ||
-    trigger.unfinished === true || trigger.disabled === true)
+    !disabledOrUnset(trigger.unfinished) || !disabledOrUnset(trigger.disabled))
     return manual('Set the daily time, start date or recurrence manually.')
-  if (!plainText(input.timezone, 80)) return manual('Set the Workato account timezone explicitly on the daily trigger.')
-  try { requireZone(input.timezone) } catch { return manual('Set an IANA timezone on the daily trigger.') }
+  const inherited = blank(input.timezone)
+  if (inherited && !accountTimezone) return manual('Enter the Workato account timezone to convert this daily trigger.')
+  let timezone: string
+  try { timezone = workatoTimezone(inherited ? accountTimezone : input.timezone) }
+  catch { return manual('Set an IANA timezone on the daily trigger.') }
   if (!Array.isArray(trigger.block) || !trigger.block.length || trigger.block.length > MAX_ACTIONS)
     return manual('Review the missing or oversized action list.')
   const actions = trigger.block.map((value, index) => {
     const step = object(value), settings = object(step?.input)
     if (!step || !settings || step.keyword !== 'action' || step.number !== index + 1 ||
-      step.disabled === true || step.unfinished === true || !only(step, STEP_METADATA))
+      !disabledOrUnset(step.disabled) || !disabledOrUnset(step.unfinished) || !only(step, STEP_METADATA))
       return manual(`Rebuild step ${index + 1} and its control flow manually.`)
-    if (step.provider === 'workato_variable' && step.name === 'declare_variable') return variable(settings)
-    if (step.provider === 'rest' && step.name === 'make_request_v2' && providers.has('rest')) return http(settings)
-    return manual(`Rebuild the unsupported connector or action at step ${index + 1}.`)
+    try {
+      if (step.provider === 'workato_variable' && step.name === 'declare_variable') return variable(settings)
+      if (step.provider === 'rest' && step.name === 'make_request_v2' && providers.has('rest')) return http(settings)
+      return manual('Rebuild the unsupported connector or action.')
+    } catch (error) {
+      if (error instanceof ManualConversion) return manual(`Step ${index + 1}: ${error.message}`)
+      throw error
+    }
   })
-  return { name: root.name, at: input.trigger_at.slice(0, 5), timezone: input.timezone,
+  return { name: root.name, ...(root.description ? { description: root.description } : {}),
+    at: input.trigger_at.slice(0, 5), timezone, ...(inherited ? { inherited: true } : {}),
     concurrency: root.concurrency ?? 1, actions }
 }
 
@@ -135,7 +159,7 @@ type Projected = { kind: 'workato-recipe' | 'workato-asset'; sourceId: string; p
 
 /** Read the downloaded RLCM package in memory. Only projected recipe fields and
  * manual-conversion dispositions reach the shared door, never the original ZIP. */
-export async function readWorkatoPackage(bytes: Uint8Array): Promise<Projected[]> {
+export async function readWorkatoPackage(bytes: Uint8Array, accountTimezone?: string): Promise<Projected[]> {
   if (bytes.length > WORKATO_MAX_BYTES) return manual('Choose a Workato ZIP of at most 128 KiB.')
   const zip = new ZipReader(new Uint8ArrayReader(bytes), { useWebWorkers: false })
   const records: Projected[] = [], paths = new Set<string>()
@@ -149,7 +173,7 @@ export async function readWorkatoPackage(bytes: Uint8Array): Promise<Projected[]
         return manual('The Workato ZIP has an invalid or repeated entry path.')
       if (paths.size === 80) return manual('The Workato ZIP has more than 80 entries.')
       paths.add(path)
-      if (entry.directory || path === 'manifest.json') continue
+      if (entry.directory) continue
       const mode = (entry.unixMode ?? 0) & 0o170000
       if ((mode && mode !== 0o100000) || entry.encrypted)
         return manual('Use a Workato ZIP with ordinary, unencrypted files.')
@@ -166,11 +190,12 @@ export async function readWorkatoPackage(bytes: Uint8Array): Promise<Projected[]
       let root: ObjectValue | undefined
       try { root = object(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(contents))) } catch { /* reported below */ }
       const id = root?.id
-      const sourceId = typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? `id:${id}` : path
+      const sourceId = (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) ||
+        (typeof id === 'string' && /^[1-9][0-9]{0,29}$/.test(id)) ? `id:${id}` : path
       let payload: ObjectValue
       try {
         if (!root) throw new ManualConversion('This .recipe.json entry is invalid JSON.')
-        payload = recipe(root)
+        payload = recipe(root, accountTimezone)
         try { assertNoCredentials(payload) }
         catch { throw new ManualConversion('Remove credential values and rebind connections before importing this recipe.') }
       } catch (error) {
@@ -224,7 +249,7 @@ export function workatoSource(env: ImportTargetEnv, ownerId: string): ImportDoor
       const report = (reason: string) => ({ effects: [], unmapped: [{ reason, ...(label ? { field: label } : {}) }] })
       if (value.manual !== undefined || record.kind !== 'workato-recipe')
         return report(plainText(value.manual, 180) ? value.manual : 'Recreate this Workato asset separately.')
-      if (!name(value.name) || !plainText(value.timezone, 80) || typeof value.at !== 'string' ||
+      if (!name(value.name) || !plainText(value.timezone, 80) || typeof value.at !== 'string' || !minute.test(value.at) ||
         !Number.isInteger(value.concurrency) || !Array.isArray(value.actions) || !value.actions.length ||
         value.actions.length > MAX_ACTIONS)
         return report('Review the Workato recipe settings manually.')
@@ -239,9 +264,9 @@ export function workatoSource(env: ImportTargetEnv, ownerId: string): ImportDoor
           }
           if (action?.kind === 'post' && object(action.body) && literal(action.body)) {
             let url: string
-            try { url = validateImportTargetUrl(env, action.url) }
-            catch { return manual('Use an absolute HTTP destination on the installation’s declared receiver origin.') }
-            return { id, type: 'http', name: 'Send JSON request', body_kind: 'json',
+            try { url = checkEgress(validateImportTargetUrl(env, action.url)).href }
+            catch { return manual(`Step ${index + 1}: Use a public HTTP destination on the installation’s declared receiver origin.`) }
+            return { id, type: 'http', name: name(action.label) ? action.label : 'Send JSON request', body_kind: 'json',
               input: { method: 'POST', url: { $literal: url }, body: { $literal: action.body } } }
           }
           return manual('Convert the unsupported action manually.')
@@ -253,8 +278,9 @@ export function workatoSource(env: ImportTargetEnv, ownerId: string): ImportDoor
         validateGraph(graph)
         return {
           effects: [{ targetKind: 'workflow', targetId: `import-${sha256(canonicalJson(['workato', record.sourceId]))}`,
-            value: { name: value.name, created_by: ownerId, status: 'draft', graph } }],
-          unmapped: [{ field: value.name, reason: 'Supported daily schedule and recipe actions.' }],
+            value: { name: value.name, ...(typeof value.description === 'string' && value.description ? { description: value.description } : {}),
+              created_by: ownerId, status: 'draft', graph } }],
+          unmapped: [{ field: value.name, reason: `Supported daily schedule at ${value.at} (${value.timezone}${value.inherited ? ', Workato account timezone supplied by owner' : ''}); ${steps.length} native steps.` }],
         }
       } catch (error) {
         return report(error instanceof ManualConversion ? error.message : 'Review the schedule or native step configuration manually.')

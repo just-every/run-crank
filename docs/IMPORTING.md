@@ -533,17 +533,32 @@ The copied file inventory is recorded in `base-copies.json`.
 
 In Workato, open **Tools → Recipe lifecycle management → Export**. Build a
 package for your project and download the ZIP. In Crank, sign in as the owner
-and open **Move in → Move from Workato**. Choose the ZIP, select **Plan Workato
-import**, and review the plan before approving it. The ZIP can contain up to
-20 assets and be at most 128 KiB. [Workato’s package export guide](https://docs.workato.com/en/recipe-development-lifecycle/export.html)
+and open **Move in → Move from Workato**. Choose the ZIP. If daily recipes use
+the Workato account’s default timezone, enter that IANA timezone before
+selecting **Plan Workato import**. A recipe’s explicit timezone takes precedence.
+Review the plan before approving it. The ZIP can contain up to 20 assets and be
+at most 128 KiB. Select a smaller set of assets in Workato for larger exports.
+[Workato’s package export guide](https://docs.workato.com/en/recipe-development-lifecycle/export.html)
 
 Crank creates inactive drafts for recipes with a daily, whole-minute Scheduler
-trigger and an explicit IANA timezone. It maps literal string variable defaults
-and unauthenticated JSON POST actions with absolute URLs on the installation’s
-declared receiver origin. It lists other recipes and package assets for manual
-conversion. Supported recipes can have up to 24 actions. Review and explicitly
-publish drafts to start their schedules.
-Re-uploading the same package keeps existing drafts. Crank uses the recipe ID
-when present and the ZIP entry path otherwise, so keep those paths stable when
-re-exporting. The test package is synthetic and follows Workato’s documented
-recipe shape. [Workato recipe JSON reference](https://github.com/workato-devs/recipe-skills/blob/main/skills/workato-recipes/fundamentals/recipe-structure.md)
+trigger and up to 24 supported actions. It keeps the recipe name, description,
+concurrency, local time and timezone. It maps literal string variable defaults
+and unauthenticated JSON POST actions with absolute public URLs on the
+installation’s declared receiver origin. Crank serializes JSON request bodies
+and parses responses according to their content type. Crank skips missed
+schedule occurrences under its own schedule policy. Review those settings and
+explicitly publish the drafts to start their schedules.
+
+The preview lists recipes and package files that need manual conversion. It
+also lists the source metadata that stays in Workato, including project
+folders, tags, access policies, editor schemas and connection configuration.
+Use the original package as the reference for manual work. Callable recipes,
+account and gateway binding, API definitions, sandbox comparisons and
+production cutover still need their own migration work.
+
+Re-uploading the same package with the same timezone keeps existing drafts.
+Crank uses the recipe ID when present and the ZIP entry path otherwise, so
+keep those paths stable when re-exporting. An unused, unchanged import can be
+undone from Move in. The test package is synthetic and follows Workato’s
+documented recipe shape.
+[Workato recipe JSON reference](https://github.com/workato-devs/recipe-skills/blob/main/skills/workato-recipes/fundamentals/recipe-structure.md)

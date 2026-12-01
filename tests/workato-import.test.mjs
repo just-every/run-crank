@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { harness } from './harness.mjs'
+import { runs, settled } from './kit.mjs'
 
 const zip = await readFile(new URL('./fixtures/workato/operations.zip', import.meta.url))
 const receiver = 'https://receiver.example'
@@ -21,10 +23,26 @@ async function finishSetup(h) {
   })
   assert.equal(response.headers.get('location'), '/app')
 }
-function upload(bytes = zip) {
+function upload(bytes = zip, timezone) {
   const form = new FormData()
   form.set('package', new Blob([bytes], { type: 'application/zip' }), 'operations.zip')
+  if (timezone !== undefined) form.set('timezone', timezone)
   return form
+}
+
+async function inheritedTimezonePackage(target, description) {
+  const archive = new ZipReader(new Uint8ArrayReader(zip))
+  const entries = await archive.getEntries()
+  const exported = JSON.parse(await entries.find(entry => entry.filename.endsWith('/receiver_post.recipe.json')).getData(new TextWriter()))
+  await archive.close()
+  exported.description = description
+  delete exported.code.input.timezone
+  exported.code.block[0].input.request.url = target + '/events'
+  exported.code = JSON.stringify(exported.code)
+  const writer = new ZipWriter(new Uint8ArrayWriter())
+  await writer.add('manifest.json', new TextReader(JSON.stringify({ project: 'Operations' })))
+  await writer.add('Operations/receiver_post.recipe.json', new TextReader(JSON.stringify(exported)))
+  return writer.close()
 }
 function approval(html) {
   const form = new URLSearchParams()
@@ -37,10 +55,10 @@ function approval(html) {
 }
 
 test('Workato packages plan, apply, deduplicate and undo within the owner’s installation', async t => {
-  let sends = 0
-  const h = await harness(receiver, { edge(request) {
+  const sends = []
+  const h = await harness(receiver, { async edge(request) {
     if (new URL(request.url).origin === receiver) {
-      sends++
+      sends.push({ method: request.method, body: await request.json() })
       return Response.json({ ok: true })
     }
   } })
@@ -97,7 +115,7 @@ test('Workato packages plan, apply, deduplicate and undo within the owner’s in
   const unchanged = approval(reimport.body)
   assert.equal((await submit(h, 'apply', unchanged)).status, 200)
   assert.deepEqual(await h.get('workflows'), workflows)
-  assert.equal(sends, 0, 'approval never runs the draft')
+  assert.equal(sends.length, 0, 'approval never runs the draft')
 
   const other = await harness(receiver, { bindings: { OWNER_EMAIL: 'operations@other.example' } })
   t.after(() => other.close())
@@ -122,4 +140,53 @@ test('Workato packages plan, apply, deduplicate and undo within the owner’s in
   assert.equal((await submit(h, 'undo', new URLSearchParams({ planId: unchanged.get('planId') }))).status, 303)
   assert.equal((await submit(h, 'undo', new URLSearchParams({ planId: form.get('planId') }))).status, 303)
   assert.deepEqual(await h.get('workflows'), [])
+
+  const packageWithInheritedTimezone = await inheritedTimezonePackage(receiver, 'Send the close-of-day report.\nOperations owns this recipe.')
+  const invalidZone = await submit(h, 'preview', upload(packageWithInheritedTimezone, '+09:00'))
+  assert.equal(invalidZone.status, 422, invalidZone.body)
+  const editedPreview = await submit(h, 'preview', upload(packageWithInheritedTimezone, 'America/Chicago'))
+  assert.equal(editedPreview.status, 200, editedPreview.body)
+  assert.match(editedPreview.body, /2 Workato assets in the upload: 1 new/)
+  assert.match(editedPreview.body, /manifest\.json/)
+  assert.match(editedPreview.body, /23:59 \(America\/Chicago, Workato account timezone supplied by owner\)/)
+  assert.match(editedPreview.body, /project folders, tags, access policies/)
+  const reviewed = approval(editedPreview.body)
+  const wrongFingerprint = new URLSearchParams(reviewed)
+  wrongFingerprint.set('reviewedFingerprint', '0'.repeat(64))
+  assert.equal((await submit(h, 'apply', wrongFingerprint)).status, 403)
+  assert.equal((await submit(h, 'apply', reviewed)).status, 200)
+  const [scheduled] = await h.get('workflows')
+  assert.equal(scheduled.description, 'Send the close-of-day report.\nOperations owns this recipe.')
+  assert.equal((await h.get('workflows/' + scheduled.id)).draft.steps[0].name, 'Post to the receiver')
+  assert.equal(sends.length, 0)
+  const modified = await inheritedTimezonePackage(receiver, 'Updated description from Workato.')
+  const replacement = await submit(h, 'preview', upload(modified, 'America/Chicago'))
+  assert.equal(replacement.status, 200, replacement.body)
+  assert.match(replacement.body, /0 new, 1 replaced, 1 unchanged/)
+  const replacementForm = approval(replacement.body)
+  assert.equal((await submit(h, 'apply', replacementForm)).status, 200)
+  assert.equal((await h.get('workflows/' + scheduled.id)).description, 'Updated description from Workato.')
+  assert.equal((await submit(h, 'undo', new URLSearchParams({ planId: replacementForm.get('planId') }))).status, 303)
+  assert.equal((await h.get('workflows/' + scheduled.id)).description, scheduled.description)
+
+  await h.post('workflows/' + scheduled.id + '/publish', {}, h.owner, 201)
+  const due = Date.parse((await h.get('workflows/' + scheduled.id + '/trigger')).schedule.next_due_at)
+  await h.tick(due)
+  await h.tick(due)
+  const [run] = await runs(h, scheduled)
+  assert.equal((await settled(h, run.id)).status, 'succeeded')
+  assert.equal((await runs(h, scheduled)).length, 1)
+  assert.deepEqual(sends, [{ method: 'POST', body: { region: '北, "1"', date: '2026-11-21', text: '' } }])
+  const used = await submit(h, 'undo', new URLSearchParams({ planId: reviewed.get('planId') }))
+  assert.ok(used.status >= 400, used.body)
+  assert.equal((await h.get('workflows/' + scheduled.id)).status, 'published')
+
+  const privateReceiver = await harness('http://127.0.0.1:9051')
+  t.after(() => privateReceiver.close())
+  await finishSetup(privateReceiver)
+  const privatePackage = await inheritedTimezonePackage('http://127.0.0.1:9051', 'Internal receiver')
+  const privatePreview = await submit(privateReceiver, 'preview', upload(privatePackage, 'America/Chicago'))
+  assert.equal(privatePreview.status, 200, privatePreview.body)
+  assert.match(privatePreview.body, /2 Workato assets in the upload: 0 new/)
+  assert.match(privatePreview.body, /Use a public HTTP destination/)
 })
