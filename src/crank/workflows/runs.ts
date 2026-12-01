@@ -1,6 +1,7 @@
 import { mappingTables } from '../tables/mapping'
 import { previewSample, previewStepSamples } from './samples'
 import { collectAnswers, collectFields } from '../engine/steps/collect'
+import { collectAssignmentFence, currentCollectAssignmentMembers, getCollectAssignment } from '../agents/followups/collect-assignments'
 import { collectDeadlines } from '../ops/collect-deadlines'
 import { guardedBatch } from '../access'
 import { cancelExecutorTasks } from '../executors/scheduler'
@@ -71,7 +72,11 @@ export async function runDetail(env: CrankEnv, actor: Actor, runId: string) {
   const payload = mayReadPayload(actor, run.workflow_id)
   const [steps, waits, version, attempts, revisions] = await Promise.all([
     stmt(env, 'SELECT * FROM crank_wf_steps WHERE run_id=? ORDER BY started_at,path', runId).all<Record<string, string | null>>(),
-    stmt(env, 'SELECT path,kind,due_at,expires_at,proposal_json,proposal_digest,reason,created_at,resolved_at,resolution_json,decided_by FROM crank_waits WHERE run_id=? ORDER BY created_at', runId).all<Record<string, string | null>>(),
+    stmt(env, `SELECT w.path,w.kind,w.due_at,w.expires_at,w.proposal_json,w.proposal_digest,w.reason,w.created_at,w.resolved_at,w.resolution_json,w.decided_by,
+      CASE WHEN ? AND w.resolved_at IS NULL THEN
+        (SELECT a.assignee_id FROM crank_collect_assignments a ${currentCollectAssignmentMembers} WHERE a.wait_id=w.id)
+      END AS assignee_id FROM crank_waits w
+      WHERE w.run_id=? ORDER BY w.created_at`, actor.role === 'owner' ? 1 : 0, runId).all<Record<string, string | null>>(),
     stmt(env, 'SELECT number,mode,published_by,published_at,declared_json,graph_json,retry_policy_json FROM crank_workflow_versions WHERE id=?', run.version_id).first<{ number: number; mode: string; published_by: string; published_at: string; declared_json: string; graph_json: string; retry_policy_json: string }>(),
     stmt(env, 'SELECT * FROM crank_wf_attempts WHERE run_id=? ORDER BY path,number', runId).all<any>(),
     stmt(env, 'SELECT * FROM crank_wf_step_revisions WHERE run_id=? ORDER BY path,revision', runId).all<any>(),
@@ -136,21 +141,52 @@ export function stepAt(graph: Graph, path: string): Step | null {
 export async function decideApproval(env: CrankEnv, actor: Actor, runId: string, decision: 'approve' | 'reject', input: Record<string, unknown>) {
   const path = String(input.path ?? '')
   await assertReviewer(env, actor, runId, path, decision==='reject')
+  const result = await resolveDecision(env, actor, runId, path, decision, input)
+  return { ...await runDetail(env, actor, runId), ...result }
+}
+
+export async function collectRequestDetail(env: CrankEnv, actor: Actor, assignmentId: string) {
+  const request = await getCollectAssignment(env, actor, assignmentId)
+  if (!request.pending) return { status: request.decided_by === actor.id ? 'answered' : 'closed' }
+  const version = await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE id=?', request.version_id).first<{ graph_json: string }>()
+  const step = version && stepAt(JSON.parse(version.graph_json), request.path)
+  requireValue(step?.type === 'collect', 'Assigned data request not found', 404)
+  return { status: 'waiting', reason: request.reason, expires_at: request.expires_at, proposal_digest: request.proposal_digest,
+    proposal: JSON.parse((await openText(env, request.workflow_id, request.proposal_json))!), fields: collectFields(step) }
+}
+
+export async function answerCollectRequest(env: CrankEnv, actor: Actor, assignmentId: string, input: Record<string, unknown>) {
+  const request = await getCollectAssignment(env, actor, assignmentId)
+  const result = await resolveDecision(env, actor, request.run_id, request.path, 'approve', { digest: input.digest, edits: input.edits }, assignmentId)
+  return { status: result.answer_ignored ? 'closed' : 'answered', ...result }
+}
+
+async function resolveDecision(env: CrankEnv, actor: Actor, runId: string, path: string, decision: 'approve' | 'reject', input: Record<string, unknown>, assignmentId?: string): Promise<{ answer_ignored?: true }> {
   await collectDeadlines(env, Date.now(), runId)
   const wait = await stmt(env, "SELECT w.*,(SELECT type FROM crank_wf_steps s WHERE s.run_id=w.run_id AND s.path=w.path) AS step_type FROM crank_waits w WHERE run_id=? AND path=? AND kind='approval'", runId, path).first<{ proposal_json: string; proposal_digest: string; resolved_at: string | null; step_type: string }>()
   requireValue(wait, 'No approval is waiting at that step', 404)
-  if (wait.resolved_at && wait.step_type === 'collect') {
-    requireOwner(actor)
-    await guardedBatch(env, actor, 'owner', [auditStatement(env, actor.id, 'collect.answer_ignored', 'run', runId, { path })])
-    return { ...await runDetail(env, actor, runId), answer_ignored: true }
+  const ignoredAnswer = async () => {
+    if (assignmentId) {
+      const fence = collectAssignmentFence(actor, assignmentId, runId, path, 'resolved')
+      const [audit] = await guardedBatch(env, actor, 'read', [
+        auditStatementWhen(env, fence.sql, fence.args, actor.id, 'collect.answer_ignored', 'run', runId, { path }),
+      ])
+      requireValue(audit.meta.changes > 0, 'Assigned data request not found', 404)
+    } else {
+      requireOwner(actor)
+      await guardedBatch(env, actor, 'owner', [auditStatement(env, actor.id, 'collect.answer_ignored', 'run', runId, { path })])
+    }
+    return { answer_ignored: true as const }
   }
+  if (wait.resolved_at && wait.step_type === 'collect') return ignoredAnswer()
   requireValue(!wait.resolved_at, 'This approval was already decided', 409)
   requireValue(input.digest === wait.proposal_digest, 'The proposal changed; review it again', 409)
   const run = await stmt(env, 'SELECT version_id,workflow_id,grant_id FROM crank_wf_runs WHERE id=?', runId).first<{ version_id: string; workflow_id: string; grant_id: string | null }>()
   const graph = JSON.parse((await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE id=?', run!.version_id).first<{ graph_json: string }>())!.graph_json) as Graph
   const step = stepAt(graph, path)
   requireValue(step, 'That step is not in this run’s version', 404)
-  if (step.type === 'collect') requireOwner(actor)
+  if (assignmentId) requireValue(step.type === 'collect', 'Assigned data request not found', 404)
+  else if (step.type === 'collect') requireOwner(actor)
   if (input.defer === true) requireValue(await stmt(env,'SELECT 1 FROM crank_wf_runs WHERE id=? AND grant_id IS NOT NULL',runId).first(),'Deferred review applies only to granted tasks',422)
   const original = JSON.parse((await openText(env, run!.workflow_id, wait.proposal_json))!) as Record<string, unknown>, reason = typeof input.reason === 'string' ? input.reason.slice(0, 1000) : null
   let resolution: Record<string, unknown>
@@ -167,20 +203,22 @@ export async function decideApproval(env: CrankEnv, actor: Actor, runId: string,
   const sessionFence=authority(actor,run!.grant_id || actor.team ? 'read':'owner')
   const executionFence=run!.grant_id ? grantFence(env,run!.grant_id,run!.workflow_id,run!.version_id) : {sql:'1',args:[]}
   const selfFence = decision==='approve' && step.type !== 'collect' ? {sql:'EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=? AND created_by!=?)',args:[runId,actor.id]} : {sql:'1',args:[]}
-  const guard={sql:`(${sessionFence.sql}) AND (${executionFence.sql}) AND (${selfFence.sql})`,args:[...sessionFence.args,...executionFence.args,...selfFence.args]}
+  const fences = [sessionFence, executionFence, selfFence]
+  if (assignmentId) fences.push(collectAssignmentFence(actor, assignmentId, runId, path))
+  const guard = { sql: fences.map(fence => `(${fence.sql})`).join(' AND '), args: fences.flatMap(fence => fence.args) }
   const resolved = await resolveWait(env, runId, path, resolution, actor.id, { digest: wait.proposal_digest,guard,
     audit: auditStatementWhen(env,"changes()=1",[],actor.id,step.type === 'collect' ? 'collect.answer' : decision==='approve'?'run.approve':'run.reject','run',runId,{path,edited:resolution.edited??false,reason},run!.version_id)
   })
   if (!resolved && step.type === 'collect' && await stmt(env, 'SELECT 1 FROM crank_waits WHERE run_id=? AND path=? AND resolved_at IS NOT NULL', runId, path).first()) {
-    await guardedBatch(env, actor, 'owner', [auditStatement(env, actor.id, 'collect.answer_ignored', 'run', runId, { path })])
-    return { ...await runDetail(env, actor, runId), answer_ignored: true }
+    return ignoredAnswer()
   }
   requireValue(resolved, 'The proposal or reviewer authority changed; read the current decision again',409)
   if (input.defer === true) {
     requireValue(run && await stmt(env,'SELECT 1 FROM crank_wf_runs WHERE id=? AND grant_id IS NOT NULL',runId).first(),'Deferred review applies only to granted tasks',422)
-    return runDetail(env,actor,runId)
+    return {}
   }
-  return runDetail(env, actor, (await executeRun(env, runId))!.id)
+  await executeRun(env, runId)
+  return {}
 }
 
 /** A paused run (for example after a connection was revoked) resumes from its checkpoint. */

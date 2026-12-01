@@ -812,16 +812,30 @@ Available field types are `text` (trimmed, 2,000 characters), `number` (finite J
 number), `usd` (decimal string, at most two fractional digits, canonical cents),
 `date` (actual YYYY-MM-DD), `choice` (distinct `choices`) and `checkbox` (boolean).
 There are at most 30 fields. Unknown fields, extra USD precision and invalid dates
-are refused. File fields and non-owner assignments are not implemented.
+are refused. This form supports the six field types listed above and assignment
+to one named workspace member.
 
-The existing owner decision form says **Submit answers**. The same owner-only
-`POST /workflow-runs/:id/approve` with `{path,digest,edits}` validates and records
-one answer; output is `{answered,timed_out,answers,answered_by,answered_at}`.
-`steps.ask.answers.po` maps into later steps. Late/resolved duplicate answers are
-ignored with an audit. Native contacts can use the existing explicit follow-up
-calendar/cadence/escalation door; receiving a contact grants no read or answer
-right. Native owner-only answering is a conservative default pending ct approval,
-not completion of the role/external-assignee requirement.
+When a published production run waits for data, the owner can choose an active
+workspace member under **Assign data request to** on the run page. Choose
+**Owner only** to remove the assignment. The API is
+`POST /api/crank/followups/collect-assignment` with `{run_id,path,assignee_id}`.
+Set `assignee_id` to `null` to remove it. The owner can still submit answers or
+cancel from the run page.
+
+The assigned member sees the request in **Inbox**. `GET /api/crank/inbox` returns
+its `data_request` item. `GET /api/crank/inbox/data-requests/:id` returns the typed
+fields, proposed values and digest for that request. Submit `{digest,edits}` to
+the same path. Membership and the assignment are checked again when the answer
+is recorded. The member's access covers the question. A reassignment or
+deactivation retires the old link. Assignment history records the owner and
+recipient. Archives preserve that history and exclude live assignment authority.
+
+Owners can use `POST /api/crank/workflow-runs/:id/approve` with
+`{path,digest,edits}`. Either form validates and records one answer with output
+`{answered,timed_out,answers,answered_by,answered_at}`. Later steps can map fields
+such as `steps.ask.answers.po`. Resolved duplicates are audited and ignored.
+Working calendars, reminders and escalation use the existing follow-up door and
+its contact authority.
 
 Optional `timeout:{amount,unit}`, `calendar`, `timezone` and `on_timeout:"continue"`
 produce `{answered:false,timed_out:true,answers:null}` for a published timeout

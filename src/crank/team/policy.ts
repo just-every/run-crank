@@ -78,6 +78,7 @@ export async function admitTeamRequest(request: Request, env: CrankEnv, actor: A
   if (path === '/api/crank/state') return
   // The intake door admits only a live, individually named workspace session.
   if ((read || request.method === 'POST') && /^\/api\/crank\/intake-forms\/[a-z0-9-]+\/submit$/.test(path)) return
+  if (/^\/api\/crank\/inbox\/data-requests\/[^/]+$/.test(path)) return
   if(read && (path==='/api/crank/inbox'||path==='/api/crank/followups'||path.startsWith('/api/crank/followups/'))) return
   if (read && ['/api/crank/workflows','/api/crank/workflow-runs','/api/crank/connections','/api/crank/catalog'].includes(path)) return
   let reviewGrantId: string | undefined

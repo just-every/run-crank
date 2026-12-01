@@ -16,7 +16,7 @@ test('WORK-010: durable named digest releases survive concurrency, Chicago DST a
 import { tableStateJourney } from './table-state-journey.mjs';
 import { intakeFormsJourney, intakeRestoreContinuation, intakeSubjectErasure } from './intake-forms-journey.mjs';
 import { subflowsJourney } from './subflows-journey.mjs';
-import { collectJourney } from './collect-journey.mjs';
+import { assignedCollectJourney, collectJourney } from './collect-journey.mjs';
 import { runNoticesJourney } from './run-notices-journey.mjs';
 
 const fake = fakeEdge();
@@ -440,6 +440,7 @@ test('WORK-008: draft edits are listed with author, time and change; one-action 
 test('EXEC-003: run notices retain channel outcomes and safely recover definite non-delivery', async () => { await runNoticesJourney(); });
 
 test('WORK-009: typed native questions survive restart, answer once and preserve calendar, timeout and inactive custody', async () => { await collectJourney(); });
+test('WORK-009: owners assign a typed inbox request to one active member who answers once after restart', assignedCollectJourney);
 
 test('WORK-006: callers pin typed pure and native graph children, independently upgrade, roll back and restore inactive', async () => { await subflowsJourney(); });
 
