@@ -5,6 +5,8 @@ import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
 import { intakeFields } from '../../tables/intake-schema'
+import { requireZone } from '../../engine/dates'
+import { DAYS } from '../../triggers/definition'
 
 export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', 'ai.summarize': 'Summarize', respond: 'Respond', 'email.send': 'Send Email' } as const
 export const DEFAULT_SUMMARY_SOURCE = 'trigger.input.text'
@@ -27,7 +29,7 @@ export function locations(graph: Graph): Location[] {
   ])
   return walk(graph.steps)
 }
-export const nativeGraph = (graph: Graph) => ['manual','intake_form'].includes(graph.trigger.type) && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
+export const nativeGraph = (graph: Graph) => ['manual','intake_form','schedule'].includes(graph.trigger.type) && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
 
 type Kind = 'text' | 'number' | 'boolean' | 'null' | 'object' | 'list'
 export interface NamedField { ref: string; label: string; kind: Kind }
@@ -260,9 +262,44 @@ function editEmail(step: Step, form: Record<string, string>) {
   else step.cap = {max_recipients: Number(cap)}
 }
 
+const WEEKDAYS = DAYS.slice(1, 6)
+
+export function scheduleMode(trigger: Graph['trigger']) {
+  if (trigger.type !== 'schedule') return null
+  if (trigger.every_minutes !== undefined) return 'interval'
+  const days = trigger.days
+  if (!trigger.business_days_only && trigger.day_of_month === undefined && Array.isArray(days) &&
+      days.length === WEEKDAYS.length && WEEKDAYS.every(day => days.includes(day))) return 'weekdays'
+  return null
+}
+
+function scheduleEdit(source: Graph, form: Record<string, string>): Graph {
+  const zone = form.timezone?.trim() ?? ''
+  if (zone.length > 100 || !/^[A-Za-z]/.test(zone)) return fail('timezone', 'Enter a named timezone such as America/New_York or UTC.')
+  try { requireZone(zone) } catch { return fail('timezone', 'Enter a named timezone such as America/New_York or UTC.') }
+
+  const previous: Record<string, unknown> = source.trigger.type === 'schedule' ? source.trigger : {}
+  const { every_minutes, at, days, calendar, business_days_only, day_of_month, ...settings } = previous
+  const trigger: Graph['trigger'] = { ...settings, type: 'schedule', timezone: zone }
+  if (form.schedule_mode === 'interval') {
+    const minutes = Number(form.every_minutes)
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return fail('every_minutes', 'Enter a whole number from 1 to 1440.')
+    trigger.every_minutes = minutes
+  } else if (form.schedule_mode === 'weekdays') {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(form.at ?? '')) return fail('at', 'Enter a local time in HH:MM format.')
+    trigger.at = form.at
+    trigger.days = WEEKDAYS
+  } else return fail('schedule_mode', 'Choose an interval or weekday schedule.')
+
+  const graph = { ...source, trigger }
+  try { validateGraph(graph) } catch (error) { return fail('operation', (error as Error).message) }
+  return graph
+}
+
 /** Edits build a new graph only. The caller saves via the authorized draft API. */
 export function editNative(source: Graph, form: Record<string,string>): {graph: Graph; selected: string} {
-  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual and intake workflows with native map, filter, paths, delay, summarize, respond and email steps.')
+  if (form.operation === 'schedule') return { graph: scheduleEdit(source, form), selected: 'trigger' }
+  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual, intake and scheduled workflows with native map, filter, paths, delay, summarize, respond and email steps.')
   const graph = structuredClone(source), operation = form.operation
   const location = locations(graph).find(l => l.step.id === form.step)
   let selected = form.step ?? 'trigger'

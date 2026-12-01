@@ -1,18 +1,21 @@
 import { esc, hidden } from '../document'
+import { formatDate } from '../../engine/dates'
 import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
-import { ARITHMETIC, DEFAULT_SUMMARY_SOURCE, emailMappingText, destinations, EDIT_OPERATORS, fieldFormat, isRunInputField, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, ROUNDING, runInputFields, type NamedField } from './native'
+import { nextOccurrence } from '../../triggers/schedule'
+import { ARITHMETIC, DEFAULT_SUMMARY_SOURCE, emailMappingText, destinations, EDIT_OPERATORS, fieldFormat, isRunInputField, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, ROUNDING, runInputFields, scheduleMode, type NamedField } from './native'
 import { intakeFields, type IntakeField } from '../../tables/intake-schema'
 
-export interface EditFeedback { form: Record<string,string>; field?: string; message?: string }
+export interface EditFeedback { form: Record<string,string>; field?: string; message?: string; schedulePreview?: Graph['trigger'] }
 export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback; triggerSample?: {id: string; payload: unknown}; fieldPreview?: string }
 type Values = Record<string, unknown>
 let serial = 0
 function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
   const fields = {operation,...identity}, submitted = ctx.feedback?.form
   const active = submitted && Object.entries(fields).every(([key,value]) => String(value) === submitted[key])
-  const error = active ? ctx.feedback : undefined
+  const error = active && ctx.feedback?.message ? ctx.feedback : undefined
+  const draftDigest = active ? submitted.draft_digest : ctx.digest
   const formId = 'native-' + ++serial
   const value = (key: string, fallback: unknown) => active && submitted[key] !== undefined ? submitted[key] : fallback
   const input = (key: string, label: string, initial: unknown, attrs = '') => {
@@ -27,10 +30,36 @@ function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
     const invalid = error?.field === key, errorId = formId + '-' + key + '-error'
     return `<label for="${formId}-${key}">${esc(label)}</label><textarea id="${formId}-${key}" name="${key}" rows="${rows}"${invalid ? ` aria-invalid="true" aria-describedby="${errorId}"` : ''}>\n${esc(value(key,initial))}</textarea>${invalid ? `<p class="field-error" id="${errorId}">${esc(error.message)}</p>` : ''}`
   }
-  const form = (body: string, label: string, danger=false, extra='') => `<form class="native-form" method="post" action="/app/workflows/${esc(ctx.workflowId)}/edit" novalidate>${hidden('draft_digest',value('draft_digest', ctx.digest))}${Object.entries(fields).map(([k,v])=>hidden(k,v)).join('')}${error?.message && !body.includes('aria-invalid') ? `<p role="alert" class="field-error">${esc(error.message)}</p>` : ''}${body}<button class="btn btn-${danger?'danger':'secondary'} btn-small">${esc(label)}</button>${extra}</form>`
+  const form = (body: string, label: string, danger=false, extra='') => `<form class="native-form" method="post" action="/app/workflows/${esc(ctx.workflowId)}/edit" novalidate>${hidden('draft_digest',draftDigest)}${Object.entries(fields).map(([k,v])=>hidden(k,v)).join('')}${error?.message && !body.includes('aria-invalid') ? `<p role="alert" class="field-error">${esc(error.message)}</p>` : ''}${body}<button class="btn btn-${danger?'danger':'secondary'} btn-small">${esc(label)}</button>${extra}</form>`
   return {input,select,textarea,form}
 }
 const options = (items: Record<string,string>) => Object.entries(items).map(([value,label])=>({value,label}))
+function nextRun(trigger: Graph['trigger'], now: number) {
+  const zone = String(trigger.timezone)
+  const next = nextOccurrence(trigger, now)
+  return next ? `${formatDate(next.at, 'ddd, MMM D YYYY [at] h:mm A [UTC]Z', zone)} · ${zone}` : 'No upcoming run found.'
+}
+
+export function scheduleSettings(ctx: NativeContext, now: number, canPrepare: boolean) {
+  const trigger = ctx.graph.trigger, mode = scheduleMode(trigger)
+  const saved = trigger.type === 'schedule' && trigger.timezone
+    ? `<p><strong>Next draft run</strong><br>${esc(nextRun(trigger, now))}</p>` : ''
+  if (!canPrepare) return saved ? `<section class="inspector-block">${saved}</section>` : ''
+
+  const forms = (['interval', 'weekdays'] as const).map(kind => {
+    const b = builder(ctx, 'schedule', { schedule_mode: kind })
+    const submitted = ctx.feedback?.form.operation === 'schedule' && ctx.feedback.form.schedule_mode === kind
+    const preview = submitted && ctx.feedback?.schedulePreview
+    const recurrence = kind === 'interval'
+      ? b.input('every_minutes', 'Minutes between runs', trigger.every_minutes ?? 15, 'type="number" min="1" max="1440" step="1" required')
+      : b.input('at', 'Local run time', trigger.at ?? '09:00', 'type="time" required')
+    const zone = b.input('timezone', 'Timezone', trigger.timezone || 'UTC', 'maxlength="100" placeholder="America/New_York" required')
+    return `<details${(submitted || (!ctx.feedback && mode === kind)) ? ' open' : ''}><summary>${kind === 'interval' ? 'Interval' : 'Weekdays (Monday to Friday)'}</summary>${b.form(
+      recurrence + zone + '<button class="btn btn-secondary btn-small" name="intent" value="preview">Preview next run</button>', 'Save schedule')}${preview ? `<p role="status"><strong>Next run preview</strong><br>${esc(nextRun(preview, now))}</p>` : ''}</details>`
+  })
+  return `<section id="schedule-settings" class="inspector-block native-settings"><h3>Schedule settings</h3>${saved}<p>${trigger.type !== 'schedule' || !mode ? 'Saving a schedule replaces the current draft trigger. ' : ''}The schedule takes effect when published.</p>${forms.join('')}</section>`
+}
+
 function sourceOptions(fields: NamedField[], selected: string | null, placeholder: string) {
   const choices = [{value:'',label:placeholder}, ...fields.map(f=>({value:f.ref,label:f.label+' · '+f.kind}))]
   if (isRunInputField(selected) && !fields.some(f=>f.ref===selected)) choices.push({value:selected,label:'Run input · '+selected.slice('trigger.input.'.length)})

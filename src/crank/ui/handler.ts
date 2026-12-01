@@ -32,8 +32,8 @@ import { importDoor, reviewZapierPlan, screenedZapierImport } from '../import-do
 import { DoorError } from '../../modules/import-kit/src/door/protocol'
 import { dataApi } from '../data'
 import { encryptionPanel, retentionPanels, retentionPreview, sensitivePanel } from './retention-view'
-import { authorize, requireOwner, requireWriteOrigin } from '../access'
-import { canonical, digest, type CrankEnv } from '../model'
+import { authorize, requireOwner, requirePrepare, requireWriteOrigin } from '../access'
+import { canonical, digest, requireValue, type CrankEnv } from '../model'
 import { authResponse } from '../../auth.server'
 import { document, esc } from './document'
 import { flowsView, runsView } from './flows'
@@ -272,12 +272,19 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       const nativeEdit=/^\/app\/workflows\/([^/]+)\/edit$/.exec(url.pathname)
       if(nativeEdit) {
         const workflowId=decodeURIComponent(nativeEdit[1]), workflow=await read('/api/crank/workflows/'+encodeURIComponent(workflowId))
+        if(form.operation==='schedule') {
+          requirePrepare(actor)
+          requireValue(!actor.team || completeGrant(actor,'prepare',workflowId), 'No complete explicit grant authorizes this action and resource', 403)
+        }
         if(form.draft_digest!==workflow.draft_digest)return page('Draft changed',`<p class="notice">The draft changed. Reload it before saving; your changes were not applied.</p><a href="/app/workflows/${esc(workflowId)}">Reload draft</a>`,{},409)
         try {
           const edited=editNative(workflow.draft,form)
           if (form.operation === 'field' && form.intent === 'preview') {
             const {result} = await evaluatePreview(env, actor, workflowId, {sample_id: form.sample_id}, {editedStep: {graph: edited.graph, path: edited.selected}})
             return editorPage(workflowId, new URLSearchParams({step: edited.selected, tab: 'setup'}), result, {form})
+          }
+          if(form.operation==='schedule' && form.intent==='preview') {
+            return editorPage(workflowId,new URLSearchParams({step:'trigger'}),undefined,{form,schedulePreview:edited.graph.trigger})
           }
           const response=await call('/api/crank/workflows/'+encodeURIComponent(workflowId)+'/draft',{graph:edited.graph,draft_digest:form.draft_digest}), result:any=await response.json()
           if(!response.ok)return page('Save refused',`<p class="notice">${esc(result.error)}</p><a href="/app/workflows/${esc(workflowId)}">Reload draft</a>`,{},response.status)
