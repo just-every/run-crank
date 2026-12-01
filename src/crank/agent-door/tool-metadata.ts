@@ -3,6 +3,7 @@ import { requirePrepare } from '../access.ts'
 import type { CrankEnv } from '../model.ts'
 import { resolveActor } from './native.ts'
 import { arraySchema, nativeCall, nativeGuard, nullableText, objectSchema, pathPart, pick, query, record, standard, strings, textSchema } from './tool-native.ts'
+import { recordLink } from './record-links.ts'
 
 const runKeys = ['id', 'mode', 'workflow_id', 'version_id', 'trigger_kind', 'business_outcome', 'status', 'source_time', 'payload_expired_at', 'received_at', 'started_at', 'finished_at', 'latency_ms']
 const runProperties = Object.fromEntries(runKeys.map(key => [key, key === 'latency_ms' ? { type: ['number', 'null'] } : nullableText]))
@@ -13,6 +14,10 @@ const operationSchema = objectSchema({ id: textSchema, name: { type: 'string' },
 const catalogSchema = objectSchema({ app: textSchema, name: { type: 'string' }, clauses: strings, actions: arraySchema(operationSchema), searches: arraySchema(operationSchema), triggers: arraySchema(operationSchema), restrictions: strings }, ['app', 'name', 'clauses', 'actions', 'searches', 'triggers'])
 const inventoryItem = objectSchema({ app: textSchema, operation: textSchema, public_api: { enum: ['openapi', 'rest', 'partner', 'none'] } }, ['app', 'operation'])
 const coverageItem = objectSchema({ app: { type: 'string' }, operation: { type: 'string' }, public_api: { type: 'string' }, source: { type: 'string' }, status: { enum: ['native', 'agent-buildable', 'blocked'] }, clause: { type: 'string' }, reason: { type: 'string' }, operation_id: { type: 'string' } }, ['app', 'operation', 'status'])
+
+export function runView(value: Record<string, unknown>) {
+  return { ...pick(value, runKeys), step_count: (value.steps as unknown[]).length, wait_count: (value.waits as unknown[]).length, attempt_count: (value.attempts as unknown[]).length }
+}
 
 export function metadataTools(env: CrankEnv): ToolDefinition[] {
   const base = { classes: ['standard'] as ['standard'], untrusted: true }
@@ -36,7 +41,10 @@ export function metadataTools(env: CrankEnv): ToolDefinition[] {
       clauses: ['EXEC-005'], inputSchema: objectSchema({ workflow: textSchema, status: textSchema, before: textSchema, limit: { type: 'integer', minimum: 1, maximum: 100 }, from: textSchema, to: textSchema }),
       outputSchema: objectSchema({ runs: arraySchema(runSchema), next: nullableText }, ['runs', 'next']),
       classify: async (args, ctx) => standard((await listRuns(args, ctx)).runs.length),
-      run: async (args, ctx) => ({ result: await listRuns(args, ctx) }),
+      run: async (args, ctx) => {
+        const result = await listRuns(args, ctx)
+        return { result, resources: result.runs.map(run => recordLink('run', String(run.id))) }
+      },
     },
     {
       ...base, name: 'crank.runs.get', title: 'Read run metadata', scope: 'runs:read', readOnly: true,
@@ -45,7 +53,10 @@ export function metadataTools(env: CrankEnv): ToolDefinition[] {
       outputSchema: objectSchema({ ...runProperties, step_count: { type: 'integer', minimum: 0 }, wait_count: { type: 'integer', minimum: 0 }, attempt_count: { type: 'integer', minimum: 0 } }, ['id', 'workflow_id', 'version_id', 'status', 'business_outcome', 'step_count', 'wait_count', 'attempt_count']),
       target: async (args, ctx) => ({ kind: 'run', id: String((await runDetail(args, ctx)).id) }),
       classify: async (args, ctx) => { await runDetail(args, ctx); return standard() },
-      run: async (args, ctx) => { const value = await runDetail(args, ctx); return { result: { ...pick(value, runKeys), step_count: (value.steps as unknown[]).length, wait_count: (value.waits as unknown[]).length, attempt_count: (value.attempts as unknown[]).length } } },
+      run: async (args, ctx) => {
+        const value = await runDetail(args, ctx)
+        return { result: runView(value), resources: [recordLink('run', String(value.id))] }
+      },
     },
     {
       ...base, name: 'crank.connections.list', title: 'List connection metadata', scope: 'connections:read', readOnly: true,

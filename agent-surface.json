@@ -8,6 +8,7 @@
     "pause",
     "audit",
     "idempotency",
+    "resources",
     "prompts"
   ],
   "tools": [
@@ -348,7 +349,10 @@
       "reason": "installation"
     }
   ],
-  "resources": [],
+  "resources": [
+    "crank://workflows/{id}",
+    "crank://runs/{id}"
+  ],
   "escalations": [
     {
       "id": "add-scope",
@@ -468,6 +472,20 @@
           "pointer": "/revision"
         },
         "description": "Supplier intake prepared for the native owner to review"
+      },
+      "resource": {
+        "uriTemplate": "crank://workflows/{id}",
+        "state": {
+          "id": {
+            "$from": "update",
+            "pointer": "/id"
+          },
+          "revision": {
+            "$from": "update",
+            "pointer": "/revision"
+          },
+          "description": "Supplier intake prepared for the native owner to review"
+        }
       },
       "expect": [
         {

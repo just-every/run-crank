@@ -88,7 +88,10 @@ export async function recoveryJourney(){
    const changed=operation==='duplicate'?{workflow_id:frozen.id===source.id?'synthetic-crank-foreign':frozen.id}:operation==='update'?{description:'Changed arguments'}:{name:'Changed arguments'};
    assert.equal(code(await call('crank.workflows.'+operation,{...args,...changed})),'idempotency_conflict');
    const resumed=await Promise.all(Array.from({length:4},()=>retry(call,'crank.workflows.'+operation,args)));
-   for(const answer of resumed)assert.deepEqual(value(answer),frozen);
+   for(const answer of resumed){
+    assert.deepEqual(value(answer),frozen);
+    assert.deepEqual(answer.value.result.content.filter(item=>item.type==='resource_link').map(item=>item.uri),['crank://workflows/'+frozen.id]);
+   }
    assert.equal(new Set(resumed.map(r=>r.value.id)).size,4,'retries use distinct JSON-RPC IDs');
    assert.deepEqual(await h.get('workflows'),witness);
    assert.deepEqual(await h.get('workflows/'+frozen.id),edited,'recovery never overwrites subsequent edits');
