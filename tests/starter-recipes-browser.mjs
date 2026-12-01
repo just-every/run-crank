@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import { customBrowserRuntime } from './custom-browser-runtime.mjs';
 import { harness } from './harness.mjs';
-import { archive } from './restore-journey.mjs';
+import { archive, inventory } from './restore-journey.mjs';
 
 const evidence = process.env.CRANK_EVIDENCE;
 assert.ok(evidence, 'Set CRANK_EVIDENCE');
@@ -30,8 +30,10 @@ try {
   await page.getByRole('link', { name: 'Release 1.0.0', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Release 1.0.0 preview' })).toBeVisible();
   const sample = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Synthetic sample', exact: true }) });
-  assert.deepEqual(JSON.parse(await sample.locator('pre').last().innerText()), { reference_code: 'ORDER KY 1042' });
+  const olderOutput = { reference_code: 'ORDER KY 1042' };
+  assert.deepEqual(JSON.parse(await sample.locator('pre').last().innerText()), olderOutput);
   const olderDigest = await sample.locator('input[name=digest]').inputValue();
+  const olderSelection = { release: '1.0.0', digest: olderDigest };
 
   await page.getByRole('link', { name: 'Release 1.1.0', exact: true }).click();
   const preview = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Release 1.1.0 preview' }) });
@@ -44,6 +46,7 @@ try {
   const stale = await page.request.post(origin + '/app/workflow-recipes', { headers: { origin }, form: { release: '1.1.0', digest: olderDigest } });
   assert.equal(stale.status(), 409, 'installation requires the digest for the chosen release');
   await h.post('workflows', { starter_recipe: { release: '1.1.0', digest: await sample.locator('input[name=digest]').inputValue() } }, '', 401);
+  await h.post('workflows', { starter_recipe: olderSelection, environment: 'Invalid environment' }, h.owner, 400);
   assert.deepEqual(await h.get('workflows'), [], 'refused installs create no workflows');
 
   for (const width of [1440, 390]) {
@@ -60,6 +63,8 @@ try {
   const samples = await h.get(`workflows/${workflowId}/samples`);
   assert.deepEqual(samples.samples.map(s => [s.selected, s.payload]), [[true, { input }]]);
   assert.equal((await h.get(`workflows/${workflowId}`)).status, 'draft');
+  await h.post(`workflows/${workflowId}/test`, { sample_id: samples.samples[0].id, draft_digest: '0'.repeat(64) }, h.owner, 409);
+  assert.deepEqual((await h.get('workflow-runs')).runs, [], 'a stale draft preview starts no test');
 
   await page.getByRole('button', { name: 'Run recipe sample' }).click();
   await expect(page).toHaveURL(/\/app\/workflow-runs\/[^/?]+$/);
@@ -85,8 +90,35 @@ try {
   await page.goto(origin + '/app');
   await expect(page.locator('.list-row').filter({ hasText: 'Normalize a reference code' })).toContainText('Draft');
 
+  await page.getByRole('link', { name: 'Browse starter recipes' }).click();
+  await page.getByRole('link', { name: 'Release 1.0.0', exact: true }).click();
+  await page.getByRole('button', { name: 'Create draft from recipe' }).click();
+  await expect(page.getByText('Starter recipe release 1.0.0.', { exact: true })).toBeVisible();
+  const olderId = new URL(page.url()).pathname.split('/').at(-1);
+  assert.notEqual(olderId, workflowId);
+  await page.getByRole('button', { name: 'Run recipe sample' }).click();
+  await expect(page.getByText('Test · Success', { exact: true })).toBeVisible();
+  const olderRun = await h.get(`workflow-runs/${new URL(page.url()).pathname.split('/').at(-1)}`);
+  assert.deepEqual(olderRun.steps.map(step => step.step_id).sort(), ['output', 'trim', 'uppercase']);
+  assert.deepEqual(olderRun.steps.find(step => step.step_id === 'output').output, olderOutput);
+  assert.equal((await h.get(`workflows/${olderId}`)).published_version_id, null);
+  const sandbox = await h.post('workflows', { starter_recipe: olderSelection, environment: 'sandbox' }, h.owner, 201);
+  assert.equal((await h.get(`workflows/${sandbox.id}`)).environment, 'sandbox');
+
+  const exported = await archive(h);
+  const original = inventory(exported);
+  const creation = original.map(JSON.parse).find(({ table, row }) => table === 'crank_audit' && row.action === 'workflow.create' && row.subject_id === workflowId);
+  const recipeAudit = JSON.parse(creation.row.detail_json);
+  assert.equal(recipeAudit.recipe_release, 'starter-recipe:normalize-reference-code@1.1.0');
+  assert.match(recipeAudit.recipe_digest, /^[a-f0-9]{64}$/);
   receiving = await harness('http://127.0.0.1:9');
-  await receiving.post('data/restore', { archive: await archive(h), confirm: 'RESTORE' });
+  await receiving.get(`workflows/${workflowId}`, receiving.owner, 404);
+  await receiving.post('data/restore', { archive: exported, confirm: 'RESTORE' });
+  await receiving.get(`workflows/${workflowId}`, h.owner, 401);
+  const reexported = inventory(await archive(receiving));
+  const added = reexported.filter(row => !original.includes(row));
+  assert.deepEqual(added.map(row => [JSON.parse(row).table, JSON.parse(row).row.action]), [['crank_audit', 'data.restore']]);
+  assert.deepEqual(reexported.filter(row => row !== added[0]), original, 'every exported recipe-draft record and field survives restore');
   await receiving.tick();
   const restored = await receiving.get(`workflows/${workflowId}`);
   assert.equal(restored.description, workflow.description);

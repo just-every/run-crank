@@ -1,8 +1,8 @@
 import { workflowEstimateView } from '../usage'
 import { validateGraph, type Graph } from '../../engine/graph'
-import { completeGrant } from '../../team/policy'
+import { completeGrant, grantsAction } from '../../team/policy'
 import { customGatewayIds } from '../../custom/use-scope'
-import { canonical, type AgentDoorAttribution } from '../../model'
+import { canonical, type Actor, type AgentDoorAttribution } from '../../model'
 import { action, chip, clock, esc, hidden, personName } from '../document'
 import { renameOf, renamesBetween } from '../failure'
 import { icon } from '../icons'
@@ -16,7 +16,7 @@ import { restorePanel } from './restore'
 
 export interface EditorData {
   editFeedback?: EditFeedback; sampleData?: any; triggerState?: any; workflow: any; current: Version | null; previous: Version | null; graphs: Map<string, Graph>; runs: RunDetail[]; connections: Connection[]
-  today: { runs: number; failed: number; awaiting_approval: number }; tokens: any[]; actor: any; params: URLSearchParams; preview?: any; customPicker?:string; approvals: number; people: { id: string; name: string }[]
+  today: { runs: number; failed: number; awaiting_approval: number }; tokens: any[]; actor: Actor; params: URLSearchParams; preview?: any; customPicker?:string; approvals: number; people: { id: string; name: string }[]
 }
 
 /** Field-level differences of each changed step between two versions. */
@@ -62,9 +62,13 @@ export function editorView(d: EditorData): { content: string; page: Page } {
   const liveAuthority = wf.versions.find((v:any)=>v.id===wf.published_version_id)?.authority
   const liveAccounts = [...(liveAuthority?.connections ?? []), ...(liveAuthority?.gateways ?? []).map((id:string)=>'gateway:' + id)]
   const canPrepare = d.actor.team ? !!completeGrant(d.actor,'prepare',wf.id) : ['owner','admin'].includes(d.actor.role)
+  const canRunDraftSample = d.actor.team
+    ? d.actor.team.grants.some(grant => grant.workflow_ids.includes(wf.id)
+      && grantsAction(grant, 'test') && grantsAction(grant, 'prepare') && grantsAction(grant, 'read'))
+    : owner && ['native', 'dev'].includes(d.actor.kind)
   const canTestRecipe = wf.status === 'draft' && !wf.restore && graph.trigger.type === 'manual'
     && graph.steps.every(step => step.type === 'transform' || step.type === 'map')
-    && (d.actor.team ? !!completeGrant(d.actor, 'test', wf.id) : owner)
+    && canRunDraftSample
   const canPublish = d.actor.team ? !!completeGrant(d.actor,'publish',wf.id,draftAccounts) : owner
   const canStart = d.actor.team ? !!completeGrant(d.actor,'start',wf.id,liveAccounts) : ['owner','admin'].includes(d.actor.role)
   const all = flatten(nodes(graph)), requested = d.params.get('step') ?? '', fallback = all.at(-1)!.path

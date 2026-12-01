@@ -350,5 +350,29 @@ test('TEAM-001: the native upgrade snapshots exact existing Base access once and
   assert.deepEqual(await h.get('./team/migration'),reports,'later explicit grants never rewrite the one-time report');
   const archive=await h.post('data/export');
   assert.ok(!archive.trim().split('\n').map(JSON.parse).flatMap(line=>line.items??[]).some(item=>['crank_team_access','crank_team_migration_reports'].includes(item.table)));
+
+  const setup=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',redirect:'manual',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'});
+  assert.equal(setup.status,303);
+  const recipePage='/app/workflow-recipes?release=1.1.0';
+  assert.equal((await h.send(recipePage,undefined,newcomer.cookie)).status,403);
+  const preview=await h.send(recipePage,undefined,admin.cookie);
+  assert.equal(preview.status,200);
+  const starter_recipe={release:'1.1.0',digest:preview.text.match(/name="digest" value="([a-f0-9]{64})"/)?.[1]};
+  await h.post('workflows',{starter_recipe},newcomer.cookie,403);
+  await h.post('workflows',{starter_recipe,environment:'sandbox'},admin.cookie,403);
+  const recipe=await h.post('workflows',{starter_recipe},admin.cookie,201);
+  const editor='/app/workflows/'+recipe.id+'?step=trigger&tab=test';
+  const testPath='workflows/'+recipe.id+'/test';
+  const testInput={sample_id:(await h.get('workflows/'+recipe.id+'/samples',admin.cookie)).samples[0].id};
+  const restrictedEditor=await h.send(editor,undefined,admin.cookie);
+  assert.equal(restrictedEditor.status,200);
+  assert.ok(!restrictedEditor.text.includes('Run recipe sample'));
+  await h.post(testPath,testInput,admin.cookie,403);
+  await h.get('workflows/'+recipe.id+'/samples',newcomer.cookie,403);
+  await h.post('team/'+newcomer.id,{role:'builder',workflow_ids:[recipe.id],connection_ids:[]});
+  const builderEditor=await h.send(editor,undefined,newcomer.cookie);
+  assert.equal(builderEditor.status,200);
+  assert.ok(builderEditor.text.includes('Run recipe sample'));
+  assert.equal((await h.post(testPath,testInput,newcomer.cookie,201)).status,'succeeded');
  }finally{await h.close()}
 });

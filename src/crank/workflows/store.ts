@@ -98,9 +98,10 @@ async function createWorkflowDraft(env: CrankEnv, actor: Actor, input: Record<st
   const { graph } = checked(recipe?.graph ?? input.graph)
   const workflowId = id(), draftId = id(), at = now(), condition = commandCondition(command)
   if(actor.team)requireValue((input.environment??'production')==='production','This creation grant is limited to production',403)
+  const environment = environmentName(input.environment ?? 'production')
   const metadata = recipe
-    ? { environment: 'production', name: recipe.name, description: recipe.description, folder: '', settings: {} }
-    : { environment:environmentName(input.environment??'production'), name: text(input.name, 'name'), description: description(input.description), folder: folder(input.folder), settings: isObject(input.settings) ? input.settings : {} }
+    ? { environment, name: recipe.name, description: recipe.description, folder: '', settings: {} }
+    : { environment, name: text(input.name, 'name'), description: description(input.description), folder: folder(input.folder), settings: isObject(input.settings) ? input.settings : {} }
   const results = await guardedBatch(env, actor, 'prepare', [
     ...(command ? [claimCommand(env, actor, command, workflowId, draftId)] : []),
     stmt(env, `INSERT INTO crank_workflows(id,name,description,folder,owner_id,draft_json,draft_updated_at,status,settings_json,created_by,created_at,environment) SELECT ?,?,?,?,?,?,?,'draft',?,?,?,? WHERE ${condition.sql}`,

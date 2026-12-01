@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c7af0ddb7f495f31ab1d7fab9c71c68754aea7be3eef93776b9e83effe499e3e",
+      "sha256": "2c557dbf84e32db7f37f0b98d7b5e71a43cf07b2432581e800b10bb56b609d25",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0a17f70bf862419d8e2d0d0e4e9ded802fb9b2b9522d88f89b940a9dec9077e9",
+      "sha256": "e3ae11adc0e1b7da4dbb5e0e0b6b8135dbb35cc29fb28a7a0118b61b5642baab",
       "executable": false
     },
     "DEMO.md": {
@@ -4100,7 +4100,7 @@
       "executable": false
     },
     "src/crank/ui/editor/index.ts": {
-      "sha256": "8e026234c7e00ced715f5c5b173dedc527bf3915fa9ff3f47c63036040c73ff8",
+      "sha256": "3c066fea5decc640b01640a6e6290c8ce8e82ee3da4dac96654c863bbecdd421",
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
@@ -4328,7 +4328,7 @@
       "executable": false
     },
     "src/crank/workflows/store.ts": {
-      "sha256": "aa68ba8010ac623dee6f16ca08f12139b39cc0d248b01590cf11589b2745d79b",
+      "sha256": "ce0f68e1f2edef4d53339509b3fe24c80d7304e01994c2322bb8e832eb1e140b",
       "executable": false
     },
     "src/crank/workflows/subflow-calls.ts": {
@@ -7012,7 +7012,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "e75eae391f9e446a850a24c795146d01d7466f639d029d596efcf4db19774552",
+      "sha256": "a9a613095cc11f7b585d0dc0554e9dac4ba7a757039ab51a0fbd57e53e0aec01",
       "executable": false
     },
     "tests/accounting-poll-journey.mjs": {
@@ -7684,7 +7684,7 @@
       "executable": false
     },
     "tests/starter-recipes-browser.mjs": {
-      "sha256": "60e71debb2cac76012e5f95bb81d3e814b2dd2fa267d367b469716d7e062af98",
+      "sha256": "a52ade96c6e17e87f6c728a86bb997032652d6b0513f3798dbb0a9d31cd2c7e5",
       "executable": false
     },
     "tests/step-sample-journey.mjs": {
@@ -7720,7 +7720,7 @@
       "executable": false
     },
     "tests/team.test.mjs": {
-      "sha256": "0378c9d587b8de2cf9424c42a06ce5fdd83250b747d128c58b3eb4081c20023e",
+      "sha256": "376ef46f7f442325214aef2e735c591c57e18b75a2f748b8f3c9b5f898525d82",
       "executable": false
     },
     "tests/teams-search-browser.mjs": {
