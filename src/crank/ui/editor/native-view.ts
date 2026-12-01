@@ -2,7 +2,7 @@ import { esc, hidden } from '../document'
 import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
-import { destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
+import { destinations, EDIT_OPERATORS, emailMappingText, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
 
 export interface EditFeedback { form: Record<string,string>; field: string; message: string }
 export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback }
@@ -22,8 +22,12 @@ function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
     const invalid = error?.field === key, errorId = formId + '-' + key + '-error'
     return `<label for="${formId}-${key}">${esc(label)}</label><select id="${formId}-${key}" name="${key}"${invalid ? ` aria-invalid="true" aria-describedby="${errorId}"` : ''}>${options.map(o=>`<option value="${esc(o.value)}"${String(value(key,initial))===o.value?' selected':''}>${esc(o.label)}</option>`).join('')}</select>${invalid ? `<p class="field-error" id="${errorId}">${esc(error.message)}</p>` : ''}`
   }
+  const textarea = (key: string, label: string, initial: string, rows: number) => {
+    const invalid = error?.field === key, errorId = formId + '-' + key + '-error'
+    return `<label for="${formId}-${key}">${esc(label)}</label><textarea id="${formId}-${key}" name="${key}" rows="${rows}"${invalid ? ` aria-invalid="true" aria-describedby="${errorId}"` : ''}>${esc(value(key,initial))}</textarea>${invalid ? `<p class="field-error" id="${errorId}">${esc(error.message)}</p>` : ''}`
+  }
   const form = (body: string, label: string, danger=false) => `<form class="native-form" method="post" action="/app/workflows/${esc(ctx.workflowId)}/edit" novalidate>${hidden('draft_digest',ctx.digest)}${Object.entries(fields).map(([k,v])=>hidden(k,v)).join('')}${error && !body.includes('aria-invalid') ? `<p role="alert" class="field-error">${esc(error.message)}</p>` : ''}${body}<button class="btn btn-${danger?'danger':'secondary'} btn-small">${esc(label)}</button></form>`
-  return {input,select,form}
+  return {input,select,textarea,form}
 }
 const options = (items: Record<string,string>) => Object.entries(items).map(([value,label])=>({value,label}))
 function valueControls(b: ReturnType<typeof builder>, value: unknown, fields: NamedField[]) {
@@ -57,6 +61,13 @@ export function nativeSettings(ctx: NativeContext, step: Step | null) {
   if(!step || !nativeGraph(ctx.graph))return ''
   const fields=namedFields(ctx.graph,step.id), b=builder(ctx,'save-step',{step:step.id})
   let body=b.input('name','Step name',step.name??NATIVE_TYPES[step.type as keyof typeof NATIVE_TYPES],'maxlength="80" required')
+  if(step.type==='email.send' && isObject(step.input)) {
+    body+='<p>Uses the installation’s SMTP relay. Enter one email address per line or a mapping to a recipient list. Subject and body accept workflow mappings.</p>'+
+      b.textarea('recipients','Recipients',emailMappingText(step.input.recipients),3)+
+      b.input('subject','Subject',emailMappingText(step.input.subject),'required')+
+      b.textarea('text','Plain-text body',emailMappingText(step.input.text),5)+
+      b.input('max_recipients','Recipient cap (optional)',isObject(step.cap)?step.cap.max_recipients??'':'','type="number" min="0" step="1"')
+  }
   if(step.type==='delay')body+=b.input('amount','Delay amount',(step.input as any)?.amount??0,'type="number" min="0" step="1" required')+b.select('unit','Delay unit',(step.input as any)?.unit??'seconds',options({seconds:'Seconds',minutes:'Minutes',hours:'Hours',days:'Days'}))
   if(step.type==='respond')body+=b.input('status','Response status',(step.input as any)?.status??200,'type="number" min="200" max="599" required')+valueControls(b,(step.input as any)?.body,fields)
   if(step.type==='paths')body+=b.select('mode','Matching routes',step.mode,options({exclusive:'First matching route',parallel:'All matching routes'}))+b.select('otherwise','Extra route',step.fallback?'fallback':step.always?'always':'none',options({fallback:'Fallback when none match',always:'Always run',none:'No extra route'}))

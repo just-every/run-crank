@@ -1,4 +1,15 @@
 import { createMailSender } from './modules/mail/index.mjs'
+import { sendSmtp, smtpRelayConfig } from './smtp.server.mjs'
+
+export function workflowMail(env) {
+  const relay = smtpRelayConfig(env)
+  if (!relay) return undefined
+  return {
+    origin: relay.origin,
+    domain: relay.from.split('@')[1],
+    send: (message, timeout, authorize) => sendSmtp(relay, message, timeout, authorize),
+  }
+}
 
 const mailOff = {
   async send() {

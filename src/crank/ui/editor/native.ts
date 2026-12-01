@@ -3,7 +3,7 @@ import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
 
-export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', respond: 'Respond' } as const
+export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', respond: 'Respond', 'email.send': 'Send Email' } as const
 type NativeType = keyof typeof NATIVE_TYPES
 export class EditError extends Error {
   status = 422
@@ -57,6 +57,7 @@ export function namedFields(graph: Graph, target: string): NamedField[] {
       if (step.type === 'filter') fields.push({ref:'steps.' + step.id + '.passed',label:name + ' · passed',kind:'boolean'})
       if (step.type === 'delay') for (const key of ['due_at','released_at']) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key.replaceAll('_',' '),kind:'text'})
       if (step.type === 'respond') for (const [key,kind] of [['status','number'],['body','object']] as const) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key,kind})
+      if (step.type === 'email.send') for (const [key,kind] of [['status','text'],['message_id','text'],['recipient_count','number']] as const) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key.replaceAll('_',' '),kind})
     }
     return false
   }
@@ -147,10 +148,41 @@ function links(graph: Graph) {
   }
 }
 const defaultRule = () => [[{field:'run.id',op:'exists'}]]
+const EMAIL_INPUT = { recipients: '{{trigger.input.recipients}}', subject: '{{trigger.input.subject}}', text: '{{trigger.input.text}}' }
+
+export function emailMappingText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value) && value.every(item => typeof item === 'string')) return value.join('\n')
+  const ref = reference(value)
+  if (ref) return '{{' + ref + '}}'
+  if (isObject(value) && typeof value.$literal === 'string') return value.$literal
+  return JSON.stringify(value) ?? ''
+}
+
+function editEmail(step: Step, form: Record<string, string>) {
+  const previous = step.input as typeof EMAIL_INPUT
+  const input: Record<string, unknown> = {}
+  for (const field of Object.keys(EMAIL_INPUT) as (keyof typeof EMAIL_INPUT)[]) {
+    const value = (form[field] ?? '').replace(/\r\n/g, '\n')
+    if (!value.trim()) return fail(field, 'Enter a value or a workflow mapping.')
+    if (value === emailMappingText(previous[field]).replace(/\r\n/g, '\n')) {
+      input[field] = previous[field]
+    } else if (field === 'recipients' && !reference(value.trim())) {
+      input[field] = value.split('\n').map(line => line.trim()).filter(Boolean)
+    } else {
+      input[field] = field === 'recipients' ? value.trim() : value
+    }
+  }
+  step.input = input
+  const cap = form.max_recipients?.trim()
+  if (!cap) delete step.cap
+  else if (!/^\d+$/.test(cap) || !Number.isSafeInteger(Number(cap))) return fail('max_recipients', 'Enter a nonnegative whole number.')
+  else step.cap = {max_recipients: Number(cap)}
+}
 
 /** Edits build a new graph only. The caller saves via the authorized draft API. */
 export function editNative(source: Graph, form: Record<string,string>): {graph: Graph; selected: string} {
-  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows with native map, filter, paths, delay and respond steps.')
+  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows with native map, filter, paths, delay, respond and email steps.')
   const graph = structuredClone(source), operation = form.operation
   const location = locations(graph).find(l => l.step.id === form.step)
   let selected = form.step ?? 'trigger'
@@ -162,6 +194,7 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
     if (type === 'paths') { step.mode='exclusive'; step.branches=[{id:generated(),name:'Matching route',when:defaultRule(),steps:[]}]; step.fallback={steps:[]} }
     if (type === 'delay') { step.mode='for'; step.input={amount:0,unit:'seconds'} }
     if (type === 'respond') step.input={status:200,body:{$literal:''}}
+    if (type === 'email.send') step.input={...EMAIL_INPUT}
     insert(graph,step,form.after)
     selected=step.id
   } else {
@@ -177,6 +210,7 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
       ;[list[index],list[next]]=[list[next],list[index]]
     } else if (operation === 'save-step') {
       step.name=title(form.name)
+      if (step.type === 'email.send') editEmail(step, form)
       if (step.type === 'delay') {
         const amount=Number(form.amount), units:Record<string,number>={seconds:1,minutes:60,hours:3600,days:86400}
         if (!form.amount?.trim() || !Number.isSafeInteger(amount) || amount<0 || !units[form.unit] || amount*units[form.unit]>366*86400) return fail('amount','Choose a whole duration from zero to 366 days.')

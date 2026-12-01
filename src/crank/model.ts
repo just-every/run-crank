@@ -12,6 +12,8 @@ export interface AgentDoorAttribution {
 }
 export type CrankEnv = Bindings & {
   CRANK_TARGET_ORIGIN?: string; CRANK_TARGET_TOKEN?: string
+  CRANK_SMTP_URL?: string; CRANK_SMTP_FROM?: string
+  CRANK_SMTP_USERNAME?: string; CRANK_SMTP_PASSWORD?: string
   /** Present only on a cloned tool-invocation environment, never a Worker binding. */
   CRANK_AGENT_ATTRIBUTION?: Readonly<AgentDoorAttribution>
 }

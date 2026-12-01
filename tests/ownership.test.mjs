@@ -4,13 +4,16 @@ import { build } from 'esbuild';
 import { harness } from './harness.mjs';
 import { connection, deliver, fakeEdge, fakeSecret, jsonResponse, publish, settled, startRun, stepOf } from './kit.mjs';
 import { ownershipGraph, ownershipInput, ownershipProviders } from './ownership-workflow.mjs';
+import { smtpInbox } from './smtp-inbox.mjs';
 
-test('BASE-001/BASE-004: an owned installation publishes and finishes every shipped step type while author traffic is blocked', async () => {
+test('BASE-001/BASE-004: an owned installation publishes and finishes every shipped step type while author traffic is blocked', async t => {
   const fake = fakeEdge(), refused = [];
+  const inbox = await smtpInbox();
+  t.after(() => inbox.close());
   ownershipProviders(fake, jsonResponse);
   // All unconfigured destinations are refused, including every author domain
   // and subdomain. No successful author, telemetry or licensing response exists.
-  const h = await harness('http://127.0.0.1:9', { edge: async request => {
+  const h = await harness('http://127.0.0.1:9', { bindings: inbox.bindings, edge: async request => {
     if (!fake.routes.has(new URL(request.url).host)) { refused.push(new URL(request.url).hostname); return new Response('Outbound traffic blocked', { status: 503 }); }
     return fake.edge(request);
   } });
@@ -30,6 +33,7 @@ test('BASE-001/BASE-004: an owned installation publishes and finishes every ship
     const nook=await connection(h,{app:'nook',label:'Owned Nook conversation',auth_kind:'bearer',scopes:['messages:write'],binding:{origin:'https://nook.example',conversation_id:'synthetic-crank-301'},secret:{token:'synthetic-crank-302'}});
     fake.routes.set('nook.example',({body})=>jsonResponse({id:'synthetic-crank-303',body:JSON.parse(body).body}));
     const graph = ownershipGraph(slack.id,executor.id);graph.steps.unshift(custom.step,
+      {id:'email',type:'email.send',input:{recipients:['operations@example.test'],subject:'Owned workflow',text:'Receipt ready.'}},
       {id:'digest_append',type:'digest.append',digest_name:'Owned digest',retention_days:30,input:{entry:'Owned installation'}},
       {id:'digest_find',type:'digest.find',digest_name:'Owned digest',retention_days:30},
       {id:'digest_release',type:'digest.release',digest_name:'Owned digest',retention_days:30},
@@ -73,6 +77,8 @@ test('BASE-001/BASE-004: an owned installation publishes and finishes every ship
     assert.equal(stepOf(done, 'quote').output.size, new TextEncoder().encode('Harbor Workshop quote: $521.00').length);
     assert.equal(stepOf(done,'digest_find').output.count,1);
     assert.equal(stepOf(done,'digest_release').output.text,'Owned installation');
+    assert.equal(stepOf(done, 'email').output.status, 'accepted');
+    assert.equal(inbox.messages.length, 1, 'a restart does not repeat the owned SMTP send');
     assert.equal(stepOf(done, 'nook_message').output.id, 'synthetic-crank-303');
     assert.equal(stepOf(done,'calendar_search').output.record.summary,'Harbor appointment');assert.equal(stepOf(done,'calendar_search').output.record.event_id,stepOf(done,'calendar_event').output.event_id);
     assert.equal(stepOf(done, 'component').output.value, 'Owned installation');
@@ -82,7 +88,7 @@ test('BASE-001/BASE-004: an owned installation publishes and finishes every ship
     assert.equal(fake.to('ledger.example').length, 1, 'restart and approval do not repeat the invoice');
     // Discover the live registry rather than pinning a version-specific list.
     // Execution itself above goes exclusively through HTTP and Worker Cron.
-    const registry = await build({ stdin: { contents: "export { STEP_TYPES } from './src/crank/engine/steps/index.ts'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
+    const registry = await build({ stdin: { contents: "export { STEP_TYPES } from './src/crank/engine/steps/index.ts'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', external: ['cloudflare:*'] });
     const { STEP_TYPES } = await import('data:text/javascript;base64,' + Buffer.from(registry.outputFiles[0].text).toString('base64'));
     const { financialOwnership } = await import('./financial-ownership.mjs');
     const financialTypes = await financialOwnership(h, fake);
