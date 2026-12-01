@@ -53,6 +53,9 @@
 .timeline-head { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; font-size: 14px; }
 .timeline-head .status { margin-left: auto; }
 .result-error { color: #8f2236; font-size: 13.5px; overflow-wrap: anywhere; }
+.reconciliation-table { width: 100%; min-width: 32rem; border-collapse: collapse; font-size: 13px; }
+.reconciliation-table caption { padding: 8px 0; text-align: left; font-weight: 600; }
+.reconciliation-table :is(th, td) { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 
 /* Approvals. */
 .approval-item { padding: 14px 0; }

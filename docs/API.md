@@ -77,7 +77,7 @@ A graph's `settings` set its `timezone`, `burst_threshold` (1 to 10,000, default
 | GET `/workflows/:id/drafts/:draftId` | Signed-in reader | Immutable saved draft graph, metadata, author, time and base publication |
 | POST `/workflows/:id/test` | Native/dev owner or scoped admin/builder | Freeze draft and sample as a test run; explicitly map every connection with `bindings`; production writes wait for exact live confirmation |
 | POST `/connections/:id/purpose` | Native/dev owner | Audited owner declaration of `purpose: test` or `production`; not provider verification |
-| POST `/workflows/:id/preview` | Owner, admin, agent | Run filters, paths and transforms on a manual sample; no effects |
+| POST `/workflows/:id/preview` | Owner, admin, agent | Evaluate filters, paths, transforms and payment reconciliation on a manual sample |
 | POST `/workflows/:id/hooks` | Native/dev owner | New secret webhook URL, shown once; `{rotate:HOOK_ID,overlap_minutes}` rotates |
 | GET `/workflows/:id/trigger` | Person or agent | Poll state and log, schedule plan (`from`, `count`) and occurrences |
 | GET `/workflow-runs` | Person or agent | Search `workflow,status,business_key,q,from,to,error`; page with `before=next` |
@@ -103,6 +103,67 @@ for callback waits, and `/hooks/slack/CONNECTION_ID` for signed Slack events.
 URL polling commits a successful watermark only after a complete page set. Cursor and Link-header sources must stop advertising a next page; page-number sources must return an empty terminal page, included in `pagination.max_pages` (1 to 10). Page numbers begin at `pagination.start` (default 1). Repeated pages, invalid cursors, exhausted page bounds and provider failures admit no items from that attempt, retain the previous successful watermark and produce a visible poll error with an owner notice. Narrow the query or increase the bound before retrying an oversized source. Overlapping source IDs are admitted once. These URL-source guarantees do not supply native email or CRM polling or renewable subscriptions.
 
 Signed Slack events commit their source identity together with a queued run or held item. A failed transaction leaves no deduplication claim, so the provider can retry after an outage. Concurrent deliveries and older distinct source events retain one run per event identity; new receipts bind the source identity to canonical contents and refuse conflicting retries. Pre-upgrade event identities remain duplicate fences without claiming a historical contents comparison. Admission rechecks the published version, both managed connections and the signing credential revision. Paused events remain held with their source times. Existing run history and inactive archive rules apply.
+
+### Month-end reconciliation preview
+
+Use `reconcile.payments` to compare payment and invoice records for one company
+and one closing period. Export the records from your source apps and map the
+same business identifier on both sides. Supply amounts in USD as decimal text
+with up to two fractional digits, for example `"480.00"`. If the source gives
+integer cents, convert them to decimal text before supplying the records. Keys
+match exactly, including case and whitespace. The step accepts up to 5,000
+combined records and 512 KiB of mapped input.
+
+In Crank, create a manual workflow. Open **Add step**, choose **Reconcile
+payments and invoices**, and publish. Open **Run now** and paste the contents
+of the `input` object from the sample below into **Run input**.
+
+To configure the same step through the API, create a workflow with
+`POST /api/crank/workflows` using this body.
+
+```json
+{
+  "name": "Month-end close preview",
+  "graph": {
+    "trigger": { "type": "manual" },
+    "steps": [{
+      "id": "review",
+      "type": "reconcile.payments",
+      "input": {
+        "payments": "{{trigger.input.payments}}",
+        "invoices": "{{trigger.input.invoices}}"
+      }
+    }]
+  }
+}
+```
+
+Publish through `POST /api/crank/workflows/:id/publish`, then POST this sample
+to `/api/crank/workflows/:id/run`. To preview the draft, POST the sample as
+`{ "sample": { "input": … } }` to `/api/crank/workflows/:id/preview`.
+
+```json
+{
+  "input": {
+    "payments": [
+      { "business_key": "SALE-1042", "amount_usd": "480.00" },
+      { "business_key": "SALE-1043", "amount_usd": "86.00" }
+    ],
+    "invoices": [
+      { "business_key": "SALE-1042", "amount_usd": "480.00" }
+    ]
+  }
+}
+```
+
+Open `/app/workflow-runs/:runId` to review the totals and exceptions. The two
+source totals include every supplied row. The matched total counts each exact
+one-to-one pair once. Duplicate keys on either side are ambiguous, and the
+exception lists every candidate with its one-based source row and amount. A
+unique pair with different amounts shows the signed payment-minus-invoice
+difference. The API returns cent values as decimal strings to preserve precision.
+The step uses no connections and sends no outbound requests. Use the workflow's
+financial data class for live financial records so run payloads are sealed.
 
 ## Historical runs (TRIG-002)
 

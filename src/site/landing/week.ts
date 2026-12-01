@@ -79,14 +79,14 @@ export const agentLog: AgentRow[] = [
 ]
 export const answer = { text: 'On settlement.', time: '8:12 AM' }
 
-/** Friday, October 30: Stripe and QuickBooks agree for the month, after three fixes on their side. */
+/** Friday, October 30: an example reconciliation awaiting review. */
 export const close = {
   month: 'October',
-  payments: '1,912',
-  total: '$148,920.40',
-  fixes: [
-    { who: 'Northwind Café', amount: '$86.00', cause: 'invoice missing', fix: 'Created', ref: 'INV-4410' },
-    { who: 'Bay Street Deli', amount: '$1,175.00', cause: 'payment not applied', fix: 'Applied to', ref: 'INV-4398' },
-    { who: 'Oak & Ivy Florals', amount: '$64.00', cause: 'refunded in Stripe', fix: 'Credit memo', ref: 'CM-212' },
+  payments: { count: '1,912', total: '$148,920.40' },
+  invoices: { count: '1,911', total: '$148,834.41' },
+  exceptions: [
+    { who: 'Northwind Café', amount: '$86.00', cause: 'Missing invoice', key: 'NW-4410' },
+    { who: 'Bay Street Deli', amount: '$1,175.00', cause: 'Amount mismatch', key: 'BS-4398' },
+    { who: 'Oak & Ivy Florals', amount: '$64.00', cause: 'Ambiguous key', key: 'OI-212' },
   ],
 }

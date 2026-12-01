@@ -1,9 +1,10 @@
 import { branchesOf, validateGraph, type Graph } from '../../engine/graph'
+import { PAYMENT_RECONCILIATION } from '../../engine/steps/reconcile-payments'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
 
-export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', respond: 'Respond' } as const
+export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', respond: 'Respond', [PAYMENT_RECONCILIATION]: 'Reconcile payments and invoices' } as const
 type NativeType = keyof typeof NATIVE_TYPES
 export class EditError extends Error {
   status = 422
@@ -57,6 +58,7 @@ export function namedFields(graph: Graph, target: string): NamedField[] {
       if (step.type === 'filter') fields.push({ref:'steps.' + step.id + '.passed',label:name + ' · passed',kind:'boolean'})
       if (step.type === 'delay') for (const key of ['due_at','released_at']) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key.replaceAll('_',' '),kind:'text'})
       if (step.type === 'respond') for (const [key,kind] of [['status','number'],['body','object']] as const) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key,kind})
+      if (step.type === PAYMENT_RECONCILIATION) for (const [key, kind] of [['totals', 'object'], ['exceptions', 'list']] as const) fields.push({ ref: `steps.${step.id}.${key}`, label: `${name} · ${key}`, kind })
     }
     return false
   }
@@ -150,7 +152,7 @@ const defaultRule = () => [[{field:'run.id',op:'exists'}]]
 
 /** Edits build a new graph only. The caller saves via the authorized draft API. */
 export function editNative(source: Graph, form: Record<string,string>): {graph: Graph; selected: string} {
-  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows with native map, filter, paths, delay and respond steps.')
+  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows using the step types in Add step.')
   const graph = structuredClone(source), operation = form.operation
   const location = locations(graph).find(l => l.step.id === form.step)
   let selected = form.step ?? 'trigger'
@@ -162,6 +164,7 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
     if (type === 'paths') { step.mode='exclusive'; step.branches=[{id:generated(),name:'Matching route',when:defaultRule(),steps:[]}]; step.fallback={steps:[]} }
     if (type === 'delay') { step.mode='for'; step.input={amount:0,unit:'seconds'} }
     if (type === 'respond') step.input={status:200,body:{$literal:''}}
+    if (type === PAYMENT_RECONCILIATION) step.input = { payments: '{{trigger.input.payments}}', invoices: '{{trigger.input.invoices}}' }
     insert(graph,step,form.after)
     selected=step.id
   } else {

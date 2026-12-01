@@ -30,6 +30,91 @@ const chicagoDate = days => new Intl.DateTimeFormat('en-CA', { timeZone: 'Americ
 const crmBodies = () => fake.to('crm.example').map(r => JSON.parse(r.body));
 const note = id => ({ id, type: 'map', input: { branch: id } });
 
+test('AGENT-001: month-end reconciliation shows exact totals and exceptions without outbound requests', async () => {
+  const network = fakeEdge();
+  const company = await harness('http://127.0.0.1:9', { edge: network.edge });
+  const form = (path, fields) => company.mf.dispatchFetch(company.origin + path, { method: 'POST', redirect: 'manual', headers: { origin: company.origin, cookie: company.owner, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields) });
+  let receiving;
+  try {
+    const setup = await form('/setup', { confirm: 'yes' });
+    assert.equal(setup.headers.get('location'), '/app');
+    const created = await form('/app/workflows/create', { name: 'October close' });
+    assert.equal(created.status, 303);
+    const workflowPath = created.headers.get('location').split('?')[0];
+    const workflowId = workflowPath.split('/').at(-1);
+    const editor = await company.send(workflowPath, undefined, company.owner);
+    assert.match(editor.text, /<option value="reconcile\.payments"[^>]*>Reconcile payments and invoices<\/option>/);
+    const draft = await company.get(`workflows/${workflowId}`);
+    const added = await form(`${workflowPath}/edit`, { draft_digest: draft.draft_digest, operation: 'add', type: 'reconcile.payments', after: 'start' });
+    assert.equal(added.status, 303);
+    const stepId = (await company.get(`workflows/${workflowId}`)).draft.steps[0].id;
+    await company.post(`workflows/${workflowId}/publish`, {}, company.owner, 201);
+    const records = rows => rows.map(([business_key, amount_usd]) => ({ business_key, amount_usd }));
+    const sample = {
+      payments: records([['MATCH', '10.01'], ['MISS-<invoice>', '1'], ['OFF', '2.00'], ['DUP-P', '3.00'], ['DUP-P', '3.5'], ['DUP-I', '5.00']]),
+      invoices: records([['MATCH', '10.01'], ['OFF', '2.01'], ['DUP-P', '3.00'], ['DUP-I', '5.00'], ['DUP-I', '5.00'], ['UNPAID', '0.10']]),
+    };
+    const preview = input => company.post(`workflows/${workflowId}/preview`, { sample: { input } });
+    const started = await form('/app/action', { path: `/api/crank/workflows/${workflowId}/run`, input: JSON.stringify(sample) });
+    assert.equal(started.status, 303);
+    const pagePath = started.headers.get('location');
+    assert.match(pagePath, /^\/app\/workflow-runs\//);
+    const run = await company.get(pagePath.replace('/app/', ''));
+    assert.equal(run.status, 'succeeded');
+    assert.deepEqual(run.attempts, []);
+    const output = stepOf(run, stepId).output;
+    assert.equal(output.currency, 'USD');
+    assert.deepEqual(output.totals, {
+      payments: { count: 6, amount_cents: '2451' }, invoices: { count: 6, amount_cents: '2512' },
+      matched: { count: 1, amount_cents: '1001' }, difference_cents: '-61',
+    });
+    const candidate = (row, amount_cents) => ({ row, amount_cents });
+    assert.deepEqual(output.exceptions, [
+      { business_key: 'MISS-<invoice>', status: 'missing_invoice', payments: [candidate(2, '100')], invoices: [], difference_cents: null },
+      { business_key: 'OFF', status: 'amount_mismatch', payments: [candidate(3, '200')], invoices: [candidate(2, '201')], difference_cents: '-1' },
+      { business_key: 'DUP-P', status: 'ambiguous', payments: [candidate(4, '300'), candidate(5, '350')], invoices: [candidate(3, '300')], difference_cents: null },
+      { business_key: 'DUP-I', status: 'ambiguous', payments: [candidate(6, '500')], invoices: [candidate(4, '500'), candidate(5, '500')], difference_cents: null },
+      { business_key: 'UNPAID', status: 'missing_payment', payments: [], invoices: [candidate(6, '10')], difference_cents: null },
+    ]);
+    assert.deepEqual((await preview(sample)).steps[0].output, output);
+    const large = (await preview({ payments: records([['BIG', '9007199254740993.01']]), invoices: records([['BIG', '9007199254740993.00']]) })).steps[0].output;
+    assert.equal(large.totals.payments.amount_cents, '900719925474099301');
+    assert.equal(large.exceptions[0].difference_cents, '1');
+    const bad = (await preview({ payments: records([['FRACTION', '1.001']]), invoices: [] })).steps[0];
+    assert.equal(bad.error.category, 'validation');
+    assert.match(bad.error.message, /payments row 1 needs amount_usd/);
+    const empty = (await preview({ payments: [], invoices: [] })).steps[0].output;
+    assert.equal(empty.totals.difference_cents, '0');
+    assert.deepEqual(empty.exceptions, []);
+
+    const page = await company.send(pagePath, undefined, company.owner);
+    assert.equal(page.status, 200);
+    assert.match(page.text, /Month-end reconciliation preview/);
+    assert.match(page.text, /Payments \(6\) · USD 24\.51.*Invoices \(6\) · USD 25\.12.*Matched pairs \(1\) · USD 10\.01.*Payments minus invoices · USD -0\.61/);
+    assert.match(page.text, /<code>MISS-&lt;invoice&gt;<\/code><\/th><td>Missing invoice<\/td>/);
+    assert.match(page.text, /<code>OFF<\/code><\/th><td>Amount mismatch<\/td>.*<td>USD -0\.01<\/td><\/tr>/);
+    assert.match(page.text, /<code>DUP-P<\/code><\/th><td>Ambiguous key<\/td>.*Row 4 · USD 3\.00.*Row 5 · USD 3\.50/);
+    assert.match(page.text, /<code>UNPAID<\/code><\/th><td>Missing payment<\/td>/);
+    assert.equal((await company.send(pagePath)).status, 303);
+    await company.get(`workflow-runs/${run.id}`, '', 401);
+
+    receiving = await harness('http://127.0.0.1:9', { edge: network.edge });
+    await receiving.get(`workflow-runs/${run.id}`, receiving.owner, 404);
+    await receiving.post('data/restore', { archive: await archive(company), confirm: 'RESTORE' });
+    assert.equal((await receiving.get(`workflows/${workflowId}`)).status, 'paused');
+    const restored = await receiving.get(`workflow-runs/${run.id}`);
+    assert.equal(restored.status, 'succeeded');
+    assert.deepEqual(stepOf(restored, stepId).output, output);
+    const inactive = await receiving.send(`/api/crank/workflows/${workflowId}/run`, { input: sample }, receiving.owner);
+    assert.equal(inactive.status, 409);
+    assert.equal(network.requests.length, 0);
+    assert.equal(company.mail.length + receiving.mail.length, 0);
+  } finally {
+    await receiving?.close();
+    await company.close();
+  }
+});
+
 test('WORK-013: parallel and exclusive paths with AND/OR groups, fallback, always-run and named type mismatches', async () => {
   const graph = mode => ({ settings: { timezone: 'America/Chicago' }, trigger: { type: 'manual' }, steps: [{ id: 'route', type: 'paths', mode, branches: [
     { id: 'a', when: [[{ field: 'trigger.input.state', op: 'text.in', value: ['TX', 'OK', 'LA'] }, { field: 'trigger.input.amount', op: 'number.gt', value: 5000 }]], steps: [note('a_note')] },
