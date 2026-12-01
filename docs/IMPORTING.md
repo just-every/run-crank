@@ -528,3 +528,29 @@ schemas follow verbatim as `0032_import_custody_replace.sql`,
 `0033_import_erasure_progress.sql` and `0034_import_door.sql`.
 
 The copied file inventory is recorded in `base-copies.json`.
+
+## Zapier JSON
+
+Crank owners can open **Move in → Move from Zapier**, paste a version 2 Zapier
+JSON export and select **Preview Zapier import**. Zapier Team and Enterprise
+accounts can download the JSON. Account owners and super admins can export
+across users. Other members can export the Zaps they own.
+[Zapier export instructions](https://help.zapier.com/hc/en-us/articles/8496308481933-Import-and-export-Zaps-in-your-Team-or-Enterprise-account)
+
+The supported chain is **Catch Hook → Filter → JSON POST**. Catch Hook takes a
+JSON object. Filter supports case-insensitive exact match and contains on fields
+from that body, with AND inside a rule group and OR across groups. POST maps
+named scalar values and direct Catch Hook field references into JSON. The URL
+must match the installation's configured import destination origin.
+
+For a local preview, download the synthetic example from Move in. Paste its
+export JSON and try `{"lead":{"status":"qualified"}}` as the **Catch Hook body
+JSON**. It reaches JSON POST. Try `{"lead":{"status":"pending"}}` with the same
+export to see the filter stop the preview. Both previews leave the receiver
+untouched.
+
+If review lists manual conversions, cancel the plan before uploading a revised
+export. **Approve this plan** saves the mapped workflow as an inactive draft.
+Open **Flows** to inspect the draft and review the destination before publishing.
+A live setup requires a new Crank webhook and a receiver allowed by Crank's
+native HTTP policy. **Undo unused import** in Move in removes an untouched draft.

@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "963430fe733bf4bf75b900c77b52c5d062c8b78b2394af427825b9a69a2936b9",
+      "sha256": "a73717204c8e67fff110b707c11fca8b196831485045dd44b6b687aaf9f20143",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9a6c7e17729df0ecbab37f6c9da7a57af3b96b70cfd8830ae3cf48f0a80069a5",
+      "sha256": "b3a6d22a3e9173e550f194a3340ef6696ee5be22c4c022681a1260153f546508",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e7cb35d4cf8e9c429e381f7e32707ea73559639855b5b2152f1bfc33be74a79f",
+      "sha256": "77cc63e7f185a381321eec77b0f79f625651690c9e358ffdd972f97f5a7bbf8c",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "de18f5b9811482acc437cc08c9fe5c65119d3df84f77c619110fbf473ab8021c",
+      "sha256": "f225749a9af89c40e3ea9d1e5c76dd086165da564ed3263d97edec9a10b46fe3",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -4180,7 +4180,7 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "9e8654f09e644d685e3c81644ece7c415fe139174746b546262500303c9b8bc0",
+      "sha256": "13354eb84c36cef62cd8023e9e165ba4fc315d5b689cdc5304726e5e11cb563f",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
