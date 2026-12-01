@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { harness } from './harness.mjs';
-import { door } from './kit.mjs';
+import { deliver, door, fakeEdge, hookUrl, settled } from './kit.mjs';
 
 const name = 'harbour-fulfilment.blueprint.json';
 const target = 'https://ops-receiver.example';
@@ -37,8 +37,9 @@ function review(html) {
 }
 
 test('MIG-003 Make blueprint review, draft import, repeat upload, refusals and company isolation', async t => {
-  let outbound = 0;
-  const h = await harness(target, { edge: () => { outbound++; return Response.json({}); } });
+  const receiver = fakeEdge();
+  receiver.routes.set(new URL(target).host, () => Response.json({ received: true }));
+  const h = await harness('https://legacy-only.example', { edge: receiver.edge });
   t.after(() => h.close());
   assert.equal((await form(h, '/setup', new URLSearchParams({ confirm: 'yes' }))).status, 303);
   const screen = await h.send('/app/import', undefined, h.owner);
@@ -50,6 +51,8 @@ test('MIG-003 Make blueprint review, draft import, repeat upload, refusals and c
   assert.equal(planned.status, 200, planned.text);
   assert.match(planned.text, /1 workflows in the upload: 1 new/);
   assert.match(planned.text, /11 JSON POST requests/);
+  assert.match(planned.text, /Make webhook ID, source binding and data structure stay in the original/);
+  assert.match(planned.text, /Make enables redirects/);
   assert.deepEqual(await h.get('workflows'), []);
   const action = review(planned.text);
   const applied = await form(h, '/app/import/apply', new URLSearchParams(action));
@@ -69,15 +72,16 @@ test('MIG-003 Make blueprint review, draft import, repeat upload, refusals and c
     const source = blueprint.flow[index + 1];
     assert.equal(step.id, `make_${source.id}`);
     assert.equal(step.type, 'http');
-    assert.equal(step.body_kind, 'json');
+    assert.equal(step.body_kind, 'raw');
+    assert.equal(step.content_type, 'application/json');
     assert.equal(step.input.method, 'POST');
     assert.deepEqual(step.input.url, { $literal: source.mapper.url });
-    assert.deepEqual(step.input.body, index === 0 ? { $ref: 'trigger.body' } : { $literal: JSON.parse(source.mapper.jsonStringBodyContent) });
+    assert.deepEqual(step.input.body, { $literal: source.mapper.jsonStringBodyContent ?? source.mapper.data });
   }
   assert.deepEqual(steps[1].input, steps[10].input, 'identical requests in distinct Make modules remain distinct steps');
-  assert.equal(steps[2].input.body.$literal.shipBy, '2026-12-05T16:30:00.000Z');
-  assert.equal(steps[1].input.body.$literal.note, '');
-  assert.equal(steps[1].input.body.$literal.name, 'Frida, "Fritzi" Núñez');
+  assert.equal(JSON.parse(steps[2].input.body.$literal).shipBy, '2026-12-05T16:30:00.000Z');
+  assert.equal(JSON.parse(steps[1].input.body.$literal).note, '');
+  assert.equal(JSON.parse(steps[1].input.body.$literal).name, 'Frida, "Fritzi" Núñez');
   const reconciled = await ask(h, 'reconcile', { planId: action.planId });
   assert.equal(reconciled.value.ok, true);
   assert.equal(reconciled.value.bundleSha256, hash(fixture));
@@ -90,7 +94,7 @@ test('MIG-003 Make blueprint review, draft import, repeat upload, refusals and c
     assert.equal(repeated.status, 200, repeated.text);
     assert.deepEqual((await h.get('workflows')).map(row => row.id), [workflow.id]);
   }
-  assert.equal(outbound, 0, 'import does not execute the migrated workflow');
+  assert.equal(receiver.requests.length, 0, 'import does not execute the migrated workflow');
   const history = await h.get('imports');
   assert.ok(history.every(row => row.namespace === 'make' && row.state === 'completed'));
   for (const entry of history) {
@@ -100,15 +104,28 @@ test('MIG-003 Make blueprint review, draft import, repeat upload, refusals and c
   assert.deepEqual(await h.get('workflows'), []);
   await checkManualConversions(h);
   await checkCompanyIsolation(h, t);
+  const imported = (await h.get('workflows'))[0];
+  await h.post(`workflows/${imported.id}/publish`, {}, h.owner, 201);
+  const event = await deliver(h, await hookUrl(h, imported), {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"event":"import-verification"}',
+  });
+  assert.equal(event.status, 200, event.text);
+  assert.equal(event.value.accepted, true);
+  const run = await settled(h, event.value.run_id);
+  assert.equal(run.status, 'succeeded', JSON.stringify(run.error));
+  assert.deepEqual(receiver.requests.map(r => [r.method, r.url.href, r.headers['content-type'], r.body]), blueprint.flow.slice(1).map(module => [
+    'POST', module.mapper.url, 'application/json', module.mapper.jsonStringBodyContent ?? module.mapper.data,
+  ]));
 });
 
 async function checkManualConversions(h) {
   const cases = [
     [flow => { flow[4].id = flow[3].id; }, /Module 5 needs a unique positive Make module ID/],
-    [flow => { flow[4].filter = { name: 'Orders over $100', conditions: [] }; }, /Module 5 has settings that need manual conversion/],
+    [flow => { flow[4].filter = { name: 'Orders over $100', conditions: [] }; }, /Module 5 has additional settings that need manual conversion/],
     [flow => { flow[4].module = 'builtin:BasicRouter'; }, /Module 5 must be HTTP/],
     [flow => { flow[4].mapper.jsonStringBodyContent = '{"name":"{{upper(1.name)}}"}'; }, /Module 5 uses a Make expression/],
-    [flow => { flow[4].mapper.url = 'https://other-receiver.example/'; }, /Module 5 needs a literal destination URL/],
+    [flow => { flow[4].mapper.url = 'https://127.0.0.1/'; }, /Module 5 needs a literal public HTTPS destination URL/],
+    [flow => { flow[1].mapper.data = '{{1.data}}'; flow[4].module = 'builtin:BasicRouter'; }, /Module 2 uses a Make expression\.[\s\S]*Module 5 must be HTTP/],
   ];
   for (const [alter, message] of cases) {
     const source = JSON.parse(fixture);
@@ -120,12 +137,20 @@ async function checkManualConversions(h) {
     const cancelled = await form(h, '/app/import/undo', new URLSearchParams(review(planned.text)));
     assert.equal(cancelled.status, 303, cancelled.text);
   }
-  const credential = JSON.parse(fixture);
-  credential.flow[2].mapper.jsonStringBodyContent = '{"apiKey":"synthetic-credential-fixture"}';
-  const refused = await preview(h, JSON.stringify(credential));
-  assert.equal(refused.status, 422, refused.text);
-  assert.match(refused.text, /source_credential/);
-  assert.doesNotMatch(refused.text, /synthetic-credential-fixture/);
+  const credentials = [
+    source => { source.flow[2].mapper.jsonStringBodyContent = '{"apiKey":"synthetic-credential-fixture"}'; },
+    source => { source.flow[1].mapper.authPass = 'synthetic-credential-fixture'; },
+    source => { source.flow[2].mapper.headers = [{ name: 'Authorization', value: 'synthetic-credential-fixture' }]; },
+    source => { source.metadata.notes = 'https://hook.eu1.make.com/synthetic-credential-fixture'; },
+  ];
+  for (const addCredential of credentials) {
+    const source = JSON.parse(fixture);
+    addCredential(source);
+    const refused = await preview(h, JSON.stringify(source));
+    assert.equal(refused.status, 422, refused.text);
+    assert.match(refused.text, /source_credential/);
+    assert.doesNotMatch(refused.text, /synthetic-credential-fixture/);
+  }
   assert.deepEqual(await h.get('workflows'), []);
 }
 
@@ -137,13 +162,10 @@ async function checkCompanyIsolation(a, t) {
   const upload = { name, bundleSha256: digest, totalBytes: bytes.length, totalChunks: 1, index: 0, chunkSha256: digest, base64: bytes.toString('base64') };
   assert.equal((await ask(a, 'uploads', upload, b.owner)).status, 401);
   assert.equal((await ask(a, 'uploads', upload, '')).status, 401);
-  const uploaded = await ask(a, 'uploads', upload);
-  assert.equal(uploaded.status, 200, uploaded.text);
-  const pointer = { uploadId: uploaded.value.uploadId };
-  assert.equal((await ask(b, 'plan', pointer)).status, 404);
-  const planned = await ask(a, 'plan', pointer);
+  assert.equal((await ask(a, 'uploads', upload)).status, 415, 'raw chunks cannot bypass screening');
+  const planned = await preview(a, bytes);
   assert.equal(planned.status, 200, planned.text);
-  const { planId, fingerprint } = planned.value;
+  const { planId, reviewedFingerprint: fingerprint } = review(planned.text);
   assert.equal((await ask(b, 'apply', requestBody(planId, fingerprint))).status, 404);
   assert.equal((await door(a, 'apply', requestBody(planId, fingerprint))).status, 404, 'Make plans cannot be applied in the n8n namespace');
   assert.equal((await ask(a, 'apply', requestBody(planId, fingerprint))).value.job?.state, 'completed');

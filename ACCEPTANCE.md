@@ -664,13 +664,13 @@ Remaining gap: No delivered product workflow.
 
 ## MIG-003 — Make blueprint migration
 
-Status: missing.
+Status: partial.
 
 Make scenarios/blueprints migrate modules, routers with their fallback routes, filters with every Make operator (WORK-013), module resource selections (CONN-019), watch modules’ field and “changed” options (TRIG-008), mappings, search modules with their limits and empty-result handling (WORK-011), built-in functions (WORK-012), OpenAI (ChatGPT, Whisper, DALL-E) and Anthropic Claude modules as their CONN-001-mapped AI-001 operations (keeping prompt, model or named substitution, output structure and file mappings, with keys re-entered under CONN-002), iterators/aggregators, scheduling, error routes and dependencies into reviewed paused drafts with explicit unsupported dispositions. Connections/webhook URLs are rebound and data stores transferred under consent. Source operations/credits are not misrepresented as Crank cost; source history remains labeled historical. **Acceptance evidence:** Import a Make blueprint with a router, iterator and error handler, inspect the complete mapping/exception report, rebind accounts and test both branches, then perform a watermark cutover and demonstrate unused-import undo. Import a Make scenario that sends an email attachment to an OpenAI module for structured extraction and one that transcribes a file with OpenAI: verify each AI module maps to its AI-001 operation with prompt, model and output structure kept, and passes on captured samples after the key is re-entered.
 
-Current evidence: None recorded.
+Current evidence: `src/crank/make-blueprint.ts`; `tests/make-blueprint.test.mjs`; `docs/IMPORTING.md`
 
-Remaining gap: No delivered product workflow.
+Remaining gap: Owners review one Custom webhook → literal unauthenticated JSON POST route and create an inactive native draft. Tests cover exact requests after explicit publish, idempotent apply, undo, credential refusal and installation isolation against a synthetic export. Expressions, branching, managed accounts, source history and watermark cutover require further work. Live Make evidence is pending.
 
 ## MIG-004 — Workato recipe and project migration
 

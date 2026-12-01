@@ -28,7 +28,9 @@ import { crankApi } from '../api'
 import { workflowApi } from '../workflows/api'
 import { versionedApi } from '../platform/versioned'
 import { importApi } from '../import-api'
-import { importDoor } from '../import-door'
+import { importDoor, screenedMakeImport } from '../import-door'
+import { MAKE_BLUEPRINT_NAME } from '../make-blueprint'
+import { DoorError } from '../../modules/import-kit/src/door/protocol'
 import { dataApi } from '../data'
 import { encryptionPanel, retentionPanels, retentionPreview, sensitivePanel } from './retention-view'
 import { authorize, requireOwner, requireWriteOrigin } from '../access'
@@ -119,11 +121,13 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         requireOwner(actor)
         try {
           const bytes = await readMakeBlueprint(request)
-          const plan = await uploadAndPlan((path, input) => call(path,input,'make'), bytes, 'make-scenario.blueprint.json', true)
+          const screenedCall = await screenedMakeImport(request, env, bytes)
+          const plan = await uploadAndPlan(screenedCall, bytes, MAKE_BLUEPRINT_NAME, true)
           return page('Import preview',previewView(plan,'make'))
         } catch (error) {
-          if (!(error instanceof DoorRefusal)) throw error
-          return page('Import refused',refusalView(error.body),{},error.status)
+          if (!(error instanceof DoorRefusal || error instanceof DoorError)) throw error
+          const body = error instanceof DoorRefusal ? error.body : { error: error.code, details: error.details }
+          return page('Import refused',refusalView(body),{},error.status)
         }
       }
       const form = await formValues(request)

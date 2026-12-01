@@ -64,7 +64,7 @@
         "gzip": true,
         "useMtls": false,
         "contentType": "application/json",
-        "data": "{{1.data}}",
+        "data": "{ \"order\": 9007199254740993, \"customer\": \"Harbour & Fils\" }",
         "followAllRedirects": false
       },
       "metadata": {
