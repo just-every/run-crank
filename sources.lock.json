@@ -3628,7 +3628,7 @@
       "executable": false
     },
     "src/crank/import-door.ts": {
-      "sha256": "77761b019a133a2821cb2b8748b9e225b9b6928c332d3a6690e829eb3bca3521",
+      "sha256": "d8f910182d096106d772b22773c600c2dd77f9509119b08ebdf6c6b3f16ae1b3",
       "executable": false
     },
     "src/crank/import-target.ts": {
@@ -3645,6 +3645,10 @@
     },
     "src/crank/legal-holds.ts": {
       "sha256": "cd67f903376211b9b7561dec3019fe7c39872d3f1de2efbea66934c62f9b6fc8",
+      "executable": false
+    },
+    "src/crank/make-blueprint.ts": {
+      "sha256": "ee17e6234ac6235aec8556ee394696b2240f4499bbfaf93f181eedfe0fce7805",
       "executable": false
     },
     "src/crank/mcp/call-history.ts": {
@@ -4160,7 +4164,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "c28fd52613186820116519b33fa952f8b28afaba4e71d890f13bdda7b2056c46",
+      "sha256": "ab0e7038802a804218a089cf2c30fd9d0d77795e9bde1de12ebfecf50f82d99c",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4171,16 +4175,20 @@
       "sha256": "20629da1376b90f7e3c26816fd613eab94d86a23fee6e095700bbbf601f8fd93",
       "executable": false
     },
+    "src/crank/ui/make-move-in.ts": {
+      "sha256": "10e13daa55c839fd58a3dda149687a0ef943aedc553267f781f30c615ab42424",
+      "executable": false
+    },
     "src/crank/ui/mcp-clients.ts": {
       "sha256": "8b4d4283bcf42d52d71117d7e987dbd3adeda2d42cf80eb392fa4f86a466743b",
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "ff2ca5696f515b5b7072068d2f54eae1e8409f1786a6f7ab80168fe3ca6587d3",
+      "sha256": "c97c6ed506c9ba154ef348b26f3937b916d2de46e5ccda4cdb948f89d8e8d661",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
-      "sha256": "83c96a689ab6ef6966c50f0d3b30e2d4803457dbdb3087f6737639cdf9fb0e59",
+      "sha256": "35f29d30b93cdd01b5edc6627bf0dd7556458b4f1f57bdc5cdc7654706dc2bd3",
       "executable": false
     },
     "src/crank/ui/navigation.ts": {
