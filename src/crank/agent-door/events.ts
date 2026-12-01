@@ -6,24 +6,42 @@ import { currentScopes } from './scope-grants'
 
 const workflows = '/api/crank/workflows/'
 const runs = '/api/crank/workflow-runs/'
-export const workflowEventUri = (env: CrankEnv, workflowId: string) => env.AUTH_ORIGIN + workflows + workflowId
+const workflowEventUri = (env: CrankEnv, workflowId: string) => env.AUTH_ORIGIN + workflows + workflowId
 
-type NativeChange =
+type WorkflowChange =
   | { type: 'workflow.published'; workflow_id: string; version_id: string; version_number: number }
-  | { type: 'run.completed'; workflow_id: string; version_id: string; run_id: string; status: string }
+  | { type: 'workflow.draft.saved'; workflow_id: string }
+type RunCompletion = { type: 'run.completed'; workflow_id: string; version_id: string; run_id: string; status: string }
 
 /** Place immediately after the native write in the same D1 batch. A lost
  * settlement claim cannot emit, and a rolled-back write leaves no event. */
-export async function nativeEventStatement(env: CrankEnv, change: NativeChange, actor: EventActor, at: string) {
-  const uri = change.type === 'workflow.published' ? workflowEventUri(env, change.workflow_id) : env.AUTH_ORIGIN + runs + change.run_id
+export async function nativeEventStatement(env: CrankEnv, change: WorkflowChange, actor: EventActor, at: string) {
+  const uri = workflowEventUri(env, change.workflow_id)
   const event: AgentEvent = { ...change, id: id(), uri, actor, at }
   const stored = await retire(env.DB, event)
   return stmt(env, `INSERT INTO agent_door_events(id,uri,event) SELECT ?,?,${stored.sql} WHERE changes()=1`, event.id, uri, stored.value)
 }
 
-export async function runEventActor(env: CrankEnv, personId: string): Promise<EventActor> {
-  const person = await stmt(env, 'SELECT id, display_name AS name FROM oa_operators WHERE id=?', personId).first<{ id: string; name: string }>()
-  return person ? { kind: 'person', person } : { kind: 'business' }
+export async function draftEventStatements(env: CrankEnv, actor: Actor, workflowId: string, at: string) {
+  const attribution = env.CRANK_AGENT_ATTRIBUTION
+  if (!actor.agentDoor || !attribution || attribution.for.id !== actor.id || attribution.agent.id !== actor.agentDoor.agentId) return []
+  const { agent, for: sponsor, label } = attribution
+  return [await nativeEventStatement(env, { type: 'workflow.draft.saved', workflow_id: workflowId },
+    { kind: 'agent', agent, for: sponsor, label }, at)]
+}
+
+/** Resolve the creator in the settlement transaction so erasure during a run
+ * cannot reintroduce an earlier identity from the executor's snapshot. */
+export function runCompletionEventStatement(env: CrankEnv, change: RunCompletion, at: string) {
+  const uri = env.AUTH_ORIGIN + runs + change.run_id
+  const event = { ...change, id: id(), uri, at }
+  return stmt(env, `INSERT INTO agent_door_events(id,uri,event)
+    SELECT ?,?,json_set(?,'$.actor',json(CASE
+      WHEN p.id IS NOT NULL THEN json_object('kind','person','person',json_object('id',p.id,'name',p.display_name))
+      WHEN r.created_by LIKE 'erased-operator-%' THEN json_object('kind','person','person',json_object('id',r.created_by,'name','Removed person'))
+      ELSE '{"kind":"business"}' END))
+    FROM crank_wf_runs r LEFT JOIN oa_operators p ON p.id=r.created_by
+    WHERE r.id=? AND changes()=1`, event.id, uri, JSON.stringify(event), change.run_id)
 }
 
 type EventRecord = { kind: 'workflow' | 'run'; id: string; workflow_id: string; grant_id: string | null }

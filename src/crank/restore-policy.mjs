@@ -18,6 +18,19 @@ const remoteWrite = row => row.status === 'running' &&
 
 /** Pure/idempotent export normalization: backups carry history, never execution authority. */
 export function fenceRow(table, row) {
+  if (table === 'agent_door_events') {
+    const event = JSON.parse(row.event);
+    if (['workflow.published', 'workflow.draft.saved', 'run.completed'].includes(event.type)) {
+      const actor = event.actor;
+      if (actor.kind === 'person') actor.person.name = 'Person';
+      if (actor.kind === 'agent') {
+        actor.agent.name = 'Agent';
+        actor.for.name = 'Person';
+        actor.label = 'Agent for Person';
+      }
+      return { ...row, event: encode(event) };
+    }
+  }
   if (table === 'crank_wf_runs' && unfinished.includes(row.status) && !fenced(row.error_json, 'category', 'restore_fence'))
     return { ...importRow(table, row), error_json: runFence(row.status, row.error_json ? JSON.parse(row.error_json) : null) };
   if (table === 'crank_runs' && ['running', 'failed'].includes(row.state) && !fenced(row.outcome_json, 'code', 'restore_fence'))

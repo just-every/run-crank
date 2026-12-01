@@ -132,6 +132,7 @@ export async function eventFeedJourney({request, origin, cookie, restart}) {
  const revoked = await feed(args);
  assert.equal(revoked.status, 401);
  assert.equal(revoked.result?.structuredContent, undefined);
+ return {workflow, publication, completion};
 }
 
 
@@ -344,10 +345,6 @@ export async function contentionJourney({h: existing, observe = async () => {}} 
   assert.deepEqual(await person('/api/crank/workflows'), nativeWorkflows);
   assert.deepEqual(await person('/api/crank/workflow-runs'), baselineRuns);
   assert.deepEqual(await person('/api/crank/reports/usage'), nativeUsage);
-  const witness = await person('/api/crank/workflows');
-  await h.post('tokens/' + token.id + '/revoke', {});
-  assert.equal((await call('crank.workflows.list', {}, 'synthetic-crank-revoked')).status, 401);
-  assert.deepEqual(await person('/api/crank/workflows'), witness);
   await observe({status: results.every(row => JSON.stringify(row.classes) === JSON.stringify(row.expected)) ? 'pass' : 'fail',
    results, refused: refusedRows.length, admitted: admittedCount, controls: ['success', 'invalid', 'inaccessible', 'unknown', 'classification-refused', 'revoked'],
    restart: 'identical audit and usage readback', nativeEffects: 'only admitted inert drafts', usage: 'only admitted calls'});
@@ -356,8 +353,8 @@ export async function contentionJourney({h: existing, observe = async () => {}} 
   const points = [];
   const surface = JSON.parse(await readFile(new URL('../../agent-surface.json', import.meta.url), 'utf8'));
   await (await import('../../src/modules/agent-door/conformance/audit.mjs')).auditPhase({
-   // This assertion replays the captured contention audits after the fixture
-   // credential is revoked. The live events path has its own public-door journey.
+   // This local policy fixture checks the captured contention audit. Hosted
+   // conformance exercises policy adoption and the complete shared event phase.
    agentId: rows[0].agent.id, surface: {...surface, capabilities: surface.capabilities.filter(capability => capability !== 'events')},
    calls: rows.map(row => { const answer = answers.get(row.trace); assert.ok(answer); return {
     kind: 'tools/call', name: row.tool, decision: answer.decision, code: code(answer), result: answer.result,
@@ -366,6 +363,14 @@ export async function contentionJourney({h: existing, observe = async () => {}} 
    personJson: person, add: (id, ok, detail) => points.push({id, ok, detail}),
   });
   assert.deepEqual(points.filter(point => !point.ok), [], 'Shared conformance accepts completed classification only for undecided contention');
+  const drafts = batches.find(batch => batch.kind === 'inert').answers.filter(answer => !answer.result?.isError);
+  const feed = output(await call('crank.events.list', {}, 'synthetic-crank-audit-events'));
+  assert.deepEqual(feed.events.filter(event => event.type === 'workflow.draft.saved').map(event => event.workflow_id).sort(),
+   drafts.map(answer => output(answer).id).sort(), 'Only committed preparations emit draft events');
+  const witness = await person('/api/crank/workflows');
+  await h.post('tokens/' + token.id + '/revoke', {});
+  assert.equal((await call('crank.workflows.list', {}, 'synthetic-crank-revoked')).status, 401);
+  assert.deepEqual(await person('/api/crank/workflows'), witness);
 
   console.log('PROBE BASE-AGENT-006 6: concurrent metadata and inert MCP calls -> computed standard facts, decision_busy, no decision, rule, approval, claim or usage reservation; durable restart readback');
   return {refused: refusedRows.length, admitted: admittedCount};

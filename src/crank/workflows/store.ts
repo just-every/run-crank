@@ -12,7 +12,7 @@ import { isTableSource, tableSourceGuard } from '../triggers/table-source'
 import { workflowScope, connectionScope } from '../team/policy'
 import { publishUsageStatements, readWorkflowEstimate } from '../ops/usage'
 import { guardedBatch, requireOwner, requirePrepare, requirePublish } from '../access'
-import { nativeEventStatement } from '../agent-door/events'
+import { draftEventStatements, nativeEventStatement } from '../agent-door/events'
 import { getConnection } from '../connections/store'
 import { StepError } from '../engine/errors'
 import { validateGraph, type Graph } from '../engine/graph'
@@ -102,6 +102,7 @@ async function createWorkflowDraft(env: CrankEnv, actor: Actor, input: Record<st
     stmt(env, `INSERT INTO crank_workflows(id,name,description,folder,owner_id,draft_json,draft_updated_at,status,settings_json,created_by,created_at,environment) SELECT ?,?,?,?,?,?,?,'draft',?,?,?,? WHERE ${condition.sql}`,
       workflowId, metadata.name, metadata.description, metadata.folder, actor.id, JSON.stringify(graph), at, JSON.stringify(metadata.settings), actor.id, at, metadata.environment, ...condition.args),
     await savedDraft(env, actor, workflowId, draftId, null, graph, metadata, at, command),
+    ...await draftEventStatements(env, actor, workflowId, at),
     auditStatementWhen(env, condition.sql, condition.args, actor.id, 'workflow.create', 'workflow', workflowId, actor.team ? {team_revision:actor.team.revision} : {}),
     ...freezeCommand(env, command, command?.recovery ? await workflowView({
       id: workflowId, ...metadata, owner: { id: actor.id }, draft: graph, draft_updated_at: at,
@@ -148,6 +149,7 @@ export async function updateDraft(env: CrankEnv, actor: Actor, workflowId: strin
     stmt(env, `UPDATE crank_workflows SET name=?,description=?,folder=?,draft_json=?,draft_updated_at=?,settings_json=? WHERE id=? AND ${condition.sql}`,
       metadata.name, metadata.description, metadata.folder, JSON.stringify(graph), at, JSON.stringify(metadata.settings), workflowId, ...condition.args),
     await savedDraft(env, actor, workflowId, draftId, current.published_version_id, graph, metadata, at, command),
+    ...await draftEventStatements(env, actor, workflowId, at),
     auditStatementWhen(env, condition.sql, condition.args, actor.id, 'workflow.draft', 'workflow', workflowId, { draft_digest: await digest(JSON.stringify(graph)), changed }, current.published_version_id),
     ...(extraAudit?[auditStatementWhen(env,condition.sql,condition.args,actor.id,extraAudit.action,'workflow',workflowId,extraAudit.detail)]:[]),
     ...(draftGuard ? [stmt(env,'DELETE FROM crank_authority_guards WHERE id=?',draftGuard)] : []),

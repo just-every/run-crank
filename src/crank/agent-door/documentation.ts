@@ -32,6 +32,7 @@ const errorCodes = {
   approval_rejected: 'The person declined the request.',
   approval_evidence_changed: 'The reviewed request or policy changed. Obtain a fresh decision.',
   invalid_arguments: 'Correct the input against the enriched schema before retrying.',
+  cursor_unavailable: 'Discard the unavailable event cursor and restart the feed without after.',
   idempotency_key_required: 'Supply a stable key for this mutation.',
   idempotency_conflict: 'The key was already used with different arguments. Inspect the original outcome.',
   call_in_progress: 'The original request is unresolved. Reuse its key; do not duplicate the effect.',

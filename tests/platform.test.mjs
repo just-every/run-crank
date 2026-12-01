@@ -21,6 +21,7 @@ const issue=async(h,w)=>h.post('grants',{label:'Harbor supplier receipt agent',w
 
 test('Crank agent feed lists native workflow changes with stable cursors and current access', async () => {
  const h = await harness('http://127.0.0.1:9');
+ let receiving;
  try {
   const policy = await h.mf.dispatchFetch(h.origin + '/agents/api/policy', {
    method: 'PUT', headers: {cookie: h.owner, origin: h.origin, 'content-type': 'application/json'},
@@ -28,8 +29,37 @@ test('Crank agent feed lists native workflow changes with stable cursors and cur
     rules: [{id: 'all', class: '*', do: 'autonomous'}], spend: {none: true}}}),
   });
   assert.equal(policy.status, 200);
-  await eventFeedJourney({request: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, cookie: h.owner, restart: h.restart});
- } finally { await h.close(); }
+  const {workflow, publication, completion} = await eventFeedJourney({
+   request: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, cookie: h.owner, restart: h.restart,
+  });
+  const eventRows = text => text.trim().split('\n').map(JSON.parse).flatMap(line => line.items ?? [])
+   .filter(item => item.table === 'agent_door_events').map(item => item.row);
+  const exported = await archive(h);
+  const before = eventRows(exported);
+  assert.deepEqual(JSON.parse(before.find(row => row.id === completion.id).event), {
+   ...completion, actor: {...completion.actor, person: {...completion.actor.person, name: 'Person'}},
+  }, 'the portable event retains its metadata and opaque actor ID');
+
+  await h.post('workflows/' + workflow.id + '/pause');
+  const receipt = await h.post('data/erase', {workflow_run_id: completion.run_id, confirm: 'ERASE'});
+  assert.equal(receipt.deleted.agent_door_events, 1);
+  const current = await archive(h);
+  assert.ok(!eventRows(current).some(row => row.id === completion.id));
+  const credential = await h.post('tokens', {label: 'Feed after erasure', scope: 'agent'}, h.owner, 201);
+  const feed = mcp(h, {token: credential.token});
+  const missing = await call(feed, 'crank.events.list', {after: completion.id});
+  assert.equal(missing._meta['com.runeditrun/error'].code, 'cursor_unavailable');
+  assert.deepEqual((await call(feed, 'crank.events.list', {})).structuredContent.events.map(event => event.id),
+   before.filter(row => row.id !== completion.id).map(row => row.id));
+
+  receiving = await harness('http://127.0.0.1:9');
+  const refused = await receiving.send('/api/crank/data/restore', {archive: exported, journal: current, confirm: 'RESTORE'}, receiving.owner);
+  assert.equal(refused.status, 409);
+  assert.match(refused.text, /erased_row:agent_door_events|erased_row:crank_wf_runs/);
+  await receiving.post('data/restore', {archive: current, confirm: 'RESTORE'});
+  assert.deepEqual(eventRows(await archive(receiving)), eventRows(current));
+  assert.ok(eventRows(current).some(row => row.id === publication.id));
+ } finally { await receiving?.close(); await h.close(); }
 });
 
 test('PLATFORM-001: SDK and CORE door draft lifecycle, native granted execution/progress, paginated reads and out-of-grant denial share native approval and audit',async()=>{

@@ -55,11 +55,13 @@ registry.
 Call `crank.events.list` on either MCP route. Pass the returned `cursor` as
 `after` for the next page. Replaying the same cursor returns the same retained
 event IDs in order while access stays current. `limit` accepts 1 to 200 and
-defaults to 100. An empty page keeps the previous cursor.
+defaults to 100. An empty page keeps the previous cursor. If the event behind a
+cursor is absent from the event store, the tool returns
+`cursor_unavailable`. Start again without `after` and deduplicate by event ID.
 
 - `workflow.published` carries `workflow_id`, `version_id` and `version_number`.
 - `run.completed` carries `workflow_id`, `version_id`, `run_id` and the engine's terminal `status`.
-- `workflow.draft.saved` identifies an inert draft saved through the agent door.
+- `workflow.draft.saved` carries the `workflow_id` of an inert draft saved through the agent door.
 
 These events carry a stable `id`, record `uri`, `actor` and timestamp `at`.
 The feed excludes workflow graphs and run input/output. It requires
@@ -69,6 +71,12 @@ credentials include the feed scope by default. An existing credential retains
 its original scope ceiling. Business credentials must carry the scope, and any explicit native scope grant
 must also allow it. The shared store can also return policy
 and approval events to authorized readers.
+
+Draft events commit with the native write, so a retry after a lost response
+keeps the original event. Run erasure removes its completion events and fences
+older archives. Operator erasure anonymizes event attribution. Archives retain native event IDs, original record URIs and
+opaque actor IDs with generic actor names. A restored installation serves
+native events whose resource URIs match its configured origin.
 
 ## Generated on-site reference
 

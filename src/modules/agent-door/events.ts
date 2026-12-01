@@ -2,6 +2,7 @@ import { retire } from './retired-refs.ts'
 import type { AgentEvent, EventActor, Principal, Runtime, ToolDefinition } from './types.ts'
 import { templateMatches } from './registry.ts'
 import { businessRole, matchingRefs } from './people.ts'
+import { ToolRefusal } from './errors.ts'
 
 export async function appendEvents(rt: Runtime, drafts: Array<{ type: string; uri: string; actor: EventActor; data?: Record<string, unknown> }>, decisionId?: string) {
   const events: AgentEvent[] = drafts.map(event => ({ ...event.data, id: crypto.randomUUID(), type: event.type, uri: event.uri, actor: event.actor, at: new Date(rt.now()).toISOString() }))
@@ -39,7 +40,7 @@ export async function eventVisible(rt: Runtime, principal: Principal, event: Age
 }
 export async function listEvents(rt: Runtime, principal: Principal, after: string | undefined, limit: number) {
   const position = after ? await rt.options.db.prepare('SELECT sequence FROM agent_door_events WHERE id=?').bind(after).first<{ sequence: number }>() : null
-  if (after && !position) return { events: [], cursor: after }
+  if (after && !position) throw new ToolRefusal('cursor_unavailable')
   const events: AgentEvent[] = []
   let sequence = position?.sequence ?? 0, cursor = after ?? null
   // Scan bounded pages, advancing over invisible records without exposing them.
@@ -59,7 +60,7 @@ export async function listEvents(rt: Runtime, principal: Principal, after: strin
   return { events, cursor }
 }
 export const eventsTool = (rt: Runtime): ToolDefinition => ({
-  name: `${rt.options.seed}.events.list`, title: 'List events', description: 'Read retained changes visible to the sponsoring person.', scope: 'events:read', readOnly: true,
+  name: `${rt.options.seed}.events.list`, title: 'List events', description: 'Read retained changes visible to the sponsoring person.', scope: 'events:read', readOnly: true, untrusted: true,
   inputSchema: { type: 'object', properties: { after: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false },
   outputSchema: { type: 'object', properties: { events: { type: 'array', items: { type: 'object' } }, cursor: { type: ['string', 'null'] } }, required: ['events', 'cursor'], additionalProperties: false },
   classes: ['standard'], clauses: ['BASE-AGENT-010'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],
