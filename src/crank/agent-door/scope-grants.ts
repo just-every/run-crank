@@ -5,8 +5,9 @@ import { body, CrankError, json, now, requireValue, stmt, type Actor, type Crank
 
 export const LOCAL_AGENT_PREFIX = 'crank-token:'
 export const preparationScopes = ['workflows:read', 'workflows:prepare', 'runs:read', 'connections:read', 'catalog:read']
+export const defaultPreparationScopes = [...preparationScopes, 'events:read']
 export const narrowingScope = 'agents:narrow'
-export const toolScopes = [...preparationScopes, narrowingScope]
+export const toolScopes = [...defaultPreparationScopes, narrowingScope]
 interface Grant { agent_id: string; sponsor: string; original_scopes: string; scopes: string; revision: number; active: number }
 
 export function scopeList(value: unknown): string[] {

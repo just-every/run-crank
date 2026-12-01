@@ -39,19 +39,36 @@ tokens retain the canonical `/mcp` audience. Protected-resource discovery is at
 `/.well-known/oauth-protected-resource/mcp`.
 
 The explicit capability declaration contains the indivisible CORE duties
-`tools`, `policy`, `pause`, `audit` and `idempotency`, plus bounded `prompts`.
-Optional `resources`, `events` and `subscriptions` are undeclared and typed-refused. Their
-discovery lists are empty where the protocol supplies a list; they are not
-advertised as working families. No event-list tool is injected and tool replies
-emit no MCP resource links. A person's approval URL remains part of the policy
-handoff; it does not imply record-resource support.
+`tools`, `policy`, `pause`, `audit` and `idempotency`, plus bounded `prompts` and the `events` change feed. Optional `resources` and
+`subscriptions` remain undeclared and return typed refusals. Approval URLs are
+available through the policy handoff.
 
 The surface declares `resources: []`, an explicit scope-addition refusal fixture and
 `spend: { "none": true }`. No paid or provider call is reachable from these
-thirteen declared tools. This no-spend boundary comes from the admitted native
+fourteen declared tools. This no-spend boundary comes from the admitted native
 operations; it does not claim provider-spend-cap enforcement. Other native
 Crank routes, execution paths and connectors have broader purposes outside this
 registry.
+
+## Workflow change feed
+
+Call `crank.events.list` on either MCP route. Pass the returned `cursor` as
+`after` for the next page. Replaying the same cursor returns the same retained
+event IDs in order while access stays current. `limit` accepts 1 to 200 and
+defaults to 100. An empty page keeps the previous cursor.
+
+- `workflow.published` carries `workflow_id`, `version_id` and `version_number`.
+- `run.completed` carries `workflow_id`, `version_id`, `run_id` and the engine's terminal `status`.
+- `workflow.draft.saved` identifies an inert draft saved through the agent door.
+
+These events carry a stable `id`, record `uri`, `actor` and timestamp `at`.
+The feed excludes workflow graphs and run input/output. It requires
+`events:read` and filters each record by its corresponding `workflows:read` or
+`runs:read` scope and the sponsor's current native access. New preparation
+credentials include the feed scope by default. An existing credential retains
+its original scope ceiling. Business agents need the scope in both their
+Business credential and native grant. The shared store can also return policy
+and approval events to authorized readers.
 
 ## Generated on-site reference
 
@@ -89,20 +106,20 @@ literal hostile labels through the production renderer, and captures the page
 at 1440 and 390. Existing client-server browser assertions remain in that journey.
 This extension adds no test registration or independently invoked script.
 
-The page supplies no resource, prompt, event or subscription capability. Full
-specialist jobs, native and provider parity, stranger-specialist completion and
-remaining conformance families stay unfinished.
+Full specialist jobs, native and provider parity, stranger-specialist completion
+and remaining conformance families stay unfinished.
 
 ## The declared tools
 
 Metadata and preparation tools declare `standard`, with server-computed item-count facts.
 The scope-removal tool declares `access` with direction computed from persisted grants.
-Eight tools are read-only, four prepare inert work and one removes tool scopes. Clauses below are the actual
+Nine tools are read-only, four prepare inert work and one removes tool scopes. Clauses below are the actual
 registry metadata, not a statement that each cited clause is fully implemented
 through this door.
 
 | Exact tool name | Scope | Native behavior and returned projection | Clauses |
 | --- | --- | --- | --- |
+| `crank.events.list` | `events:read` | Page through retained, access-filtered workflow changes. | BASE-AGENT-010 |
 | `crank.workflows.list` | `workflows:read` | Find workflow metadata by name or folder. | WORK-001 |
 | `crank.workflows.get` | `workflows:read` | Read status, draft digest, revision and step count; withhold graph values and settings. | WORK-001, WORK-008 |
 | `crank.workflows.create` | `workflows:prepare` | Create a natively validated inert draft. | WORK-001, WORK-002, WORK-003, WORK-004, WORK-013 |

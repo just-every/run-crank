@@ -9,11 +9,13 @@ export type DocumentedTool = ToolDefinition & Pick<typeof surface.tools[number],
 
 /** Documentation metadata accompanies the admitted operations, never the proposed full surface. */
 export function crankTools(env: CrankEnv): DocumentedTool[] {
-  return [...workflowTools(env), ...metadataTools(env), ...agentAccessTools(env)].map(tool => {
-    const declared = surface.tools.find(item => item.name === tool.name)
-    if (!declared || tool.classes.some(cls => !declared.classificationTests.some(test => test.class === cls && test.cases.length))) {
-      throw new TypeError(`Missing classification documentation: ${tool.name}`)
-    }
-    return { ...tool, job: declared.job, classificationTests: declared.classificationTests }
-  })
+  return [...workflowTools(env), ...metadataTools(env), ...agentAccessTools(env)].map(documentTool)
+}
+
+export function documentTool(tool: ToolDefinition): DocumentedTool {
+  const declared = surface.tools.find(item => item.name === tool.name)
+  if (!declared || tool.classes.some(cls => !declared.classificationTests.some(test => test.class === cls && test.cases.length))) {
+    throw new TypeError(`Missing classification documentation: ${tool.name}`)
+  }
+  return { ...tool, job: declared.job, classificationTests: declared.classificationTests }
 }

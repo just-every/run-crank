@@ -2,7 +2,7 @@ import narrowingJourney from './agent-door/narrowing-journey.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {harness} from './harness.mjs';
-import {contentionJourney, documentationJourney} from './agent-door/journey.mjs';
+import {contentionJourney, documentationJourney, eventFeedJourney} from './agent-door/journey.mjs';
 import {fakeEdge,jsonResponse,settled} from './kit.mjs';
 import {CrankClient,CrankApiError} from '../sdk/index.js';
 import {archive} from './restore-journey.mjs';
@@ -18,6 +18,19 @@ const mcp=(h,authority={cookie:h.owner})=>async(method,params={},id=crypto.rando
 };
 const call=async(rpc,name,args={})=>{const r=await rpc('tools/call',{name,arguments:args});assert.equal(r.status,200);assert.ok(!r.value.error,JSON.stringify(r.value));return r.value.result};
 const issue=async(h,w)=>h.post('grants',{label:'Harbor supplier receipt agent',workflow_id:w.id,version_id:w.published_version_id,expires_at:new Date(Date.now()+3600000).toISOString(),policy:{rules:[{step_id:'receipt',type:'http',connection_id:null,app:'none',fields:['method','url','body'],recipients:['operations@harbor.example'],recipient_field:'body.to',amount_field:'body.amount',max_usd:'100.00',max_per_minute:50}],approval:{timeout_seconds:60,delegate_ids:[],escalate_to:[]}}},h.owner,201);
+
+test('Crank agent feed lists native workflow changes with stable cursors and current access', async () => {
+ const h = await harness('http://127.0.0.1:9');
+ try {
+  const policy = await h.mf.dispatchFetch(h.origin + '/agents/api/policy', {
+   method: 'PUT', headers: {cookie: h.owner, origin: h.origin, 'content-type': 'application/json'},
+   body: JSON.stringify({document: {schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1',
+    rules: [{id: 'all', class: '*', do: 'autonomous'}], spend: {none: true}}}),
+  });
+  assert.equal(policy.status, 200);
+  await eventFeedJourney({request: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, cookie: h.owner});
+ } finally { await h.close(); }
+});
 
 test('PLATFORM-001: SDK and CORE door draft lifecycle, native granted execution/progress, paginated reads and out-of-grant denial share native approval and audit',async()=>{
  await contentionJourney();

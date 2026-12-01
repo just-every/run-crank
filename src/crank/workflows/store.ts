@@ -12,6 +12,7 @@ import { isTableSource, tableSourceGuard } from '../triggers/table-source'
 import { workflowScope, connectionScope } from '../team/policy'
 import { publishUsageStatements, readWorkflowEstimate } from '../ops/usage'
 import { guardedBatch, requireOwner, requirePrepare, requirePublish } from '../access'
+import { nativeEventStatement } from '../agent-door/events'
 import { getConnection } from '../connections/store'
 import { StepError } from '../engine/errors'
 import { validateGraph, type Graph } from '../engine/graph'
@@ -266,6 +267,8 @@ async function publishVersion(env: CrankEnv, actor: Actor, workflowId: string, i
     stmt(env, 'UPDATE crank_workflow_versions SET retired_at=? WHERE workflow_id=? AND retired_at IS NULL', at, workflowId),
     stmt(env, 'INSERT INTO crank_workflow_versions(id,workflow_id,number,graph_json,graph_digest,declared_json,published_by,published_at,retry_policy_json) VALUES(?,?,?,?,?,?,?,?,?)', versionId, workflowId, number, graphJson, await digest(graphJson), JSON.stringify(authority), actor.id, at, canonical(rollback?.retryPolicy ?? RETRY_POLICY)),
     stmt(env, "UPDATE crank_workflows SET status='published',published_version_id=? WHERE id=?", versionId, workflowId),
+    await nativeEventStatement(env, { type: 'workflow.published', workflow_id: workflowId, version_id: versionId, version_number: number },
+      { kind: 'person', person: { id: actor.id, name: actor.name } }, at),
     stmt(env, 'DELETE FROM crank_polls WHERE workflow_id=?', workflowId),
     stmt(env, 'DELETE FROM crank_schedules WHERE workflow_id=?', workflowId),
     auditStatement(env, actor.id, 'workflow.publish', 'workflow', workflowId, authority, versionId),

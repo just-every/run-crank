@@ -19,6 +19,7 @@ const output = answer => { assert.equal(answer.status, 200); assert.ok(!answer.r
 export default async function journey({request, origin, cookie, tool}) {
  await recoveryJourney();
  await documentationJourney({request, origin, cookie});
+ await eventFeedJourney({request, origin, cookie});
  await promptGuards({request, origin, cookie});
  await namedApprovalsJourney();
  const person = async (path, body) => {
@@ -65,6 +66,71 @@ export default async function journey({request, origin, cookie, tool}) {
  }
  assert.equal(output(await tool('crank.workflows.create', args)).id, created.id);
  await narrowingJourney({request,origin,cookie});
+}
+
+export async function eventFeedJourney({request, origin, cookie}) {
+ const api = async (path, body, status, headers = {}) => {
+  const response = await request(origin + '/api/crank/' + path, {
+   method: 'POST', headers: {cookie, origin, 'content-type': 'application/json', ...headers}, body: JSON.stringify(body),
+  });
+  assert.equal(response.status, status, path + ': ' + await response.clone().text());
+  return response.json();
+ };
+ const credential = await api('tokens', {label: 'Workflow change feed', scope: 'agent'}, 201);
+ const feed = async (args, path = '/mcp') => {
+  const response = await request(origin + path, {
+   method: 'POST',
+   headers: {authorization: 'Bearer ' + credential.token, 'content-type': 'application/json', 'mcp-protocol-version': '2025-11-25'},
+   body: JSON.stringify({jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: {name: 'crank.events.list', arguments: args}}),
+  });
+  const body = await response.json();
+  return {status: response.status, body, result: body.result};
+ };
+ const graph = {trigger: {type: 'manual'}, steps: [{id: 'shape', type: 'map', input: {value: 'synthetic event output'}}]};
+ const workflow = await api('workflows', {name: 'Workflow change feed fixture', graph}, 201);
+ const path = 'workflows/' + workflow.id;
+ await api(path + '/estimate', {cost: {components: ['orchestration', 'connectors', 'models', 'executors'].map(kind =>
+  ({kind, usd_per_run: '0', assumption: 'The local mapping fixture makes no provider calls'}))}}, 200);
+ const first = await api(path + '/publish', {}, 201);
+ const baseline = output(await feed({limit: 200}));
+ assert.ok(baseline.events.some(event => event.type === 'workflow.published' && event.version_id === first.version.id));
+ const publishHeaders = {'Idempotency-Key': crypto.randomUUID()};
+ const published = await api(path + '/publish', {}, 201, publishHeaders);
+ assert.equal((await api(path + '/publish', {}, 201, publishHeaders)).version.id, published.version.id);
+ const run = await api(path + '/run', {input: {private: 'synthetic event input'}}, 201);
+ assert.equal(run.status, 'succeeded');
+ const args = {after: baseline.cursor, limit: 2};
+ const page = output(await feed(args));
+ const [publication, completion] = page.events;
+ assert.deepEqual(page.events.map(event => event.type), ['workflow.published', 'run.completed']);
+ assert.deepEqual(publication, {id: publication.id, uri: origin + '/api/crank/' + path, actor: publication.actor,
+  at: publication.at, type: 'workflow.published', workflow_id: workflow.id, version_id: published.version.id, version_number: published.version.number});
+ assert.deepEqual(completion, {id: completion.id, uri: origin + '/api/crank/workflow-runs/' + run.id, actor: publication.actor,
+  at: run.finished_at, type: 'run.completed', workflow_id: workflow.id, version_id: published.version.id, run_id: run.id, status: run.status});
+ for (const event of page.events) {
+  assert.match(event.id, /^[0-9a-f-]{36}$/);
+  assert.equal(event.actor.kind, 'person');
+  assert.equal(typeof event.actor.person.id, 'string');
+  assert.equal(typeof event.actor.person.name, 'string');
+  assert.ok(Number.isFinite(Date.parse(event.at)));
+ }
+ assert.notEqual(publication.id, completion.id);
+ assert.equal(page.cursor, completion.id);
+ assert.deepEqual(output(await feed(args, '/api/crank/v1/mcp')), page);
+ const single = output(await feed({...args, limit: 1}));
+ assert.deepEqual(single, {events: [publication], cursor: publication.id});
+ assert.deepEqual(output(await feed({after: single.cursor})), {events: [completion], cursor: completion.id});
+ assert.deepEqual(output(await feed({after: page.cursor})), {events: [], cursor: page.cursor});
+
+ const access = 'agent-access/' + encodeURIComponent(credential.agent_access.agent_id);
+ await api(access, {scopes: ['events:read', 'workflows:read'], revision: 0}, 200);
+ assert.deepEqual(output(await feed(args)), {events: [publication], cursor: publication.id});
+ await api(access, {scopes: ['events:read'], revision: 1}, 200);
+ assert.deepEqual(output(await feed(args)), {events: [], cursor: args.after});
+ await api('tokens/' + credential.id + '/revoke', {}, 200);
+ const revoked = await feed(args);
+ assert.equal(revoked.status, 401);
+ assert.equal(revoked.result?.structuredContent, undefined);
 }
 
 
@@ -131,7 +197,7 @@ export async function documentationJourney({request, origin, cookie, token}) {
    }
   }
  }
- assert.deepEqual(doc.resourceTemplates,[]);assert.deepEqual(doc.eventTypes,[]);assert.deepEqual(doc.subscriptions,[]);
+ assert.deepEqual(doc.resourceTemplates,[]);assert.deepEqual(doc.eventTypes,['workflow.published','run.completed','workflow.draft.saved']);assert.deepEqual(doc.subscriptions,[]);
  return {doc,html};
 }
 
