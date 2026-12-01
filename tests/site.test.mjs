@@ -74,6 +74,8 @@ SOFTWARE.`;
     assert.match(homeText,/curl -fsSL https:\/\/runeditrun\.com\/install\.sh \| sh -s -- dev just-every\/run-crank/,'the homepage shows the line that starts Crank')
     assert.match(homeText,/npx -y @runeditrun\/rer dev just-every\/run-crank/,'the homepage shows the npx alternative')
     assert.doesNotMatch(home,/localhost|127\.0\.0\.1|\bRER_[A-Z]/,'the homepage shows no local addresses or rer output')
+    assert.match(homeText,/replay captured events and compare the draft’s intended JSON writes field by field/)
+    assert.match(homeText,/Example replay/)
     const run=documents.get('/run'),runText=run.replace(/<[^>]+>/g,'').replaceAll('&amp;','&')
     assert.match(runText,/@runeditrun\/rer dev just-every\/run-crank/);assert.match(runText,/rer dev/)
     await verifyRunCommands(origin)

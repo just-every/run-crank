@@ -463,7 +463,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       const drafts = workflows.filter((workflow: { status: string }) => workflow.status === 'draft')
       const selected = drafts.find((draft: { id: string }) => draft.id === url.searchParams.get('replay'))
       const draft = selected ? await read('/api/crank/workflows/' + encodeURIComponent(selected.id)) : undefined
-      return page('Move in', importView(jobs, settings) + replayPanel(drafts, draft), { state, intro: 'Bring workflows from another tool as drafts you review first.' })
+      return page('Move in', importView(jobs, settings, replayPanel(drafts, draft)), { state, intro: 'Bring workflows from another tool as drafts you review first.' })
     }
     return page('Not found','<a href="/app">Return to flows</a>',{state},404)
   } catch(error:any) {

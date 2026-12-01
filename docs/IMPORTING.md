@@ -6,6 +6,31 @@ The import creates draft flows. Review the new Crank webhook address and activat
 each draft explicitly before sending events. Source workflow activation does not
 activate a Crank flow. Importing never executes a workflow or sends an HTTP request.
 
+## Compare a draft with captured source events
+
+In **Move in**, choose **Side-by-side replay** and select an inactive native
+workflow draft. Use a draft with mappings, transforms or filters followed by
+one JSON HTTP write. For an imported draft, the HTTP destination must meet
+the installation’s import-origin and HTTP destination rules. The two-node
+approval-flow example below uses a separate approval flow.
+
+Review the saved draft in the workflow editor, then paste the trigger events
+and source results into **Capture JSON**. Use the same `event_id` on both
+sides. List trigger events oldest first and include the full trigger object
+each draft mapping reads. A source result holds a `write` with the HTTP
+`method`, final `url` including query parameters, and parsed JSON `body`.
+The form includes an example and accepts up to 100 entries per list.
+
+**Compare captured events** shows both values for differing fields and flags
+unpaired events. Correct the draft and compare again using its new revision.
+At least 20 consecutive matches and zero mismatched or unpaired events make
+that draft eligible for cutover review. The comparison sends no requests,
+retains no captures and leaves the draft inactive.
+
+The same owner-only JSON route is `POST /api/crank/workflows/{id}/side-by-side`.
+Supply `events`, `source_results` and the `draft_digest` from the reviewed
+workflow. A stale digest returns HTTP 409.
+
 ## Review and move in
 
 1. Sign in as an owner and open **Move in** (`/app/import`). Select
