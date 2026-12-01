@@ -33,7 +33,7 @@ export function jsonPollSettings(ctx: NativeContext) {
   const b = builder(ctx, 'json-poll')
   const open = trigger.type === 'url_poll' || ctx.feedback?.form.operation === 'json-poll'
   const intervals = JSON_POLL_INTERVALS.map(minutes => ({value: String(minutes), label: `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`}))
-  return `<details class="inspector-block native-settings"${open ? ' open' : ''}><summary>${trigger.type === 'manual' ? 'Set up JSON polling' : 'JSON polling settings'}</summary>${b.form(
+  return `<details class="inspector-block native-settings" id="native-settings"${open ? ' open' : ''}><summary>${trigger.type === 'manual' ? 'Set up JSON polling' : 'JSON polling settings'}</summary>${b.form(
     b.input('url', 'Endpoint URL', trigger.url ?? '', 'type="url" required') +
     b.input('items_path', 'Record list path', trigger.items_path ?? '', 'placeholder="data.records"') +
     '<p class="inspector-note">Leave the path blank when the response itself is a list.</p>' +

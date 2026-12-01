@@ -13,7 +13,7 @@ import {tablePollJourney} from './table-poll-journey.mjs';
 import {commercePollJourney} from './commerce-poll-journey.mjs';
 import {accountingPollJourney} from './accounting-poll-journey.mjs';
 import {harness} from './harness.mjs';
-import {fakeEdge,jsonResponse,runs} from './kit.mjs';
+import {fakeEdge,jsonResponse,runs,settled,until} from './kit.mjs';
 const evidence=process.env.CRANK_EVIDENCE;
 assert.ok(evidence,'Set CRANK_EVIDENCE');await mkdir(evidence,{recursive:true});
 const browser=await chromium.launch({headless:true,...(process.env.CRANK_CHROMIUM?{executablePath:process.env.CRANK_CHROMIUM}:{}),args:['--use-mock-keychain','--password-store=basic',...(process.env.CRANK_CHROMIUM?['--no-sandbox']:[])]});
@@ -45,6 +45,123 @@ async function shot(width,state) {
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${width} ${state} overflow`);
  const search=page.getByRole('link',{name:'Search runs',exact:true});await search.focus();await expect(page.locator('#search-tooltip')).toBeVisible();await page.locator('h1').click();await search.hover();await page.waitForTimeout(350);await expect(page.locator('#search-tooltip')).toBeVisible();
 }
+
+async function jsonPollScreens(width, backfill) {
+ const edge = fakeEdge();
+ const host = 'supplier-records.example';
+ const url = `https://${host}/orders`;
+ const row = (ref, status) => ({data: {ref}, status});
+ const existing = row('before-launch', 'open');
+ let records = [existing], gate;
+ edge.routes.set(host, async request => {
+  assert.equal(request.method, 'GET');
+  assert.equal(request.url.href, url);
+  const pending = gate;
+  gate = undefined;
+  await pending;
+  return jsonResponse({data: {records}});
+ });
+ const h = await harness('http://127.0.0.1:9', {edge: edge.edge});
+ try {
+  await attach(h, width);
+  await page.goto(h.origin + '/app');
+  const create = page.locator('form[action="/app/workflows/create"]');
+  await create.getByLabel('Workflow name', {exact: true}).fill('Watch supplier orders');
+  await create.getByRole('button', {name: 'Create manual workflow'}).click();
+  await page.waitForURL(/\/app\/workflows\/[^/?]+\?step=trigger$/);
+  const workflow = {id: new URL(page.url()).pathname.split('/').at(-1)};
+  const path = `workflows/${workflow.id}`;
+  const inspector = page.getByRole('region', {name: 'Selected step'});
+  const label = name => inspector.getByLabel(name, {exact: true});
+  const save = inspector.getByRole('button', {name: 'Save JSON polling'});
+  await inspector.getByText('Set up JSON polling', {exact: true}).click();
+  await expect(label('Polling interval')).toHaveValue('15');
+  await expect(label('Initial records')).toHaveValue('from_now');
+  await label('Endpoint URL').fill('invalid endpoint');
+  await label('Record list path').fill('data.records');
+  await label('Deduplication field').fill('data.ref');
+  await label('Polling interval').selectOption('2');
+  await label('Initial records').selectOption(backfill);
+  await save.click();
+  await expect(label('Endpoint URL')).toHaveAttribute('aria-invalid', 'true');
+  await expect(label('Endpoint URL')).toHaveAccessibleDescription('The URL is not valid');
+  await expect(label('Record list path')).toHaveValue('data.records');
+  assert.equal((await h.get(path)).draft.trigger.type, 'manual');
+
+  await label('Endpoint URL').fill(url);
+  await save.click();
+  await expect(inspector.getByRole('heading', {name: 'URL poll', exact: true})).toBeVisible();
+  await page.reload();
+  for (const [name, value] of Object.entries({'Endpoint URL': url, 'Record list path': 'data.records', 'Deduplication field': 'data.ref', 'Polling interval': '2', 'Initial records': backfill})) {
+   await expect(label(name)).toHaveValue(value);
+  }
+  await shot(width, 'json-poll-draft');
+
+  const add = page.locator('.native-add');
+  await add.locator('summary').click();
+  await add.getByLabel('Step type').selectOption({label: 'Map fields'});
+  await add.getByRole('button', {name: 'Add step', exact: true}).click();
+  await inspector.getByText('Add a field', {exact: true}).click();
+  await label('Field name').fill('record');
+  await label('Value type').selectOption('field');
+  await label('Named source field').selectOption('trigger');
+  await inspector.getByRole('button', {name: 'Add field', exact: true}).click();
+  await expect(inspector.getByText('record', {exact: true}).first()).toBeVisible();
+  const draft = await h.get(path);
+  assert.equal(draft.published_version_id, null);
+  await h.tick();
+  assert.equal(edge.to(host).length, 0, 'saving the draft does not start polling');
+
+  const estimate = page.locator('details').filter({has: page.locator('input[name="path"][value$="/estimate"]')}).first();
+  if (!await estimate.evaluate(node => node.open)) await estimate.locator('summary').click();
+  for (const kind of ['orchestration', 'connectors', 'models', 'executors']) {
+   await estimate.locator(`[name="estimate_${kind}_usd_per_run"]`).fill('0');
+   await estimate.locator(`[name="estimate_${kind}_assumption"]`).fill('Synthetic endpoint and native mapping only');
+  }
+  await estimate.getByRole('button', {name: 'Save owner estimate', exact: true}).click();
+  await page.waitForURL(h.origin + `/app/${path}`);
+  await page.getByRole('button', {name: 'Publish', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Published', exact: true})).toBeDisabled();
+  const poll = async () => (await h.get(`${path}/trigger`)).poll;
+  const firstDue = Date.parse((await poll()).next_due_at);
+  await h.tick(firstDue);
+  const initialRuns = backfill === 'existing' ? 1 : 0;
+  assert.equal((await runs(h, workflow)).length, initialRuns);
+  const nextDue = Date.parse((await poll()).next_due_at);
+  assert.equal(nextDue, (Math.floor(firstDue / 120000) + 1) * 120000);
+
+  const a = row('order-a', 'open'), b = row('order-b', 'open');
+  records = [row('before-launch', 'closed'), a, b, row('order-a', 'revised')];
+  let release;
+  gate = new Promise(resolve => { release = resolve; });
+  const firstTick = h.tick(nextDue);
+  try {
+   await until(() => edge.to(host).length === 2, 'the scheduled poll reaching the source');
+   await h.tick(nextDue);
+   assert.equal(edge.to(host).length, 2, 'the overlapping scheduler pass does not fetch again');
+  } finally {
+   release();
+   await firstTick;
+  }
+  records = [row('order-b', 'closed'), a, row('before-launch', 'closed')];
+  await h.tick(Date.parse((await poll()).next_due_at));
+  assert.equal(edge.to(host).length, 3);
+  const started = await runs(h, workflow);
+  assert.equal(started.length, initialRuns + 2);
+  const details = await Promise.all(started.map(run => settled(h, run.id)));
+  assert.deepEqual(details.map(run => run.trigger.data.ref).sort(), [ ...(initialRuns ? ['before-launch'] : []), 'order-a', 'order-b' ]);
+  for (const run of details) {
+   assert.equal(run.status, 'succeeded');
+   assert.deepEqual(run.steps[0].output, {record: run.trigger});
+  }
+  await page.goto(h.origin + `/app/${path}?step=trigger`);
+  await expect(inspector.getByText('Last successful poll', {exact: true})).toBeVisible();
+  await expect(inspector.getByText('Poll status', {exact: true}).locator('..')).toContainText('ok');
+  await shot(width, 'json-poll-live');
+  console.log(`TRIG-007 JSON polling browser passed at ${width}px with ${backfill}`);
+ } finally { await h.close(); }
+}
+
 async function rateScreens(width) {
  const edge=fakeEdge();let limited=false;
  edge.routes.set('api.github.com',({url})=>url.pathname.startsWith('/repos/')?new Response(null,{status:301,headers:{location:'/repositories/123/issues'}}):limited?jsonResponse({error:'slow down'},429):jsonResponse([]));
@@ -59,7 +176,7 @@ async function rateScreens(width) {
    await expect(page.getByRole('alert')).toContainText('3 redirects per page');
    await expect(page.getByText('Poll request budget',{exact:true}).locator('..')).toContainText('4 requests');
    await expect(page.getByRole('alert')).toContainText('Slowest safe interval: 5 min');
-   await expect(page.getByText('Polling interval',{exact:true}).locator('..')).toContainText('1 min');
+   await expect(page.getByLabel('Polling interval',{exact:true})).toHaveValue('1');
    assert.equal((await h.get('workflows/'+w.id)).published_version_id,null);
    // Advice must remain visible when another step is selected before publishing.
    await page.goto(h.origin+`/app/workflows/${w.id}?step=record`);
@@ -87,6 +204,8 @@ async function rateScreens(width) {
  } finally {await h.close()}
 }
 try {
+ await jsonPollScreens(1440, 'from_now');
+ await jsonPollScreens(390, 'existing');
  for(const width of [1440,390]) await rateScreens(width);
  for(const width of [1440,390]) for(const journey of [crmPollJourney,subscriptionPollJourney,comparisonPollJourney,sheetPollJourney,appHistoryJourney,appSubjectJourney,appSubjectConcurrencyJourney,appRetentionJourney,tablePollJourney,commercePollJourney,accountingPollJourney]) {
   await journey({inspect:async({h,w,state,run,provider,resource})=>{
