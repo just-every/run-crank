@@ -78,9 +78,11 @@ export async function refreshFeedSamples(env: CrankEnv, actor: Actor, workflowId
     if (text.length > MAX_SAMPLE_SIZE) { oversized++; continue }
     const sampleId = 'feed-sample:' + await digest(canonical([workflowId, schema, text]))
     jobs.push(stmt(env, `INSERT INTO crank_workflow_samples(id,workflow_id,step_path,source,source_id,source_time,payload_json,created_by,created_at,schema_digest)
-      SELECT ?,?,'trigger','feed',?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM crank_workflows WHERE id=? AND draft_json=? AND owner_id=?)
+      SELECT ?,?,'trigger','feed',?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM crank_workflows
+        WHERE id=? AND draft_json=? AND owner_id=? AND data_class=? AND identifier_fields_json=?)
       ON CONFLICT(id) DO UPDATE SET id=excluded.id RETURNING *`, sampleId, workflowId, payload.id || payload.key,
-      sourceTime, await sealText(target, text), actor.id, fetched, schema, workflowId, workflow.draft_json, workflow.owner_id))
+      sourceTime, await sealText(target, text), actor.id, fetched, schema,
+      workflowId, workflow.draft_json, workflow.owner_id, target.dataClass, target.fieldsJson))
     if (jobs.length === MAX_FEED_SAMPLES) break
   }
   if (!jobs.length) {
@@ -89,7 +91,7 @@ export async function refreshFeedSamples(env: CrankEnv, actor: Actor, workflowId
   }
   const results = await guardedBatch(env, actor, 'prepare', jobs)
   const rows = results.flatMap(result => result.results as SampleRow[])
-  requireValue(rows.length === jobs.length, 'The draft changed. Load feed items again.', 409)
+  requireValue(rows.length === jobs.length, 'The draft or its data settings changed. Load feed items again.', 409)
   return { samples: await Promise.all(rows.map(row => present(env, row))), oversized }
 }
 

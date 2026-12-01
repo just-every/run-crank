@@ -61,7 +61,8 @@ export async function feedSampleJourney() {
     await h.post(base + '/publish', {}, h.owner, 201);
     const due = async () => Date.parse((await h.get(base + '/trigger')).poll.next_due_at);
     await h.tick(await due());
-    assert.equal((await h.get(base + '/trigger')).poll.seeded, 1);
+    const seededTrigger = await h.get(base + '/trigger');
+    assert.equal(seededTrigger.poll.seeded, 1);
     assert.deepEqual(await runs(h, draft), []);
 
     jsonItems.push({ id: 'new-issue', title: 'A new issue', content_text: 'Full issue text', date_published: '2026-10-16T11:00:00Z' });
@@ -85,6 +86,9 @@ export async function feedSampleJourney() {
     assert.equal((await h.post(refresh)).samples[0].selected, true, 'refresh preserves the selection');
     const exported = await archive(h);
     assert.deepEqual(productionState(exported), seededState, 'refresh, selection and preview leave all production state untouched');
+    const afterTesting = await h.get(base + '/trigger');
+    assert.deepEqual(afterTesting.poll, seededTrigger.poll);
+    assert.deepEqual(afterTesting.poll_log, seededTrigger.poll_log);
 
     await h.tick(await due());
     const [run] = await runs(h, draft);

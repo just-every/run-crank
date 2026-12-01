@@ -2024,7 +2024,7 @@
       "executable": false
     },
     "public/ui/editor.css": {
-      "sha256": "c6152e97917728d19b13e65e68ed9675c593774ad38230eedb768c13303df6c3",
+      "sha256": "773c5bdc264766eb1b25dea4e63304f4beb743286f2a440455fea2ee71667056",
       "executable": false
     },
     "public/ui/haze-rail.webp": {
@@ -4108,7 +4108,7 @@
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
-      "sha256": "e057f25ff9f781cd3c539de5354786312bba2328f842a9101d093b1369c362f8",
+      "sha256": "ea9a2682a89e51ffc8393f43b975790cd413083ee923bcd92b533ea015336411",
       "executable": false
     },
     "src/crank/ui/editor/model.ts": {
@@ -4316,7 +4316,7 @@
       "executable": false
     },
     "src/crank/workflows/samples.ts": {
-      "sha256": "0941338f74be4a9cd92f2b0c91ba6684464311f8bc57da224f6dc1ce6f890292",
+      "sha256": "ebdc05cf2b57bcccba175bd6d0317757138af54eee58120b1d35d50f31bc2d64",
       "executable": false
     },
     "src/crank/workflows/snapshot.ts": {
@@ -7284,7 +7284,7 @@
       "executable": false
     },
     "tests/feed-sample-journey.mjs": {
-      "sha256": "78f4822b64f7d241427ff7263bfa0f1f53a01836647cd1c5523fcd214491e341",
+      "sha256": "b58cb9d7f0d08ca2664089c16fce533bcefe607cdced1e7065415d916649ad12",
       "executable": false
     },
     "tests/financial-browser.mjs": {
