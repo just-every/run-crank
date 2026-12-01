@@ -1,19 +1,21 @@
 # Crank setup adapter
 
 Start an existing Crank checkout with `rer dev` from its root. For a fresh
-checkout, run `npx -y @runeditrun/rer dev just-every/run-crank`, or follow
-[Run it locally](RUN-LOCALLY.md) for explicit owner setup and launch recovery.
-See the [seed command contract](SEED-COMMAND-CONTRACT.md) for command behavior.
+checkout, run `npx -y @runeditrun/rer dev just-every/run-crank`. For explicit
+owner setup, run `npx -y @runeditrun/rer setup just-every/run-crank` or
+`rer setup` from the checkout. See [Run it locally](RUN-LOCALLY.md) for
+launch recovery and the [seed command contract](SEED-COMMAND-CONTRACT.md) for
+command behavior.
 
-To migrate supported n8n workflows, sign in as the owner, open **Move in**
-at `/app/import` and review the plan before applying it. See
-[Move in from n8n](docs/IMPORTING.md) for limits and Undo. Use
-[Backup, restore and erasure](docs/BACKUP-RESTORE.md) to transfer a Crank
-installation's portable data in a `.rer` archive.
+For workflow move-in, sign in as the owner and open **Move in** at
+`/app/import`. Review the plan and approve it, then reconcile the resulting
+draft. See [Move workflows into Crank](docs/IMPORTING.md) for supported
+sources, limits and Undo. Use **Data** or `rer import` in an empty destination
+to restore a portable `.rer` archive. See [Backup, restore and erasure](docs/BACKUP-RESTORE.md).
 
 ## Edition-owned inputs
 
-The Crank edition owns:
+Crank owns:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -29,8 +31,9 @@ for the required owner email or accept the documented owner-email flag. Managed 
 are kept private. The branding hook writes application values before the real
 build; the owner-claim step uses the declared owner and setup-token fields.
 Keep setup defaults factual. Use the declared owner identity and credentials.
-See the isolated workspace branding in the
-[Harbour & Vine example](examples/harbour-and-vine/README.md).
+The manifest also declares optional identity and mail configuration.
+See the [Harbour & Vine](examples/harbour-and-vine/README.md) and
+[Saltmarsh](examples/saltmarsh/README.md) examples for workspace adaptations.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points
 to the same root manifest and declares the real internal targets: build,

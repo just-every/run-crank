@@ -8,6 +8,27 @@ Inspect **Where data can leave** on this screen before exporting or reconnecting
 a restored provider. See [Data flows](DATA-FLOWS.md) for the current request
 classes, field disclosures and provider-controlled region/retention labels.
 
+## What to keep for recovery
+
+A portable Crank archive covers product records. Keep the companion recovery
+inputs under the same incident or backup date.
+
+| Keep | How to recover |
+| --- | --- |
+| Product history and definitions | Export from **Data** or with `rer export`. Retain a newer journal after erasure. |
+| Adapted source and migration history | Record `git rev-parse HEAD` after committing the source you intend to recover. Keep that revision, its dependencies and a copy of any business workflow templates used to create the installation. |
+| Private configuration and identities | Preserve deployment bindings in your secret store. Record who needs each workflow and connection grant in a private inventory. Recreate people, grants, provider connections and machine credentials in the receiving installation. |
+| Encrypted payload keys | Download the separate key file from **Data** and store it apart from the archive. Recover its passphrase separately. |
+| External records and effects | Back up the source and receiving applications independently. Record any uncertain writes and reconcile them before resuming work. |
+
+Use a private directory outside both checkouts. From the source, use an
+absolute path for `rer export --output` and record the checksum of the
+resulting archive. Verify that checksum from the destination before import.
+During a recovery drill, compare IDs, workflow versions, decisions and custom
+fields in the receiving app. A new archive can differ from the source archive
+because restoration fences execution and the destination creates its own
+transfer metadata.
+
 ## Download a backup
 
 Select **Download archive** under **Export your data**. The archive includes
@@ -88,21 +109,36 @@ paste the archive text under **Restore into an empty installation**, type
 `RESTORE`, and select **Restore archive**. The form is for small archives only;
 use the command if it refuses the size.
 
-For a larger archive, use a separate empty checkout with the app stopped. From
-the source checkout, set `CRANK_ARCHIVE` to the absolute path of the private
-archive. A relative `exports/` path would resolve in the receiving checkout.
+For a larger archive, keep this shell open so both sets of commands use the
+same private directory. Start at the source checkout with the app stopped and
+all of your source changes committed:
 
 ```sh
-export CRANK_ARCHIVE="$PWD/exports/crank.rer"
-git worktree add --detach ../crank-restore HEAD
-(
-  cd ../crank-restore
+backup_dir=$(mktemp -d "$HOME/crank-backup.XXXXXX") &&
+  rer export --output "$backup_dir/crank.rer" &&
+  chmod 600 "$backup_dir/crank.rer" &&
+  git rev-parse HEAD > "$backup_dir/source-revision" &&
+  (cd "$backup_dir" && shasum -a 256 crank.rer source-revision > SHA256SUMS)
+```
+
+After the backup succeeds, choose an unused path for the receiving checkout
+and replace the example owner email. Keep the source checkout stopped:
+
+```sh
+(cd "$backup_dir" && shasum -a 256 -c SHA256SUMS) &&
+  git worktree add --detach ../crank-restore "$(cat "$backup_dir/source-revision")" &&
+  cd ../crank-restore &&
   rer install &&
-  rer import --input "$CRANK_ARCHIVE" --yes &&
+  rer import --input "$backup_dir/crank.rer" --yes &&
   rer setup --owner-email you@example.com &&
   rer dev
-)
 ```
+
+After import, inspect the receipt for activation changes and confirm the
+workflows and run history before adopting any work. Start with the exact
+recorded source revision, then rehearse a newer version separately. The CLI
+operates on local installation state. For hosted product data use the **Data**
+and **Operations** screens above.
 
 Supply your own owner email. The archive must be a regular private file; use
 `chmod 600` on it before import. Set up the destination's owner and private

@@ -1,0 +1,98 @@
+{
+  "trigger": {
+    "type": "manual",
+    "name": "Warehouse return received"
+  },
+  "settings": {
+    "run_columns": [
+      {
+        "label": "Return category",
+        "value": "{{trigger.input.return_category}}"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "valid_return",
+      "type": "filter",
+      "name": "Valid warehouse return",
+      "when": [
+        [
+          {
+            "field": "trigger.input.return_id",
+            "op": "text.matches",
+            "value": "^RET-[0-9]+$"
+          },
+          {
+            "field": "trigger.input.amount_usd",
+            "op": "number.gte",
+            "value": 0
+          },
+          {
+            "field": "trigger.input.return_category",
+            "op": "text.in",
+            "value": [
+              "fit-exchange",
+              "damaged-on-arrival",
+              "warranty-inspection"
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "id": "route_return",
+      "type": "paths",
+      "mode": "exclusive",
+      "branches": [
+        {
+          "id": "exception",
+          "name": "Warehouse lead review",
+          "when": [
+            [
+              {
+                "field": "trigger.input.return_category",
+                "op": "text.equals",
+                "value": "damaged-on-arrival"
+              }
+            ],
+            [
+              {
+                "field": "trigger.input.amount_usd",
+                "op": "number.gte",
+                "value": 200
+              }
+            ]
+          ],
+          "steps": [
+            {
+              "id": "review_exception",
+              "type": "approval",
+              "name": "Review damaged and high-value returns",
+              "instructions": "Check the receiving notes before recording restock clearance.",
+              "input": {
+                "return_id": "{{trigger.input.return_id}}",
+                "return_category": "{{trigger.input.return_category}}",
+                "amount_usd": "{{trigger.input.amount_usd}}"
+              }
+            }
+          ]
+        }
+      ],
+      "fallback": {
+        "steps": []
+      },
+      "on_type_mismatch": "halt"
+    },
+    {
+      "id": "restock",
+      "type": "map",
+      "name": "Record restock clearance",
+      "input": {
+        "return_id": "{{trigger.input.return_id}}",
+        "return_category": "{{trigger.input.return_category}}",
+        "restock_cleared": true
+      }
+    }
+  ]
+}

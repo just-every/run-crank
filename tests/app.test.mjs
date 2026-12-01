@@ -293,4 +293,103 @@ test('Harbour & Vine manual category survives entry, a rule revision and inactiv
   } finally {
     await receiving.close();
   }
+  await saltmarshJourney();
 });
+
+async function saltmarshJourney() {
+  await form({ confirm: 'yes' }, '/setup');
+  const name = 'Warehouse return triage';
+  const rawGraph = await readFile(new URL('../examples/saltmarsh/returns.graph.json', import.meta.url), 'utf8');
+  const graph = JSON.parse(rawGraph);
+  const created = await form({ path: '/api/crank/workflows', name, graph: rawGraph });
+  assert.equal(created.status, 303);
+  const workflowId = created.headers.get('location').split('/').at(-1);
+  const workflowPath = `/api/crank/workflows/${workflowId}`;
+  assert.deepEqual((await h.get('workflows/' + workflowId)).draft, graph);
+
+  const estimate = { path: workflowPath + '/estimate' };
+  for (const kind of ['orchestration', 'connectors', 'models', 'executors']) {
+    estimate[`estimate_${kind}_usd_per_run`] = '0';
+    estimate[`estimate_${kind}_assumption`] = 'Local warehouse review and mapping';
+  }
+  assert.equal((await form(estimate)).status, 303);
+  assert.equal((await form({ path: workflowPath + '/publish' })).status, 303);
+
+  async function submit(returnId, category, amount) {
+    const input = { return_id: returnId, return_category: category, amount_usd: amount };
+    const response = await form({ path: workflowPath + '/run', input: JSON.stringify(input) });
+    assert.equal(response.status, 303);
+    return h.get('workflow-runs/' + response.headers.get('location').split('/').at(-1));
+  }
+  const ordinary = await submit('RET-4026', 'fit-exchange', 199.99);
+  const damaged = await submit('RET-4027', 'damaged-on-arrival', 49);
+  const valuable = await submit('RET-4028', 'warranty-inspection', 200);
+  const invalid = await submit('RET-4029', 'fit-exchange', -1);
+  const unknown = await submit('RET-4030', 'unknown', 20);
+  const missingAmount = await submit('RET-4031', 'damaged-on-arrival', undefined);
+  assert.deepEqual([ordinary, damaged, valuable, invalid, unknown, missingAmount].map(run => run.status),
+    ['succeeded', 'awaiting_approval', 'awaiting_approval', 'stopped_by_filter', 'stopped_by_filter', 'stopped_by_filter']);
+  assert.equal(ordinary.steps.find(step => step.path === 'restock').output.restock_cleared, true);
+
+  const invite = async (displayName, email) => {
+    assert.equal((await form({ path: '/auth/invite', role: 'member', displayName, email })).status, 303);
+    const who = async () => (await h.send('/auth/operators', undefined, h.owner)).value.find(person => person.email === email);
+    const person = await who();
+    assert.equal(person.status, 'invited');
+    assert.match(await page('/app/access'), /Waiting for this person to sign in and accept their invitation/);
+    const mail = h.mail.findLast(message => message.to.includes(email));
+    const link = mail.html.match(/href="([^"]*\/auth\/confirm\?token=[^"]+)"/)[1].replaceAll('&amp;', '&');
+    const accepted = await h.send('/auth/confirm', { token: new URL(link, h.origin).searchParams.get('token') });
+    assert.equal(accepted.status, 303);
+    assert.equal((await who()).status, 'active');
+    return { ...person, cookie: accepted.cookie };
+  };
+  const mara = await invite('Mara Wells', 'mara.wells@example.test');
+  const lead = await invite('Warehouse lead', 'warehouse-lead@example.test');
+  const legacy = await h.flow('Support follow-up for separate preparation');
+  const grantPath = `/api/crank/team/${mara.id}`;
+  const grant = (path, role, scope, grant_mode = 'replace') => form({ path, role, grant_mode, team_scope_form: 'true', [`workflow_${scope}`]: 'true' });
+  assert.equal((await grant(grantPath, 'viewer', workflowId)).status, 303);
+  const manageAccess = (await page('/app/access')).split('<summary>Manage access for Mara Wells</summary>')[1].split('</details>')[0];
+  assert.ok(manageAccess.includes('Approval flow: ' + legacy.name));
+  assert.match(manageAccess, /value="add" selected/);
+  assert.doesNotMatch(manageAccess, /type="checkbox"[^>]*\bchecked\b/);
+  assert.equal((await grant(grantPath, 'builder', legacy.id, 'add')).status, 303);
+  assert.equal((await grant(`/api/crank/team/${lead.id}`, 'approver', workflowId)).status, 303);
+
+  const prepare = await form({ path: `/api/crank/flows/${legacy.id}/runs`, event_id: 'separate-preparer', input: '{}' }, '/app/action', mara.cookie);
+  assert.equal(prepare.status, 303);
+  const legacyRunId = prepare.headers.get('location').split('/').at(-1);
+  assert.notEqual((await h.get('runs/' + legacyRunId)).created_by, (await h.get()).actor.id);
+  const view = await h.get('workflow-runs/' + damaged.id, mara.cookie);
+  assert.equal(view.status, 'awaiting_approval');
+  assert.equal(view.payload, 'restricted');
+  assert.equal(view.trigger, undefined);
+  const findDamage = 'workflow-runs?q=damaged-on-arrival';
+  assert.ok((await h.get(findDamage)).runs.some(run => run.id === damaged.id));
+  assert.deepEqual((await h.get(findDamage, mara.cookie)).runs, []);
+  assert.equal((await h.send(workflowPath + '/run', { input: {} }, mara.cookie)).status, 403);
+  const approval = (run, decision, cookie) => form({ path: `/api/crank/workflow-runs/${run.id}/${decision}`, step_path: run.waits[0].path, digest: run.waits[0].proposal_digest }, '/app/action', cookie);
+  assert.equal((await approval(damaged, 'approve', mara.cookie)).status, 403);
+  assert.equal((await approval(damaged, 'approve', h.owner)).status, 403);
+  assert.equal((await approval(damaged, 'approve', lead.cookie)).status, 303);
+  assert.equal((await approval(valuable, 'reject', lead.cookie)).status, 303);
+  const cleared = await h.get('workflow-runs/' + damaged.id);
+  const rejected = await h.get('workflow-runs/' + valuable.id);
+  assert.equal(cleared.steps.find(step => step.path === 'restock').output.restock_cleared, true);
+  assert.equal(rejected.status, 'rejected');
+  assert.ok(!rejected.steps.some(step => step.path === 'restock'));
+
+  const restored = await harness('http://127.0.0.1:9', { edge: edge.edge });
+  try {
+    await restored.post('data/restore', { archive: await archive(h), confirm: 'RESTORE' });
+    assert.equal((await restored.get('workflows/' + workflowId)).status, 'paused');
+    assert.deepEqual((await restored.get('workflows/' + workflowId + '/versions/1')).graph, graph);
+    const recovered = await restored.get('workflow-runs/' + damaged.id);
+    assert.equal(recovered.status, 'succeeded');
+    assert.equal(recovered.version.id, cleared.version.id);
+    assert.deepEqual(recovered.trigger, cleared.trigger);
+    assert.ok((await restored.get(findDamage)).runs.some(run => run.id === damaged.id));
+    assert.deepEqual(await restored.get('team'), []);
+  } finally { await restored.close(); }
+}

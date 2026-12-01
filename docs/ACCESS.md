@@ -6,17 +6,40 @@ identity settings.
 
 ## Invite people
 
-Under **People**, enter a name and email, choose a role and select **Invite
-person**. Local development invitations arrive only in the development outbox.
+Under **People**, enter a name and email, select **Member — sign-in only**,
+and choose **Invite person**. The Base role establishes their identity. Have the
+person sign in once to accept the invitation before assigning product access.
 
-| Role | What they can do in Crank |
+In a hosted installation with mail, the person follows the invitation in their
+mailbox. For local development, keep the owner signed in and run
+`rer dev --as person@example.test` from the running checkout using the exact
+invited address. Open its private `RER_OPEN` link in a separate browser profile.
+The generic `--as member` persona uses a different identity.
+
+Back in the owner session, scroll to **Team workflow access**, open
+**Manage access for …**, and choose a product role and the exact workflows and
+connections they need. Save access. Choose **Add another grant** if you intend
+to keep their existing grants. The form shows each saved grant and starts with
+empty scope selections for the grant you are entering. To share an approval
+flow with a preparer, choose **Builder** and the matching **Approval flow**.
+
+| Product role | Starting scope |
 | --- | --- |
-| Owner | Prepare and read; activate or pause flows; approve, reject and replay runs; manage access, imports and data |
-| Admin | Prepare draft flows and runs; read flows, inputs, decisions and attempts |
-| Member | Read flows, inputs, decisions and attempts |
+| Viewer | Read status and timing for selected workflows. Run inputs, outputs and payload search are restricted. |
+| Operator | Start and replay eligible runs for selected published workflows. Include the connections they need. |
+| Builder | Draft, test and publish within the selected workflow and connection scopes. |
+| Approver | Review selected workflow runs with the required connection scopes. A starter needs a different reviewer. |
 
-Select **Deactivate** beside an active non-owner to remove their access. Reading
-includes event input, so invite people who should be able to see that data.
+Start with **Viewer** and one workflow to let someone track progress. Leave
+connections unchecked for a workflow that uses none. Reload the invited
+person’s browser profile. Check that the shared workflow appears, that an
+unshared workflow is absent, and that the Viewer cannot see run data or act
+on approvals.
+
+Select **Deactivate** beside an active non-owner to end access. After an
+in-place upgrade, check the existing person's access again. After an archive
+restore, invite them and recreate their grants in the destination.
+See [Native team access](TEAM-ACCESS.md) for grant combinations and migration.
 
 ## Create a credential
 

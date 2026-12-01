@@ -196,7 +196,7 @@
       "executable": false
     },
     "docs/ACCESS.md": {
-      "sha256": "a80fdc64c9599df2337a7ddaf252fb378ebf960458657524f7e45ea16353bd87",
+      "sha256": "c7092c54c5d0bd0979f2b8935f3d0976b071dcb8a2d655f0181d5e4ed8529984",
       "executable": false
     },
     "docs/ACCESSIBILITY.md": {
@@ -220,7 +220,7 @@
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
-      "sha256": "410e46b7bc3f2680e71f196ea8f05c5b924d1cbb5023b616de4f1142afff933f",
+      "sha256": "ddf1585aef92e64f01fa2bf6f67b94608d900eef6e70727cc29cd3b434664da6",
       "executable": false
     },
     "docs/BATCH.md": {
@@ -248,11 +248,11 @@
       "executable": false
     },
     "docs/FLOWS-AND-RUNS.md": {
-      "sha256": "5f0b6b0c83b7f65857f7347e094521b9271a3ea69f19d83c969d6c1dea57a2aa",
+      "sha256": "c4493e63973bccc203a9880b197b7542b906d4e984868723a16d4ada1f374add",
       "executable": false
     },
     "docs/GETTING-STARTED.md": {
-      "sha256": "4c2dde84c15c418de19a7f9695152c7c0ad2019e3f3469fbd1703eee324905cc",
+      "sha256": "45f3b76d6aa3530b5b5f8ce96c46c0571347b4129a0ca960834eb069516e6b4e",
       "executable": false
     },
     "docs/IMPORTING.md": {
@@ -281,6 +281,10 @@
     },
     "docs/TEAM-ACCESS.md": {
       "sha256": "273a1348be788a5f9d54c84848495dd9b8fa3321132eed8aa8ee9f39eb09ed25",
+      "executable": false
+    },
+    "docs/UPGRADING.md": {
+      "sha256": "fb4f5918d6060b6f3d59a61d463ab13c089eca06258270f815c9fd3d6f07a71c",
       "executable": false
     },
     "edition.json": {
@@ -1223,6 +1227,18 @@
       "sha256": "d3da1e6172fdfd858486a9ddc9ac72702e3b58af2069ba3ffd75f6777d06ec0a",
       "executable": false
     },
+    "examples/saltmarsh/README.md": {
+      "sha256": "fb3cc9f98c73b14a3b1db1330733c1a17c10f89628b0af7149bc9df35b983537",
+      "executable": false
+    },
+    "examples/saltmarsh/returns.graph.json": {
+      "sha256": "a7ee7155425608a0415cf3cd95f22d4f7b4736acae3237641c862174a889a4ed",
+      "executable": false
+    },
+    "examples/saltmarsh/workspace.patch": {
+      "sha256": "8b84508bfcf1612f7875437d300055ceba99da48fbdf5faed1d13038b9358b2b",
+      "executable": false
+    },
     "executors/linux/launch.py": {
       "sha256": "d59fcb3da87b464d1e3eb0a61a87b0c52759ba079dd28452803250692251b0b5",
       "executable": false
@@ -1784,7 +1800,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "360b0780dcde02b3c457ba43b05ff0551884cfc81d9c9eddb9a874d0f338d904",
+      "sha256": "8530051518035b1853d9fe7988e5b85f6e8360b82587a34189784cf9ad916bc8",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -2092,7 +2108,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "39fc45004c9713bf87ffecfc1be0b63d41dd3cc4732918670c55bf7ccdb8b10b",
+      "sha256": "c48c6aa60d8ce440345d93735bf3e0359899f7a0e5ad5d7ef2a43a4525dbcf76",
       "executable": false
     },
     "RELEASE.json": {
@@ -4292,7 +4308,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "0517a3f2c5dcc51e5fd250b585497a60c0c2ecabe639cd551c11e1f1449e3ac9",
+      "sha256": "f9acef3cf4c10f5b0ea75ae4b5f04eaa9d1db3445d0f7965be39ea2a8de21ea4",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4368,7 +4384,7 @@
       "executable": false
     },
     "src/crank/ui/settings.ts": {
-      "sha256": "8f83ff1b4774b7161c2225c682c6ace243cbc679d2e48be05daa8c0a75842faf",
+      "sha256": "4b7bb175250d6fca07a3f7cdb23f2b30041ce4a665d91a02a67c215d4b0b2b75",
       "executable": false
     },
     "src/crank/ui/shell.ts": {
@@ -4380,7 +4396,7 @@
       "executable": false
     },
     "src/crank/ui/team.ts": {
-      "sha256": "df3262d2d64e374a7ad20f4bfcfb3b71203dbc084131a11cf671b81917e86c85",
+      "sha256": "7644061b3db214c6bb4baa4b3a21309acc8a56761230b36537722b04812139bb",
       "executable": false
     },
     "src/crank/ui/usage.ts": {
@@ -7176,7 +7192,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "08ef94fba010b4297398e22acd3fafee76530285a2c87958ed588906aaba81da",
+      "sha256": "9b3468d8ae1bce364f6f3394e83e3f6df0880aaeab77e486956c3553c628c064",
       "executable": false
     },
     "tests/accounting-poll-journey.mjs": {
@@ -7272,7 +7288,7 @@
       "executable": false
     },
     "tests/app.test.mjs": {
-      "sha256": "6cacc22bea41ad7b55128fe734ae2e48e3e8b22fd4a7093b917c026142f75dee",
+      "sha256": "d0a0936151821fadf0eb0b9e48e04bf6086da7d256243eb10735c421a6a1d667",
       "executable": false
     },
     "tests/approval-deadline-journey.mjs": {
