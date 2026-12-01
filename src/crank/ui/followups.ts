@@ -1,4 +1,6 @@
 import { action, chip, esc, hidden, timestamp } from './document'
+import { collectDecisionFields } from './decision-fields'
+import type { CollectField } from '../engine/steps/collect'
 
 const nameOf=(person:any)=>person.displayName ?? person.name ?? 'A former person'
 const form=(path:string)=>`<form method="post" action="/app/action">${hidden('path',path)}${hidden('return_to','/app/followups')}${hidden('followup_form','true')}`
@@ -37,5 +39,26 @@ export function followupsPanel(state:any,people:any[],runs:any[]):string {
 }
 /** These rows came from GET inbox for the signed-in person only. */
 export function inboxPanel(items:any[]):string {
- return `<section class="panel"><h2>Your decision inbox</h2><p>These in-app notices ask you to open a native workflow decision. Your existing workflow access and approval rules apply.</p>${items.length?`<ul class="list">${items.map(item=>`<li class="history-item"><div class="title-row"><h3><a href="${esc(item.link)}">Review a workflow decision</a></h3>${chip(item.status)}</div><p>${timestamp(item.at)} · ${esc(item.kind)}</p></li>`).join('')}</ul>`:'<p class="muted">No notices addressed to you.</p>'}</section>`
+ return `<section class="panel"><h2>Your decision inbox</h2>${items.length?`<ul class="list">${items.map(item=>`<li class="history-item"><div class="title-row"><h3><a href="${esc(item.link)}">${item.kind === 'data_request' ? 'Answer a data request' : 'Review a workflow decision'}</a></h3>${chip(item.status)}</div><p>${timestamp(item.at)} · ${item.kind === 'data_request' ? 'Assigned to you' : esc(item.kind)}</p></li>`).join('')}</ul>`:'<p class="muted">No notices addressed to you.</p>'}</section>`
+}
+
+interface CollectRequest {
+ status: string; reason?: string; expires_at?: string; proposal_digest?: string
+ fields?: Record<string, CollectField>; proposal?: Record<string, unknown>
+}
+
+export function collectRequestPanel(assignmentId: string, request: CollectRequest): string {
+ const back = `/app/inbox/data-requests/${encodeURIComponent(assignmentId)}`
+ if (request.status !== 'waiting') return `<section class="panel"><p>${request.status === 'answered' ? 'Your answers were submitted.' : 'This request is closed.'}</p><a href="/app/inbox">Return to Inbox</a></section>`
+ return `<section class="panel"><h2>Answer a data request</h2><p>${esc(request.reason ?? '')}</p>${request.expires_at ? `<p>Answer by ${timestamp(request.expires_at)}</p>` : ''}
+ <form method="post" action="/app/action" class="decision">${hidden('path', `/api/crank/inbox/data-requests/${encodeURIComponent(assignmentId)}`)}${hidden('return_to', back)}${hidden('digest', request.proposal_digest ?? '')}
+ ${collectDecisionFields(request.fields ?? {}, request.proposal ?? {})}<button class="btn btn-primary">Submit answers</button></form></section>`
+}
+
+export function collectAssignmentForm(runId: string, wait: { path: string; assignee_id?: string }, people: { id: string; displayName: string }[]): string {
+ const options = people.map(person => `<option value="${esc(person.id)}"${person.id === wait.assignee_id ? ' selected' : ''}>${esc(person.displayName)}</option>`).join('')
+ const unavailable = wait.assignee_id && !people.some(person => person.id === wait.assignee_id)
+ return `<form method="post" action="/app/action" class="decision">${hidden('path','/api/crank/followups/collect-assignment')}${hidden('return_to',`/app/workflow-runs/${runId}`)}${hidden('run_id',runId)}${hidden('step_path',wait.path)}
+ <label>Assign data request to<select name="assignee_id"><option value="">Owner only</option>${unavailable ? '<option value="" selected disabled>Previously assigned member</option>' : ''}${options}</select></label>
+ <button class="btn btn-secondary">Save assignment</button></form>`
 }

@@ -60,6 +60,7 @@ export async function eraseWorkflowRun(env: CrankEnv, actor: Actor | null, porta
       { table: 'crank_notice_attempts', from: 'crank_notice_deliveries', on: {delivery_id:'id'} },
       { table: 'crank_agent_followups', from: 'crank_wf_runs', on: {run_id:'id'} },
       ...['crank_agent_followup_recipients','crank_agent_followup_contacts','crank_agent_followup_authorizations'].map(table=>({table,from:'crank_agent_followups',on:{followup_id:'id'}})),
+      { table: 'crank_collect_assignments', from: 'crank_waits', on: {wait_id:'id'} },
       { table: 'crank_trigger_events', from: 'crank_wf_runs', on: { run_id: 'id' } },
       // Uploaded and connector files belong to the run whose trigger or step output names them.
       { table: 'crank_files', from: 'crank_wf_runs', where: 'workflow_id=? AND instr(?,id)>0', params: ['workflow_id', 'trigger_json'] },

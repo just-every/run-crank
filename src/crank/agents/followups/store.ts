@@ -2,6 +2,7 @@ import { guardedBatch, requireOwner } from '../../access'
 import { auditStatement, auditStatementWhen } from '../../ops/audit'
 import { id, now, requireValue, stmt, text, type Actor, type CrankEnv } from '../../model'
 import { validateCalendar } from './calendar'
+import { collectInboxItems } from './collect-assignments'
 
 export interface FollowupRow {id:string;run_id:string;path:string;due_at:string;escalate_at:string|null;status:string;created_by:string;created_at:string}
 /** Aliases f=followup. Never authorize workflow access from a contact link. */
@@ -30,7 +31,12 @@ export async function readFollowups(env:CrankEnv,actor:Actor) {
 }
 export async function readInbox(env:CrankEnv,actor:Actor) {
  nativePerson(actor)
- return (await stmt(env,`SELECT c.*,f.status,f.run_id,f.path FROM crank_agent_followup_contacts c JOIN crank_agent_followups f ON f.id=c.followup_id WHERE c.recipient_id=? ORDER BY c.at DESC,c.id LIMIT 200`,actor.id).all<any>()).results.map(row=>({...row,link:followupLink(row.run_id,row.path)}))
+ const [contacts,requests]=await Promise.all([
+  stmt(env,`SELECT c.*,f.status,f.run_id,f.path FROM crank_agent_followup_contacts c JOIN crank_agent_followups f ON f.id=c.followup_id WHERE c.recipient_id=? ORDER BY c.at DESC,c.id LIMIT 200`,actor.id).all<any>(),
+  collectInboxItems(env,actor),
+ ])
+ return [...contacts.results.map(row=>({...row,link:followupLink(row.run_id,row.path)})),...requests]
+  .sort((a,b)=>b.at.localeCompare(a.at) || a.id.localeCompare(b.id)).slice(0,200)
 }
 export async function savePersonCalendar(env:CrankEnv,actor:Actor,personId:string,input:Record<string,unknown>) {
  requireOwner(actor)

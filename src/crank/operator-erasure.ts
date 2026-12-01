@@ -3,6 +3,7 @@ import type { PortabilityFence } from '@runeditrun/rer/internal/modules/erasure/
 import { requireValue, stmt, type Actor, type CrankEnv } from './model'
 import { auditStatement } from './ops/audit'
 import { reviewerErasureStatements } from './agent-door/erasure'
+import { openText, sealJson, targetFor } from './ops/payload-seal'
 
 /** Every Crank column that records which person acted or created something. */
 const ATTRIBUTION: [table: string, column: string][] = [
@@ -31,6 +32,7 @@ export async function eraseOperator(env: CrankEnv, actor: Actor, operatorId: str
   requireValue(person.role !== 'owner' && person.status === 'inactive', 'Deactivate this person (never the owner) before erasing them.', 409)
   requireValue(!person.email.endsWith('@removed.invalid'), 'This person has already been erased.', 409)
   const label = `erased-operator-${crypto.randomUUID()}`, guard = `erase-operator:${person.id}:${label}`, at = Date.now()
+  const collectAnswers = await collectAttributionStatements(env, person.id, label, guard)
   await guardedBatch(env, actor, 'owner', [
     stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND email=? AND role!='owner' AND status='inactive') THEN 1 ELSE 0 END`, guard, person.id, person.email),
     stmt(env, 'UPDATE crank_agent_scope_grants SET active=0,sponsor=?,updated_by=? WHERE sponsor=?', label, label, person.id),
@@ -38,6 +40,7 @@ export async function eraseOperator(env: CrankEnv, actor: Actor, operatorId: str
     stmt(env,'DELETE FROM crank_sample_listeners WHERE created_by=?',person.id),
     stmt(env,'DELETE FROM crank_mcp_clients WHERE owner_id=?',person.id),
     stmt(env,'DELETE FROM crank_service_accounts WHERE owner_id=?',person.id),
+    ...collectAnswers,
     ...ATTRIBUTION.map(([table, column]) => stmt(env, `UPDATE ${table} SET ${column}=? WHERE ${column}=?`, label, person.id)),
     // Reviewer snapshots are separate from the sponsoring audit actor. Redact only
     // this person's identity, retaining the agent, sponsor and action chronology.
@@ -50,6 +53,7 @@ export async function eraseOperator(env: CrankEnv, actor: Actor, operatorId: str
     stmt(env, "UPDATE crank_audit SET detail_json='{}' WHERE action IN ('followup.create','followup.contact') AND EXISTS(SELECT 1 FROM json_tree(detail_json) j WHERE j.type='text' AND j.value=?)",person.id),
     stmt(env, 'DELETE FROM crank_agent_followup_people WHERE person_id=?',person.id),
     stmt(env, 'DELETE FROM crank_agent_followup_authorizations WHERE recipient_id=? OR owner_id=?',person.id,person.id),
+    stmt(env, 'DELETE FROM crank_collect_assignments WHERE assignee_id=?',person.id),
     stmt(env, 'DELETE FROM crank_team_access WHERE operator_id=?', person.id),
     stmt(env, 'DELETE FROM crank_workflow_idempotency WHERE actor_id=?', person.id),
     stmt(env, 'DELETE FROM crank_task_idempotency WHERE actor_id=?', person.id),
@@ -64,4 +68,33 @@ export async function eraseOperator(env: CrankEnv, actor: Actor, operatorId: str
     auditStatement(env, actor.id, 'operator.erase', 'operator', label),
   ])
   return { label, operator: label }
+}
+
+/** The durable resolution and collect output also attribute the answer. Preserve
+ * submitted values and rewrite only the author, including in sealed records. */
+async function collectAttributionStatements(env: CrankEnv, person: string, label: string, guard: string) {
+  const { results } = await stmt(env, `SELECT w.id,w.run_id,w.path,r.workflow_id,r.status,s.status AS step_status,w.resolution_json,s.output_json
+    FROM crank_waits w JOIN crank_wf_steps s ON s.run_id=w.run_id AND s.path=w.path
+    JOIN crank_wf_runs r ON r.id=w.run_id WHERE w.decided_by=? AND s.type='collect'`, person)
+    .all<{ id: string; run_id: string; path: string; workflow_id: string; status: string; step_status: string; resolution_json: string | null; output_json: string | null }>()
+  const statements: D1PreparedStatement[] = []
+  for (const row of results) {
+    const resolution = JSON.parse((await openText(env, row.workflow_id, row.resolution_json)) ?? 'null')
+    if (resolution?.reviewer !== person) continue
+    requireValue(!resolution.approved || row.step_status === 'succeeded' || ['cancelled','failed','rejected'].includes(row.status),
+      'Let the collected answer finish resuming its step or cancel the run before erasing the answering member.', 409)
+    const target = await targetFor(env, row.workflow_id)
+    const key = `${guard}:collect:${row.id}`
+    statements.push(
+      stmt(env, 'INSERT INTO crank_authority_guards(id,ok) SELECT ?,EXISTS(SELECT 1 FROM crank_waits WHERE id=? AND resolution_json IS ?)', key, row.id, row.resolution_json),
+      stmt(env, 'UPDATE crank_waits SET resolution_json=? WHERE id=?', await sealJson(target, { ...resolution, reviewer: label }), row.id),
+    )
+    const output = JSON.parse((await openText(env, row.workflow_id, row.output_json)) ?? 'null')
+    if (output?.answered_by === person) statements.push(
+      stmt(env, 'UPDATE crank_authority_guards SET ok=EXISTS(SELECT 1 FROM crank_wf_steps WHERE run_id=? AND path=? AND output_json IS ?) WHERE id=?', row.run_id, row.path, row.output_json, key),
+      stmt(env, 'UPDATE crank_wf_steps SET output_json=? WHERE run_id=? AND path=?', await sealJson(target, { ...output, answered_by: label }), row.run_id, row.path),
+    )
+    statements.push(stmt(env, 'DELETE FROM crank_authority_guards WHERE id=?', key))
+  }
+  return statements
 }

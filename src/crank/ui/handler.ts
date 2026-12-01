@@ -16,7 +16,7 @@ import { findNode, flatten, nodes } from './editor/model'
 import { customConnectionsPanel, proposalReview } from './custom-connectors'
 import { customApi } from '../custom/api'
 import { followupApi } from '../agents/followups/api'
-import { followupsPanel, inboxPanel } from './followups'
+import { collectRequestPanel, followupsPanel, inboxPanel } from './followups'
 import { decisionEdits } from './decision-fields'
 import { teamApi } from '../team/api'
 import { teamPanel } from './team'
@@ -262,7 +262,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         if(form.interval_minutes!==undefined) input.interval_minutes=Number(form.interval_minutes)
         if(form.daily_limit!==undefined) input.daily_limit=Number(form.daily_limit)
       }
-      if (/\/workflow-runs\/[^/]+\/approve$/.test(path)) {const edits=decisionEdits(form);if(edits) input.edits=edits}
+      if (/\/workflow-runs\/[^/]+\/approve$/.test(path) || /^\/api\/crank\/inbox\/data-requests\/[^/]+$/.test(path)) {const edits=decisionEdits(form);if(edits) input.edits=edits}
       if (path === '/api/crank/regulated-operations/consent') { input.consent = form.consent === 'true'; input.credential_authority_generation = Number(form.credential_authority_generation) }
       for(const key of Object.keys(input)) if(key.startsWith('decision_edit_') || key.startsWith('decision_kind_')) delete input[key]
       if(path==='/api/crank/grants' || path==='/api/crank/mcp-clients') {
@@ -376,7 +376,9 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       if(comparison && comparison.workflow_id !== run.workflow_id) throw Object.assign(new Error('Compare runs of the same workflow'),{status:422})
       const prior = await read('/api/crank/workflow-runs?'+new URLSearchParams({workflow:run.workflow_id,limit:'50'}))
       const reconciliation = owner && url.searchParams.get('reconcile') ? await read('/api/crank/workflow-runs/'+run.id+'/reconcile?'+new URLSearchParams({path:url.searchParams.get('reconcile')!})) : null
-      return page('Workflow run',workflowRunView(run,workflow,graph,live,await read('/api/crank/connections'),actor,state.people ?? [],comparison,prior.runs,owner ? await read('/api/crank/notices/deliveries?run_id='+encodeURIComponent(run.id)) : [],reconciliation),{state,crumbs:[['Runs','/app/runs']]})
+      const assignablePeople = owner && run.mode === 'production' && !run.grant_id && run.status === 'awaiting_approval' && workflow.status === 'published' && run.waits.some((wait:any) => wait.question && !wait.resolved_at)
+        ? (await read('/auth/operators')).filter((person:any) => person.status === 'active' && person.role !== 'owner') : undefined
+      return page('Workflow run',workflowRunView(run,workflow,graph,live,await read('/api/crank/connections'),actor,state.people ?? [],comparison,prior.runs,owner ? await read('/api/crank/notices/deliveries?run_id='+encodeURIComponent(run.id)) : [],reconciliation,assignablePeople),{state,crumbs:[['Runs','/app/runs']]})
     }
     if(url.pathname==='/app/approvals') {
       const waiting = await read('/api/crank/workflow-runs?status=awaiting_approval&limit=100')
@@ -392,7 +394,12 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       const [connections,custom,gateways,accounts,workflows]=await Promise.all([read('/api/crank/connections'),nativeOwner?read('/api/crank/custom-connectors'):[],nativeOwner?read('/api/crank/gateways'):{gateways:[],grants:[]},nativeOwner?read('/api/crank/service-accounts'):[],nativeOwner?read('/api/crank/workflows'):[]])
       return page('Connections',connectionsView(connections,owner)+(nativeOwner?customConnectionsPanel(custom,gateways,true)+serviceAccountsPanel(accounts,workflows,[...connections,...gateways.gateways.filter((g:any)=>g.status==='active').map((g:any)=>({...g,id:gatewayScopeId(g.id)}))]):''),{state,intro:'The apps your workflows act on, each with one stored credential.'})
     }
-    if(url.pathname==='/app/inbox') return page('Inbox',inboxPanel(await read('/api/crank/inbox')),{state,intro:'In-app requests addressed to you. The original workflow controls access and every decision.'})
+    if(url.pathname==='/app/inbox') return page('Inbox',inboxPanel(await read('/api/crank/inbox')),{state,intro:'In-app requests addressed to you.'})
+    const assignedRequest = /^\/app\/inbox\/data-requests\/([^/]+)$/.exec(url.pathname)
+    if(assignedRequest) {
+      const assignmentId = decodeURIComponent(assignedRequest[1])
+      return page('Data request',collectRequestPanel(assignmentId,await read('/api/crank/inbox/data-requests/'+encodeURIComponent(assignmentId))),{state,crumbs:[['Inbox','/app/inbox']]})
+    }
     requireOwner(actor)
     if(url.pathname==='/app/authoring') {
       const [connections,disclosures] = await Promise.all([read('/api/crank/connections'),read('/api/crank/data/flows')])

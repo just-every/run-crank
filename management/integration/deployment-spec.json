@@ -606,6 +606,12 @@
       "name": "0097_owner_signin.sql",
       "sha256": "98da904e768e35b43fb1be83d9dcc9c9b5d86ab3a795234ed5223c4fddc567d9",
       "sql": "-- One-time owner sign-in links minted by `rer signin` with the deployment's own\n-- Cloudflare credentials, written straight into this table through the D1 API.\n-- Apply as a NEW numbered migration under the seed's next unused number; never\n-- rewrite an applied migration. Additive only. token_hash is the SHA-256 of the\n-- link token (owner-signin-grant.mjs); the token itself is never stored.\nCREATE TABLE IF NOT EXISTS oa_owner_signins (\n id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,\n operator_id TEXT NOT NULL REFERENCES oa_operators(id), operator_version INTEGER NOT NULL,\n created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, consumed_at INTEGER\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0098_collect_assignments.sql",
+      "sha256": "7835a889c195e1fd26ebff53098377a60b763a639d3f2563ad69c71cdbb5dc11",
+      "sql": "-- Installation-local answer authority. The question and answer stay in the wait.\nCREATE TABLE crank_collect_assignments (\n id TEXT PRIMARY KEY,\n wait_id TEXT NOT NULL UNIQUE REFERENCES crank_waits(id) ON DELETE CASCADE,\n assignee_id TEXT NOT NULL,\n assignee_version INTEGER NOT NULL,\n owner_id TEXT NOT NULL,\n owner_version INTEGER NOT NULL,\n assigned_at TEXT NOT NULL\n);\nCREATE INDEX crank_collect_assignments_inbox ON crank_collect_assignments(assignee_id,assigned_at);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
