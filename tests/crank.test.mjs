@@ -191,6 +191,74 @@ test('MIG-001 move-in door: owner upload, plan without writes, reviewed apply, r
  const refusal=await screen('/app/import/preview',{source:JSON.stringify(bad)});assert.equal(refusal.status,422);assert.match(refusal.text,/parser refused a source value\. \(record 1\)/);
 });
 
+test('MIG-002 Move in previews Zapier filter outcomes, blocks unsupported steps, and undoes the inactive draft',async()=>{
+ const fixture=await readFile('public/fixtures/zapier-zap.json','utf8');
+ const source=fixture.replace('http://127.0.0.1:9051',target);
+ const screen=async(path,fields,cookie=h.owner)=>{
+  if(fields===undefined)return h.send(path,undefined,cookie);
+  const response=await h.mf.dispatchFetch(h.origin+path,{method:'POST',redirect:'manual',headers:{host:new URL(h.origin).host,origin:h.origin,cookie,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields).toString()});
+  return {status:response.status,location:response.headers.get('location'),text:await response.text()};
+ };
+ await screen('/setup',{confirm:'yes'});
+ const page=await screen('/app/import');
+ assert.equal(page.status,200);assert.match(page.text,/Move from Zapier/);assert.match(page.text,/\/fixtures\/zapier-zap\.json/);
+ const before=await h.get('workflows'),requestCount=requests.length;
+ const matching={lead:{status:'QUALIFIED'}},nonmatching={lead:{status:'pending'}};
+ const preview=(body,sample)=>screen('/app/import/preview',{source:body,importSource:'zapier',sample:JSON.stringify(sample)});
+ const field=(review,name)=>review.text.match(new RegExp(`name="${name}" value="([^"]+)"`))[1];
+ const undo=review=>screen('/app/import/undo',{planId:field(review,'planId'),importSource:field(review,'importSource')});
+ const signedOut=await screen('/app/import/preview',{source,importSource:'zapier'},'');
+ assert.equal(signedOut.status,303);
+ assert.equal((await h.send('/api/operator/import/plan',{},'',{'X-Import-Source':'zapier'})).status,401);
+ assert.equal((await preview(source,[])).status,422);
+
+ const bad=JSON.parse(source);
+ bad.zaps[0].nodes[4]={id:4,parent_id:3,root_id:1,type_of:'write',selected_api:'DelayCLIAPI@1.0.4',action:'delay_for',params:{}};
+ const unsupported=await preview(JSON.stringify(bad),matching);
+ assert.equal(unsupported.status,200,unsupported.text.slice(0,300));
+ assert.match(unsupported.text,/Manual conversions/);assert.match(unsupported.text,/Step 4.*DelayCLIAPI\/write\/delay_for/);
+ assert.doesNotMatch(unsupported.text,/Approve this plan/);
+ assert.equal((await undo(unsupported)).location,'/app/import');
+ const badRule=JSON.parse(source);
+ badRule.zaps[0].nodes[2].params.filter_criteria[0].match='unmapped_operator';
+ const needsRule=await preview(JSON.stringify(badRule),matching);
+ assert.match(needsRule.text,/Filter rule 1/);assert.doesNotMatch(needsRule.text,/Approve this plan/);
+ assert.equal((await undo(needsRule)).location,'/app/import');
+
+ const review=await preview(source,matching);
+ assert.equal(review.status,200,review.text.slice(0,300));
+ assert.match(review.text,/Mapped Zapier steps/);
+ assert.match(review.text,/Filter passed\. Reached JSON POST\./);
+ const stopped=await preview(source,nonmatching);
+ assert.match(stopped.text,/Stopped by filter\./);assert.doesNotMatch(stopped.text,/Reached JSON POST/);
+ const approval={planId:field(review,'planId'),reviewedFingerprint:field(review,'reviewedFingerprint'),importSource:field(review,'importSource')};
+ assert.equal(field(stopped,'reviewedFingerprint'),approval.reviewedFingerprint,'samples are outside the retained import plan');
+ assert.deepEqual(await h.get('workflows'),before);
+ const wrongSource=await screen('/app/import/apply',{...approval,importSource:'n8n'});
+ assert.ok(wrongSource.status>=400,wrongSource.text.slice(0,300));
+ assert.equal((await screen('/app/import/apply',{...approval,reviewedFingerprint:'0'.repeat(64)})).status,403);
+ const applied=await screen('/app/import/apply',approval);
+ assert.equal(applied.status,200,applied.text.slice(0,300));assert.match(applied.text,/1 native drafts verified/);
+ const drafts=(await h.get('workflows')).filter(workflow=>!before.some(previous=>previous.id===workflow.id));
+ assert.equal(drafts.length,1);
+ const draft=await h.get('workflows/'+drafts[0].id);
+ assert.equal(draft.name,'Forward qualified leads');assert.equal(draft.status,'draft');
+ assert.deepEqual(draft.versions,[]);assert.deepEqual(draft.hooks,[]);
+ assert.deepEqual(draft.draft.trigger,{name:'Catch Hook',type:'webhook',methods:['POST']});
+ assert.deepEqual(draft.draft.steps[1].input,{method:'POST',url:{$literal:target+'/events'},body:{status:{$ref:'trigger.body.lead.status'},source:{$literal:'zapier'}}});
+ const draftPreview=sample=>h.post(`workflows/${draft.id}/preview`,{sample:{body:sample}});
+ assert.deepEqual((await draftPreview(matching)).steps.map(s=>[s.type,s.outcome]),[['filter','passed'],['http','not run in preview']]);
+ assert.deepEqual((await draftPreview(nonmatching)).steps.map(s=>[s.type,s.outcome]),[['filter','stopped by filter']]);
+ assert.equal(requests.length,requestCount,'preview and approval never send the POST');
+
+ const history=await screen('/app/import');
+ assert.match(history.text,/Zapier.*Undo unused import/s);
+ const undone=await undo(review);
+ assert.equal(undone.status,303);assert.equal(undone.location,'/app/import');
+ assert.deepEqual(await h.get('workflows'),before);
+ assert.ok((await h.get('imports')).some(j=>j.planId===approval.planId&&j.namespace==='zapier'&&j.state==='undone'));
+});
+
 test('MIG-001 door refuses expressions and credential exports without echoing them, and keeps used drafts on undo',async()=>{
  const text=await source(),flows=(await h.get()).flows.length;
  const expression=JSON.parse(text);expression.nodes[1].parameters.jsonBody='={{ $json.body.customer }}';

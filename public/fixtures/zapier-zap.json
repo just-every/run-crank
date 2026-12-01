@@ -1,0 +1,51 @@
+{
+  "metadata": { "version": 2 },
+  "zaps": [
+    {
+      "id": 1001,
+      "title": "Forward qualified leads",
+      "nodes": {
+        "1": {
+          "id": 1,
+          "type_of": "read",
+          "selected_api": "WebHookCLIAPI@1.0.0",
+          "action": "hook_v2",
+          "parent_id": null,
+          "root_id": null,
+          "authentication_id": null,
+          "params": { "child_key": "" }
+        },
+        "2": {
+          "id": 2,
+          "type_of": "filter",
+          "selected_api": "FilterAPI",
+          "action": "filter",
+          "parent_id": 1,
+          "root_id": 1,
+          "authentication_id": null,
+          "params": {
+            "filter_criteria": [
+              { "id": 10, "group": 20, "key": "1__lead__status", "value": "qualified", "match": "iexact", "action": "continue" }
+            ]
+          }
+        },
+        "3": {
+          "id": 3,
+          "type_of": "write",
+          "selected_api": "WebHookCLIAPI@1.0.0",
+          "action": "post",
+          "parent_id": 2,
+          "root_id": 1,
+          "authentication_id": null,
+          "params": {
+            "url": "http://127.0.0.1:9051/events",
+            "payload_type": "json",
+            "wrap_in_array": false,
+            "unflatten": true,
+            "data": { "status": "{{1__lead__status}}", "source": "zapier" }
+          }
+        }
+      }
+    }
+  ]
+}

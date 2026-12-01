@@ -7,13 +7,14 @@ import { runtimeBindings } from '../auth.server'
 import { authority, authorize, requireOwner, requireWriteOrigin } from './access'
 import { IMPORT_DESTINATION, importFlowTargets } from './import-target.ts'
 import { N8N_MAX_BYTES, N8N_MAX_WORKFLOWS, n8nSource } from './n8n.ts'
+import { zapierSource } from './zapier.ts'
 import { stmt, type Actor, type CrankEnv } from './model'
 import { auditStatement, auditStatementWhen } from './ops/audit'
 
 /** Permanent door key for settings, lineage and history. Never change it. */
 export const IMPORT_DOOR_KEY = 'crank'
 const OPERATOR = '/api/operator/import/'
-const sources: Record<string, (env: CrankEnv, ownerId: string) => ImportDoorSource> = { n8n: n8nSource }
+const sources: Record<string, (env: CrankEnv, ownerId: string) => ImportDoorSource> = { n8n: n8nSource, zapier: zapierSource }
 /** The one server-owned allow-list of import sources; each is its own namespace. */
 export const importSource = (env: CrankEnv, name: string, ownerId: string) => Object.hasOwn(sources, name) ? sources[name](env, ownerId) : null
 

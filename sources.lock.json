@@ -1819,6 +1819,10 @@
       "sha256": "3b1ff17d99a116c61035075cbbb9a1592c40b006df372b102fa54d8725dac18e",
       "executable": false
     },
+    "public/fixtures/zapier-zap.json": {
+      "sha256": "3ed7169a35bae2d854c8d0f45836523d899b849825e122f8785980a8f96e3512",
+      "executable": false
+    },
     "public/fonts/figtree/figtree-latin-ext-wght-normal.woff2": {
       "sha256": "bf7828e2c258cffcfa50a048ee388a36b95bc16b452e8d36fa797635dbe15965",
       "executable": false
@@ -3628,7 +3632,7 @@
       "executable": false
     },
     "src/crank/import-door.ts": {
-      "sha256": "77761b019a133a2821cb2b8748b9e225b9b6928c332d3a6690e829eb3bca3521",
+      "sha256": "c8c3850667aa2fcb734dfb40e5af4f4105ebe804726baf34461f88fb78cf9b84",
       "executable": false
     },
     "src/crank/import-target.ts": {
@@ -4160,7 +4164,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "c28fd52613186820116519b33fa952f8b28afaba4e71d890f13bdda7b2056c46",
+      "sha256": "257c5200a58c264557299042befe5b6ed118fd25d23c7363c4ba8342142b957d",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4176,11 +4180,11 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "ff2ca5696f515b5b7072068d2f54eae1e8409f1786a6f7ab80168fe3ca6587d3",
+      "sha256": "9e8654f09e644d685e3c81644ece7c415fe139174746b546262500303c9b8bc0",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
-      "sha256": "83c96a689ab6ef6966c50f0d3b30e2d4803457dbdb3087f6737639cdf9fb0e59",
+      "sha256": "f839b7c469840fcdf79244ccc9ffa3abbffe9a57e826c6b2b9d38f022bc0bcaa",
       "executable": false
     },
     "src/crank/ui/navigation.ts": {
@@ -4341,6 +4345,10 @@
     },
     "src/crank/workflows/testing.ts": {
       "sha256": "edd2edd886c49c208c6bc3ec6684bcb6699a73a36725ef4e81739c559312a4e0",
+      "executable": false
+    },
+    "src/crank/zapier.ts": {
+      "sha256": "e0f0855d6f02a50d16c10b1f5da1379e1db42a86843ddb1d8a23b25a01a8e63d",
       "executable": false
     },
     "src/demo-usage.ts": {
@@ -7132,7 +7140,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "120de501e41da44b2e38eb14f5af13d54a5b6ea27dff1da9b3104c8be7cc33eb",
+      "sha256": "1fe4caa2e5af01bc751f314148866b518f3eb314758e3feb20a9ad1db82f6dd2",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {
