@@ -4100,7 +4100,7 @@
       "executable": false
     },
     "src/crank/ui/editor/index.ts": {
-      "sha256": "b3b7805d95346b6406189122a3ea8c4d31a5c1ea170af3eca699335859a08801",
+      "sha256": "a14a5f2bce09f02280e2bbe959f4244876cf5a9a73ef7775ec7cc563bf3028b0",
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
@@ -4112,7 +4112,7 @@
       "executable": false
     },
     "src/crank/ui/editor/native-view.ts": {
-      "sha256": "e012ffbb169fc9d325d980c006a947e0fb95b8abb18f583516e0b48905761522",
+      "sha256": "b55f89dcd041f3aa80c7bdde33723476fb8239625d33fc4210c2e45bce5ca22e",
       "executable": false
     },
     "src/crank/ui/editor/native.ts": {
@@ -7628,7 +7628,7 @@
       "executable": false
     },
     "tests/schedule-browser.mjs": {
-      "sha256": "ea97bd97a0785bcfe3b838f4024148b658adb90c71efa5c300cc52c68bf3ca56",
+      "sha256": "7e5d046efd3163aaa452d7b4ae8546b8280367a2137cecd3a7ca1e4f12343085",
       "executable": false
     },
     "tests/search-outcomes-journey.mjs": {

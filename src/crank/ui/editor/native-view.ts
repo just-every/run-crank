@@ -56,7 +56,7 @@ export function scheduleSettings(ctx: NativeContext, now: number, canPrepare: bo
     return `<details${(submitted || (!ctx.feedback && mode === kind)) ? ' open' : ''}><summary>${kind === 'interval' ? 'Interval' : 'Weekdays (Monday to Friday)'}</summary>${b.form(
       recurrence + zone + '<button class="btn btn-secondary btn-small" name="intent" value="preview">Preview next run</button>', 'Save schedule')}${preview ? `<p role="status"><strong>Next run preview</strong><br>${esc(nextRun(preview, now))}</p>` : ''}</details>`
   })
-  return `<section class="inspector-block native-settings"><h3>Schedule settings</h3>${saved}<p>${trigger.type !== 'schedule' || !mode ? 'Saving a schedule replaces the current draft trigger. ' : ''}The schedule takes effect when published.</p>${forms.join('')}</section>`
+  return `<section id="schedule-settings" class="inspector-block native-settings"><h3>Schedule settings</h3>${saved}<p>${trigger.type !== 'schedule' || !mode ? 'Saving a schedule replaces the current draft trigger. ' : ''}The schedule takes effect when published.</p>${forms.join('')}</section>`
 }
 
 function valueControls(b: ReturnType<typeof builder>, value: unknown, fields: NamedField[]) {
