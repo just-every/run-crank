@@ -20,3 +20,11 @@ function localizeTimes() {
 }
 localizeTimes();
 document.addEventListener('crank:page', localizeTimes);
+
+// Back can restore the submitted form. A new click there needs a new ID,
+// while a transport retry still resends the original request body.
+window.addEventListener('pageshow', event => {
+  if (event.persisted && crypto.randomUUID) {
+    for (const field of document.querySelectorAll('input[name="click_id"]')) field.value = crypto.randomUUID();
+  }
+});

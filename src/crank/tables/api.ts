@@ -3,32 +3,36 @@ import { requireOwner, guardedBatch } from '../access'
 import { portability } from '../data'
 import { body, canonical, digest, id, json, now, requireValue, stmt, type Actor, type CrankEnv } from '../model'
 import { auditStatement } from '../ops/audit'
+import { configureRowWorkflow, rowWorkflowChoices, runFromRow } from './row-workflows'
 import { changeState, createStateTable, stateRecord, stateSnapshot, stateTable, presentState } from './state'
 
 export async function tableApi(request:Request,env:CrankEnv,actor:Actor) {
   const path=new URL(request.url).pathname,root='/api/crank/tables'
   if(path!==root&&!path.startsWith(root+'/'))return null
   requireOwner(actor)
-  const m=/^\/api\/crank\/tables\/([^/]+)(?:\/(records|pause|adopt)(?:\/([^/]+)(?:\/(erase))?)?)?$/.exec(path)
+  const m=/^\/api\/crank\/tables\/([^/]+)(?:\/(records|pause|adopt|workflow)(?:\/([^/]+)(?:\/(erase|run))?)?)?$/.exec(path)
   if(request.method==='GET'){
     if(path===root)return json((await stmt(env,'SELECT * FROM crank_state_tables ORDER BY created_at,id').all()).results)
     requireValue(m,'Table door not found',404)
-    if(m[2]==='records'&&m[3]){const row=await stateRecord(env,decodeURIComponent(m[1]),decodeURIComponent(m[3]));requireValue(row,'Record not found',404);return json(presentState(row))}
+    if(m[2]==='workflow'&&!m[3])return json(await rowWorkflowChoices(env,actor,decodeURIComponent(m[1])))
+    if(m[2]==='records'&&m[3]&&!m[4]){const row=await stateRecord(env,decodeURIComponent(m[1]),decodeURIComponent(m[3]));requireValue(row,'Record not found',404);return json(presentState(row))}
     requireValue(!m[2],'Table door not found',404);return json(await stateSnapshot(env,decodeURIComponent(m[1])))
   }
   requireValue(request.method==='POST','Method not allowed',405)
   const input=await body(request)
   if(path===root)return json(await createStateTable(env,actor,input),201)
   requireValue(m,'Table door not found',404);const tableId=decodeURIComponent(m[1])
-  if(m[2]==='pause'){
+  if(m[2]==='workflow'&&!m[3])return json(await configureRowWorkflow(env,actor,tableId,input))
+  if(m[2]==='records'&&m[3]&&m[4]==='run')return json(await runFromRow(env,actor,tableId,decodeURIComponent(m[3]),input))
+  if(m[2]==='pause'&&!m[3]){
     await stateTable(env,tableId);await guardedBatch(env,actor,'owner',[stmt(env,'UPDATE crank_state_tables SET active=0 WHERE id=?',tableId),auditStatement(env,actor.id,'table.pause','table',tableId)]);return json(await stateTable(env,tableId))
   }
-  if(m[2]==='adopt'){
+  if(m[2]==='adopt'&&!m[3]){
     const snapshot=await stateSnapshot(env,tableId);requireValue(snapshot.table.active===0,'Pause the table before adoption',409);requireValue(input.digest===snapshot.digest&&input.confirm==='ADOPT_OPERATIONAL_STATE','Review the table digest and confirm ADOPT_OPERATIONAL_STATE',409)
     const guard='state-adopt:'+id(),expected=JSON.stringify(snapshot.records.map(row=>({id:row.id,revision:row.revision})))
     await guardedBatch(env,actor,'owner',[
-      stmt(env,`INSERT INTO crank_authority_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM crank_state_tables WHERE id=? AND active=0)
-        AND (SELECT COUNT(*) FROM crank_state_records WHERE table_id=?)=? AND NOT EXISTS(SELECT 1 FROM json_each(?) e LEFT JOIN crank_state_records r ON r.id=json_extract(e.value,'$.id') WHERE r.id IS NULL OR r.revision!=json_extract(e.value,'$.revision')) THEN 1 ELSE 0 END`,guard,tableId,tableId,snapshot.records.length,expected),
+      stmt(env,`INSERT INTO crank_authority_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM crank_state_tables WHERE id=? AND active=0 AND row_workflow_id IS ?)
+        AND (SELECT COUNT(*) FROM crank_state_records WHERE table_id=?)=? AND NOT EXISTS(SELECT 1 FROM json_each(?) e LEFT JOIN crank_state_records r ON r.id=json_extract(e.value,'$.id') WHERE r.id IS NULL OR r.revision!=json_extract(e.value,'$.revision')) THEN 1 ELSE 0 END`,guard,tableId,snapshot.table.row_workflow_id,tableId,snapshot.records.length,expected),
       stmt(env,'UPDATE crank_state_tables SET active=1,owner_id=? WHERE id=?',actor.id,tableId),stmt(env,'DELETE FROM crank_authority_guards WHERE id=?',guard),auditStatement(env,actor.id,'table.adopt','table',tableId,{digest:snapshot.digest}),
     ]);return json(await stateTable(env,tableId))
   }

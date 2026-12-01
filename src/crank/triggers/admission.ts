@@ -25,16 +25,26 @@ export function burstThreshold(graph: { settings?: Record<string, unknown> }) {
   return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 10000 ? value as number : DEFAULT_BURST
 }
 
-export async function createRun(env: CrankEnv, workflow: WorkflowRow, kind: string, event: TriggerEvent, createdBy: string, receivedAt = now(), actor?: Actor): Promise<RunRow> {
+export async function createRun(env: CrankEnv, workflow: WorkflowRow, kind: string, event: TriggerEvent, createdBy: string, receivedAt = now(), actor?: Actor, once?: { sql: string; args: unknown[] }): Promise<RunRow> {
+  requireValue(!once || actor, 'A native owner session is required', 403)
   const runId = id(), target = await targetFor(env, workflow.id), plain = JSON.stringify(event.payload ?? null)
   const index = await indexStatement(env, target, runId, [plain], 'EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=?)', [runId])
+  const published = "EXISTS(SELECT 1 FROM crank_workflows WHERE id=? AND status='published' AND published_version_id=?)"
+  const sameEvent = 'workflow_id=? AND trigger_kind=? AND source_id=? AND repair_of IS NULL'
+  const eventArgs = [workflow.id, kind, event.key]
+  const eligible = once ? `${published} AND (${once.sql})` : published
+  const eligibleArgs = [workflow.id, workflow.published_version_id, ...(once?.args ?? [])]
   const insert = stmt(env, `INSERT INTO crank_wf_runs(id,workflow_id,version_id,trigger_kind,source_id,trigger_json,status,source_time,received_at,created_by,business_key,payload_key,payload_index)
-    SELECT ?,?,?,?,?,?,'queued',?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM crank_workflows WHERE id=? AND status='published' AND published_version_id=?)`, runId, workflow.id, workflow.published_version_id, kind, event.key, await sealText(target, plain), event.sourceTime ?? null, receivedAt, createdBy, event.businessKey ?? null,
-    target.key?.id ?? null, target.key ? target.fieldsJson : null, workflow.id, workflow.published_version_id)
+    SELECT ?,?,?,?,?,?,'queued',?,?,?,?,?,? WHERE ${eligible}${once ? ` AND NOT EXISTS(SELECT 1 FROM crank_wf_runs WHERE ${sameEvent})` : ''}`, runId, workflow.id, workflow.published_version_id, kind, event.key, await sealText(target, plain), event.sourceTime ?? null, receivedAt, createdBy, event.businessKey ?? null,
+    target.key?.id ?? null, target.key ? target.fieldsJson : null, ...eligibleArgs, ...(once ? eventArgs : []))
   const jobs = [insert, ...(index ? [index] : []), ...(event.onRetain?.('EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=?)', [runId]) ?? [])]
-  if (actor) await guardedBatch(env, actor, actor.team ? 'operate' : 'prepare', jobs)
-  else await env.DB.batch(jobs)
-  const run = await getWfRun(env, runId)
+  // The same transaction checks admission and reads the winning run ID, including on retries.
+  if (once) jobs.push(stmt(env, `SELECT id FROM crank_wf_runs WHERE ${sameEvent} AND ${eligible}`, ...eventArgs, ...eligibleArgs))
+  const results = actor
+    ? await guardedBatch(env, actor, once ? 'owner' : actor.team ? 'operate' : 'prepare', jobs)
+    : await env.DB.batch(jobs)
+  const admitted = once ? (results.at(-1)?.results[0] as { id: string } | undefined)?.id : runId
+  const run = admitted && await getWfRun(env, admitted)
   requireValue(run, 'Workflow authority changed before the run started', 409)
   return run
 }

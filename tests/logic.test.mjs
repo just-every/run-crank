@@ -442,3 +442,93 @@ test('WORK-009: typed native questions survive restart, answer once and preserve
 test('WORK-006: callers pin typed pure and native graph children, independently upgrade, roll back and restore inactive', async () => { await subflowsJourney(); });
 
 test('WORK-007: owner-only operational tables serialize ten runs and list pops with receipts and inactive erasure-safe restore', async () => { await tableStateJourney(); });
+
+test('WORK-007: the owner can run a configured workflow once per operational table row click', async () => {
+  const source = await harness('http://127.0.0.1:9');
+  let restored;
+  try {
+    const submit = (fields, path = '/app/action') => deliver(source, source.origin + path, {
+      method: 'POST', headers: { origin: source.origin, cookie: source.owner, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(fields).toString(),
+    });
+    assert.equal((await submit({ confirm: 'yes' }, '/setup')).status, 303);
+    assert.match((await source.send('/app', undefined, source.owner)).text, /href="\/app\/tables"/);
+    const created = await submit({ path: '/api/crank/tables', name: 'Daily counts', confirm: 'OPERATIONAL_NUMBERS_ONLY' });
+    assert.equal(created.status, 303, created.text);
+    const pagePath = created.headers.get('location');
+    const tableId = pagePath.split('/').at(-1);
+    const tablePath = `tables/${tableId}`;
+    const recordsPath = `/api/crank/${tablePath}/records`;
+    for (const [key, value] of [['dispatch', '[7,12]'], ['other', '900']]) {
+      const saved = await submit({ path: recordsPath, return_to: pagePath, key, value, operation: 'upsert', operation_id: crypto.randomUUID() });
+      assert.equal(saved.status, 303, saved.text);
+    }
+    const record = await source.get(tablePath + '/records/dispatch');
+    const workflow = await publish(source, 'Use the selected record', { trigger: { type: 'manual' }, steps: [
+      { id: 'copy', type: 'map', input: { key: '{{trigger.input.key}}', value: '{{trigger.input.value}}', revision: '{{trigger.input.revision}}' } },
+    ] });
+    const configuration = await submit({ path: '/api/crank/' + tablePath + '/workflow', return_to: pagePath, workflow_id: workflow.id });
+    assert.equal(configuration.status, 303, configuration.text);
+    const runPath = recordsPath + '/dispatch/run';
+    const clickForm = async () => {
+      const response = await source.send(pagePath, undefined, source.owner);
+      assert.equal(response.status, 200, response.text);
+      const form = [...response.text.matchAll(/<form [^>]*>(.*?)<\/form>/gs)].find(([, html]) => html.includes(`value="${runPath}"`));
+      assert.ok(form, 'the selected row has a Run workflow form');
+      assert.match(form[1], />Run workflow<\/button>/);
+      return Object.fromEntries([...form[1].matchAll(/type="hidden" name="([^"]+)" value="([^"]*)"/g)].map(([, name, value]) => [name, value]));
+    };
+    const firstClick = await clickForm();
+    const [first, retry] = await Promise.all([submit(firstClick), submit(firstClick)]);
+    assert.equal(first.status, 303, first.text);
+    assert.equal(retry.status, 303, retry.text);
+    const firstRunPath = first.headers.get('location');
+    assert.match(firstRunPath, /^\/app\/workflow-runs\//);
+    assert.equal(retry.headers.get('location'), firstRunPath);
+    const firstRun = await settled(source, firstRunPath.split('/').at(-1));
+    assert.equal(firstRun.status, 'succeeded');
+    assert.equal(firstRun.trigger_kind, 'table_row');
+    assert.deepEqual(firstRun.trigger, { input: record });
+    assert.deepEqual(stepOf(firstRun, 'copy').output, { key: 'dispatch', value: [7, 12], revision: 1 });
+
+    await source.restart();
+    assert.equal((await submit(firstClick)).headers.get('location'), firstRunPath, 'retries survive a Worker restart');
+    const secondClick = await clickForm();
+    assert.notEqual(secondClick.click_id, firstClick.click_id);
+    const second = await submit(secondClick);
+    assert.equal(second.status, 303, second.text);
+    assert.notEqual(second.headers.get('location'), firstRunPath);
+    assert.equal((await runs(source, workflow)).length, 2);
+
+    const payload = { workflow_id: workflow.id, click_id: crypto.randomUUID() };
+    await source.post(tablePath + '/records/dispatch/run', payload, '', 401);
+    await source.post(tablePath + '/records/dispatch/run', payload, await source.independentStarter(), 403);
+    await source.post(tablePath + '/records/dispatch/run', payload, source.owner, 403, { origin: 'https://foreign.example' });
+    await source.post(tablePath + '/records/absent/run', payload, source.owner, 404);
+    await source.post(tablePath + '/records/dispatch/run', { ...payload, workflow_id: crypto.randomUUID() }, source.owner, 409);
+    await source.post(tablePath + '/pause');
+    assert.doesNotMatch((await source.send(pagePath, undefined, source.owner)).text, />Run workflow<\/button>/);
+    await source.post(tablePath + '/records/dispatch/run', payload, source.owner, 409);
+    const paused = await source.get(tablePath);
+    await source.post(tablePath + '/adopt', { digest: paused.digest, confirm: 'ADOPT_OPERATIONAL_STATE' });
+    await source.post(`workflows/${workflow.id}/pause`);
+    const refused = await submit({ ...secondClick, click_id: payload.click_id });
+    assert.equal(refused.status, 409, refused.text);
+    assert.doesNotMatch((await source.send(pagePath, undefined, source.owner)).text, />Run workflow<\/button>/);
+    assert.equal((await runs(source, workflow)).length, 2, 'neither pause admits a run');
+
+    await source.post('data/erase', { workflow_run_id: firstRun.id, confirm: 'ERASE' });
+    await source.post(`workflows/${workflow.id}/resume`);
+    assert.equal((await submit(firstClick)).status, 409, 'erasure fences a retry of the original click');
+    restored = await harness('http://127.0.0.1:9');
+    await restored.post('data/restore', { archive: await archive(source), confirm: 'RESTORE' });
+    const restoredTable = (await restored.get(tablePath)).table;
+    assert.equal(restoredTable.row_workflow_id, workflow.id);
+    assert.equal(restoredTable.active, 0);
+    await restored.post(tablePath + '/records/dispatch/run', payload, restored.owner, 409);
+
+  } finally {
+    await restored?.close();
+    await source.close();
+  }
+});

@@ -158,6 +158,7 @@ export async function validateRestore({ read }) {
     if (!subflows.has(row.subflow_version_id) || !(await rows('crank_wf_runs')).some(run=>run.id===row.run_id) || !(await rows('crank_wf_steps')).some(step=>step.run_id===row.run_id && step.path===row.path && step.type==='subflow' && step.operation_key===row.operation_key)) return false;
   }
   const workflows = new Map((await rows('crank_workflows')).map(row => [row.id, row]));
+  for (const table of await rows('crank_state_tables')) if (table.row_workflow_id != null && !workflows.has(table.row_workflow_id)) return false;
   for (const sample of await rows('crank_workflow_samples')) {
     if (!workflows.has(sample.workflow_id) || !['manual','webhook','history','schema'].includes(sample.source) || sample.source === 'history' && !(await rows('crank_wf_runs')).some(run => run.id === sample.source_id && run.workflow_id === sample.workflow_id)) return false;
     try { JSON.parse(sample.payload_json); JSON.parse(sample.uploads_json); } catch { return false; }

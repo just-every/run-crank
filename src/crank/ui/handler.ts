@@ -51,6 +51,7 @@ import { skillsView, skillView } from './skills'
 import { recurringApi } from '../agents/recurring-api'
 import { recurringPanel, recurringTaskView } from './recurring'
 import { authoringCreateView, authoringInput, authoringPath, authoringView } from './authoring'
+import { tableView, tablesView } from './tables'
 
 const redirect = (location:string) => new Response(null,{status:303,headers:{location,'cache-control':'no-store'}})
 // A form may name where to return after its action: a path inside the app, nothing else.
@@ -216,6 +217,11 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         return redirect(authoringPath(id ?? result.workflow_id))
       }
       const input:Record<string,unknown> = {...form}
+      if (/^\/api\/crank\/tables\/[^/]+\/workflow$/.test(path) && form.workflow_id === '') input.workflow_id = null
+      if (/^\/api\/crank\/tables\/[^/]+\/records$/.test(path)) {
+        try { input.value = JSON.parse(form.value ?? '') }
+        catch { return page('Invalid record value', `<p>Enter a whole number or a list of whole numbers in brackets.</p><a href="${esc(back ?? '/app/tables')}">Return to the table</a>`, {}, 422) }
+      }
       if(form.watch_selection==='true') {
         input.watched_fields=Object.entries(form).filter(([key])=>/^watch_\d+$/.test(key)).map(([,value])=>value);input.any_field=form.watch_mode==='any'
         for(const key of Object.keys(input))if(key.startsWith('watch_'))delete input[key]
@@ -335,6 +341,8 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       if(path==='/api/crank/recurring-tasks') return redirect('/app/recurring/'+encodeURIComponent(result.id))
       if(path.startsWith('/api/crank/recurring-')) return redirect(back ?? '/app/recurring')
       if(path==='/api/crank/skills') return redirect('/app/skills/'+encodeURIComponent(result.id))
+      if(path==='/api/crank/tables') return redirect('/app/tables/'+encodeURIComponent(result.id))
+      if(/^\/api\/crank\/tables\/[^/]+\/records\/[^/]+\/run$/.test(path)) return redirect('/app/workflow-runs/'+encodeURIComponent(result.id))
       if(back) return redirect(back)
       if(path.startsWith('/api/crank/imports')) return redirect('/app/import')
       if(path.startsWith('/api/crank/grants')) return redirect('/app/access')
@@ -351,6 +359,17 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
     }
     if(request.method !== 'GET') return page('Method not allowed','<a href="/app">Return to flows</a>',{},405)
     const state = await read('/api/crank/state'), owner = actor.role==='owner'
+    if (url.pathname === '/app/tables') {
+      requireOwner(actor)
+      return page('Tables', tablesView(await read('/api/crank/tables')), { state })
+    }
+    const tablePath = /^\/app\/tables\/([^/]+)$/.exec(url.pathname)
+    if (tablePath) {
+      requireOwner(actor)
+      const path = '/api/crank/tables/' + encodeURIComponent(decodeURIComponent(tablePath[1]))
+      const [snapshot, choices] = await Promise.all([read(path), read(path + '/workflow')])
+      return page(snapshot.table.name, tableView(snapshot, choices, actor.id), { state, section: 'Tables', crumbs: [['Tables', '/app/tables']] })
+    }
     if(url.pathname==='/app') {
       const filters=new URLSearchParams();for(const key of ['q','folder'])if(url.searchParams.get(key))filters.set(key,url.searchParams.get(key)!)
       const [workflows,connections] = await Promise.all([read('/api/crank/workflows?'+filters),read('/api/crank/connections')])

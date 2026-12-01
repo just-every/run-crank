@@ -150,6 +150,8 @@ a.list-row:hover { background: var(--row); border-radius: 10px; }
 .runs-table .nowrap { white-space: nowrap; }
 .runs-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .runs-table a { text-decoration: none; color: var(--ink); font-weight: 600; }
+.state-records :is(th, td) { overflow-wrap: anywhere; }
+.state-records th[scope="row"] { max-width: 16rem; white-space: normal; vertical-align: top; }
 .run-status small { display: block; max-width: 34ch; margin: 3px 0 0 17px; color: var(--body); font-size: 13px; line-height: 1.4; white-space: normal; }
 .run-status small code { font-size: 13px; padding: 0 3px; border-radius: 4px; background: var(--row); color: var(--ink); }
 .run-status .note-link { color: var(--blue); font-weight: 600; text-decoration: none; }
@@ -239,6 +241,9 @@ a.list-row:hover { background: var(--row); border-radius: 10px; }
   .runs-table .cell-time { grid-column: 2; grid-row: 2; text-align: right; color: var(--body); }
   .runs-table .cell-open { position: absolute; inset: 0; }
   .runs-table .row-open { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; }
+  .state-records tr { grid-template-columns: minmax(0, 1fr) auto; padding-right: 0; }
+  .state-records th[scope="row"], .state-records td:nth-child(2) { grid-column: 1 / -1; }
+  .state-records th[scope="row"] { max-width: none; padding: 0; border: 0; }
   .run-status small { max-width: none; margin-left: 17px; }
   .note-link { position: relative; z-index: 1; }
   .run-filters { margin-left: 0; width: 100%; }

@@ -14,7 +14,7 @@ export function stateValue(value: unknown): asserts value is number | number[] {
   requireValue(Number.isSafeInteger(value) || Array.isArray(value) && value.length <= 1000 && value.every(Number.isSafeInteger), 'Operational state must be a safe integer or a list of at most 1000 safe integers', 422)
 }
 export function stateKey(value: unknown) { const key = text(value, 'record key', 60); requireValue(/^[a-z][a-z0-9_]*$/.test(key), 'Operational record keys use lower-case identifiers'); return key }
-export type Table = {id:string;name:string;owner_id:string;active:number;created_by:string;created_at:string}
+export type Table = {id:string;name:string;owner_id:string;active:number;created_by:string;created_at:string;row_workflow_id:string|null}
 type RecordRow = {id:string;table_id:string;record_key:string;value_json:string;revision:number;mutation_id:string;created_at:string;updated_at:string}
 export const presentState = (row: RecordRow) => ({ id:row.id,table_id:row.table_id,key:row.record_key,value:JSON.parse(row.value_json),revision:row.revision,created_at:row.created_at,updated_at:row.updated_at })
 export async function stateTable(env:CrankEnv,tableId:string) { const table=await stmt(env,'SELECT * FROM crank_state_tables WHERE id=?',tableId).first<Table>(); requireValue(table,'Table not found',404); return table }
