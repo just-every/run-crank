@@ -6,7 +6,7 @@ import { auditStatement } from '../ops/audit'
 import { openText } from '../ops/payload-seal'
 import { getWorkflow } from '../workflows/store'
 import { DRIFT_AGENT, supportsMappingRepair } from './drift-draft'
-import { changelogReplacement, driftFields, isDriftChangelog, isDriftSchema, safeField } from './drift-step'
+import { changelogReplacement, driftFields, isDriftChangelog, isDriftSchema, safeField, type DriftRename } from './drift-step'
 
 export interface DriftProposal {
   id: string; incident_id: string; workflow_id: string; version_id: string; step_id: string; field: string
@@ -62,24 +62,32 @@ async function observedMapperInput(env: CrankEnv, workflowId: string, inputJson:
 
 export async function listDrift(env: CrankEnv, actor: Actor, workflowId?: string) {
   requireOwner(actor)
+  const filter = workflowId ? 'WHERE workflow_id=?' : '', bindings = workflowId ? [workflowId] : []
   const [incidents, proposals] = await Promise.all([
-    workflowId
-      ? stmt(env, `SELECT i.*, s.input_json FROM crank_drift_incidents i
-        LEFT JOIN crank_wf_steps s ON s.run_id=i.run_id AND s.path=i.path AND s.type='drift.map' AND i.kind='schema' AND i.state='open'
-        WHERE i.workflow_id=? ORDER BY i.created_at DESC,i.id LIMIT 200`, workflowId).all<DriftIncident & { input_json: string | null }>()
-      : stmt(env, 'SELECT * FROM crank_drift_incidents ORDER BY created_at DESC,id LIMIT 200').all<DriftIncident & { input_json?: never }>(),
-    stmt(env, `SELECT * FROM crank_drift_proposals ${workflowId ? 'WHERE workflow_id=?' : ''} ORDER BY created_at DESC,id LIMIT 200`,
-      ...(workflowId ? [workflowId] : [])).all<DriftProposal>(),
+    stmt(env, `SELECT * FROM crank_drift_incidents ${filter} ORDER BY created_at DESC,id LIMIT 200`, ...bindings).all<DriftIncident>(),
+    stmt(env, `SELECT * FROM crank_drift_proposals ${filter} ORDER BY created_at DESC,id LIMIT 200`, ...bindings).all<DriftProposal>(),
   ])
+  const evidence = new Map<string, { changelog: DriftRename[]; changelog_replacement?: string }>()
+  const open = workflowId ? incidents.results.filter(incident => incident.kind === 'schema' && incident.state === 'open') : []
+  // Load a bounded group at a time. A mapper can retain most of a large provider response.
+  const batchSize = 8
+  for (let offset = 0; offset < open.length; offset += batchSize) {
+    const ids = open.slice(offset, offset + batchSize).map(incident => incident.id)
+    const rows = await stmt(env, `SELECT i.id,i.workflow_id,i.field,i.expected_type,s.input_json FROM crank_drift_incidents i
+      JOIN crank_wf_steps s ON s.run_id=i.run_id AND s.path=i.path AND s.type='drift.map'
+      WHERE i.workflow_id=? AND i.state='open' AND s.input_json IS NOT NULL
+        AND i.id IN (${ids.map(() => '?').join(',')})`, workflowId, ...ids)
+      .all<{ id: string; workflow_id: string; field: string; expected_type: string; input_json: string }>()
+    for (const row of rows.results) {
+      const input = await observedMapperInput(env, row.workflow_id, row.input_json)
+      evidence.set(row.id, {
+        changelog: isDriftChangelog(input.changelog) ? input.changelog.filter(change => change.from === row.field) : [],
+        changelog_replacement: changelogReplacement(input, row.field, row.expected_type)?.to,
+      })
+    }
+  }
   return {
-    incidents: await Promise.all(incidents.results.map(async ({ input_json, ...incident }) => {
-      if (!input_json) return { ...incident, changelog: undefined, changelog_replacement: undefined }
-      const input = await observedMapperInput(env, incident.workflow_id, input_json)
-      return { ...incident,
-        changelog: isDriftChangelog(input.changelog) ? input.changelog.filter(change => change.from === incident.field) : [],
-        changelog_replacement: changelogReplacement(input, incident.field, incident.expected_type)?.to,
-      }
-    })),
+    incidents: incidents.results.map(incident => ({ ...incident, ...evidence.get(incident.id) })),
     proposals: proposals.results.map(proposal => ({ ...proposal, drafted_from_changelog: proposal.created_by === DRIFT_AGENT })),
   }
 }

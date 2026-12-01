@@ -3104,7 +3104,7 @@
       "executable": false
     },
     "src/crank/agents/drift-store.ts": {
-      "sha256": "0233063e892e52cdaeb396c72de4ad1fc7768eacae3d301f8be076c4bc07d672",
+      "sha256": "3c90a1ecf2098aa39383efe01a96e8733774a8154cecdb795d92e35f796dbbcc",
       "executable": false
     },
     "src/crank/agents/drift-testing.ts": {
@@ -7228,7 +7228,7 @@
       "executable": false
     },
     "tests/drift.test.mjs": {
-      "sha256": "f7719c816fc7b2d24aa29303d23c89b3fdd36fb79ae391358c85e9c652a0a167",
+      "sha256": "5c7c21a7dd1b8201ed18444c36a88d843b44e990565d47d38c91edf2607f687d",
       "executable": false
     },
     "tests/editor-browser.mjs": {

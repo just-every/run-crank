@@ -52,8 +52,9 @@ async function checkRepeatedChangelog(t) {
   setChangelog([]);
   const withoutEvidence = await startRun(h, workflow, {});
   assert.equal(withoutEvidence.status, 'paused');
+  for (let run = 0; run < 4; run++) assert.equal((await startRun(h, workflow, {})).status, 'paused');
   const { incidents, proposals } = await list();
-  assert.equal(incidents.length, 5);
+  assert.equal(incidents.length, 9);
   assert.equal(proposals.length, 1);
   const [draft] = proposals;
   assert.equal(draft.drafted_from_changelog, true);
@@ -65,6 +66,7 @@ async function checkRepeatedChangelog(t) {
   const rows = screen.text.match(/<article class="history-item">.*?<\/article>/gs);
   assert.equal(rows.filter(row => row.includes('Review the changelog draft')).length, 2);
   const rowFor = run => rows.find(row => row.includes(`/app/workflow-runs/${run.id}"`));
+  assert.match(rowFor(invalid), /amount → amount_total \(number\)/);
   assert.match(rowFor(different), /This changelog names a different replacement from the existing draft/);
   for (const run of [invalid, different, withoutEvidence]) {
     assert.match(rowFor(run), /Propose mapping repair/);
