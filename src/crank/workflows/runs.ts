@@ -214,6 +214,7 @@ export async function startRun(env: CrankEnv, actor: Actor, workflowId: string, 
   workflowScope(actor, workflowId)
   const workflow = await getWorkflow(env, workflowId)
   requireValue(workflow.status === 'published' && workflow.published_version_id, 'Publish (and resume) the workflow before starting a run', 409)
+  requireValue(input.version_id === undefined || input.version_id === workflow.published_version_id, 'The published workflow changed. Reopen Run now and review the current version.', 409)
   await versionConnectionScope(env, actor, workflow.published_version_id)
   const version = await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE id=?', workflow.published_version_id).first<{ graph_json: string }>()
   requireValue(version, 'Version not found', 404)

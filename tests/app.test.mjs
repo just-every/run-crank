@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { harness } from './harness.mjs';
 import { fakeEdge, jsonResponse, publish, startRun } from './kit.mjs';
-import { archive } from './restore-journey.mjs';
+import { archive, inventory, rewritten } from './restore-journey.mjs';
 
 // The app's pages through their HTTP doors: the Flow editor reads a published
 // workflow's steps and runs, and an approval decided from the Approvals form
@@ -197,12 +197,14 @@ test('Harbour & Vine manual category survives entry, a rule revision and inactiv
     await h.post(`${path}/estimate`, { cost: { components: ['orchestration', 'connectors', 'models', 'executors'].map(kind => ({ kind, usd_per_run: '0', assumption: 'Local workflow rehearsal' })) } });
     return h.post(`${path}/publish`, {}, h.owner, 201);
   };
-  await quoteAndPublish();
-  assert.match(await page(editor), /<select name="run_choice_venue" required>.*value="fitzroy">Fitzroy.*value="carlton">Carlton/);
+  const original = await quoteAndPublish();
+  const originalEditor = await page(editor);
+  assert.ok(originalEditor.includes(`name="version_id" value="${original.version.id}"`));
+  assert.match(originalEditor, /<select name="run_choice_venue" required>.*value="fitzroy">Fitzroy.*value="carlton">Carlton/);
   await h.post(`${path}/run`, { input: { bottles: 12 } }, h.owner, 422);
   await h.post(`${path}/run`, { input: input('unknown', 12) }, h.owner, 422);
   assert.equal((await h.get(`workflow-runs?workflow=${workflow.id}`)).runs.length, 0);
-  const routineForm = await form({ path: `/api/crank/${path}/run`, run_choice_venue: 'fitzroy', input: JSON.stringify(input('carlton', 11)) });
+  const routineForm = await form({ path: `/api/crank/${path}/run`, run_choice_venue: 'fitzroy', version_id: original.version.id, input: JSON.stringify(input('carlton', 11)) });
   assert.equal(routineForm.status, 303);
   const routineId = routineForm.headers.get('location').split('/').at(-1);
   const routine = await h.get(`workflow-runs/${routineId}`);
@@ -230,17 +232,36 @@ test('Harbour & Vine manual category survives entry, a rule revision and inactiv
   await quoteAndPublish();
   assert.match(await page(editor), /<option value="fitzroy">Fitzroy wine bar/);
   assert.equal((await h.get(`workflow-runs/${waiting.id}`)).status, 'cancelled');
+  const stale = await form({ path: `/api/crank/${path}/run`, version_id: original.version.id, run_choice_venue: 'carlton', input: JSON.stringify(input('carlton', 12)) });
+  assert.equal(stale.status, 409);
+  assert.match(await stale.text(), /published workflow changed/);
+  assert.equal((await h.get(`workflow-runs?workflow=${workflow.id}`)).runs.length, 3);
   assert.equal((await startRun(h, workflow, input('carlton', 12))).status, 'succeeded');
   assert.equal((await startRun(h, workflow, input('carlton', 18))).status, 'awaiting_approval');
 
   const receiving = await harness('http://127.0.0.1:9');
   try {
-    await receiving.post('data/restore', { archive: await archive(h), confirm: 'RESTORE' });
+    const exported = await archive(h);
+    const malformed = await rewritten(exported, (table, row) => {
+      if (table !== 'crank_workflows' || row.id !== workflow.id) return;
+      const graph = JSON.parse(row.draft_json);
+      graph.trigger.input_choices.venue.options = [];
+      row.draft_json = JSON.stringify(graph);
+    });
+    const refused = await receiving.post('data/restore', { archive: malformed, confirm: 'RESTORE' }, receiving.owner, 400);
+    assert.match(refused.error, /staged_validation/);
+    assert.deepEqual(await receiving.get('workflows'), []);
+    await receiving.post('data/restore', { archive: exported, confirm: 'RESTORE' });
     assert.equal((await receiving.get(path)).status, 'paused');
     assert.deepEqual((await receiving.get(`${path}/versions/1`)).graph.trigger.input_choices, example.graph.trigger.input_choices);
     assert.deepEqual((await receiving.get(`${path}/versions/2`)).graph.trigger.input_choices, revision.trigger.input_choices);
     const restored = (await receiving.get(search)).runs.find(run => run.id === reviewed.id);
     assert.deepEqual(restored.trigger.input, input('carlton', 12));
+    const stockHistory = text => inventory(text).filter(record => {
+      const { table, row } = JSON.parse(record);
+      return row.workflow_id === workflow.id && ['crank_workflow_versions', 'crank_workflow_drafts', 'crank_wf_runs'].includes(table);
+    });
+    assert.deepEqual(stockHistory(await archive(receiving)), stockHistory(exported));
     await receiving.post(`${path}/run`, { input: input('carlton', 12) }, receiving.owner, 409);
   } finally {
     await receiving.close();

@@ -3,7 +3,7 @@ import { validateGraph, type Graph } from '../../engine/graph'
 import { completeGrant } from '../../team/policy'
 import { customGatewayIds } from '../../custom/use-scope'
 import { canonical, type AgentDoorAttribution } from '../../model'
-import { manualInputChoices } from '../../triggers/manual'
+import { manualInputChoices, RUN_CHOICE_PREFIX } from '../../triggers/manual'
 import { action, chip, clock, esc, hidden, personName } from '../document'
 import { renameOf, renamesBetween } from '../failure'
 import { icon } from '../icons'
@@ -20,9 +20,12 @@ export interface EditorData {
   today: { runs: number; failed: number; awaiting_approval: number }; tokens: any[]; actor: any; params: URLSearchParams; preview?: any; customPicker?:string; approvals: number; people: { id: string; name: string }[]
 }
 
-function runMenu(id: string, trigger: Graph['trigger']) {
-  const fields = manualInputChoices(trigger).map(([name, field]) => `<label>${esc(field.label)}<select name="run_choice_${esc(name)}" required><option value="">Choose</option>${field.options.map(option => `<option value="${esc(option.value)}">${esc(option.label)}</option>`).join('')}</select></label>`).join('')
-  return `<details class="menu run-menu"><summary class="btn btn-secondary">Run now</summary><div class="menu-body"><form method="post" action="/app/action">${hidden('path', `/api/crank/workflows/${id}/run`)}${fields}<label>${fields ? 'Additional input' : 'Run input'} (JSON object)<textarea name="input" rows="4" spellcheck="false" required>{}</textarea></label><button class="btn btn-primary">Start run</button></form></div></details>`
+function runMenu(id: string, versionId: string, trigger: Graph['trigger']) {
+  const fields = manualInputChoices(trigger).map(([name, field]) => {
+    const options = field.options.map(option => `<option value="${esc(option.value)}">${esc(option.label)}</option>`).join('')
+    return `<label>${esc(field.label)}<select name="${RUN_CHOICE_PREFIX}${esc(name)}" required><option value="">Choose</option>${options}</select></label>`
+  }).join('')
+  return `<details class="menu run-menu"><summary class="btn btn-secondary">Run now</summary><div class="menu-body"><form method="post" action="/app/action">${hidden('path', `/api/crank/workflows/${id}/run`)}${hidden('version_id', versionId)}${fields}<label>${fields ? 'Additional input' : 'Run input'} (JSON object)<textarea name="input" rows="4" spellcheck="false" required>{}</textarea></label><button class="btn btn-primary">Start run</button></form></div></details>`
 }
 
 /** Field-level differences of each changed step between two versions. */
@@ -85,7 +88,7 @@ export function editorView(d: EditorData): { content: string; page: Page } {
     ? `<details class="menu live-menu"><summary class="pill" data-state="${live[1]}"><span class="pill-dot"></span>${live[0]}${icon('down')}</summary><div class="menu-body">${action(`/api/crank/workflows/${wf.id}/${wf.status === 'paused' ? 'resume' : 'pause'}`, wf.status === 'paused' ? 'Resume flow' : 'Pause flow', { return_to: `/app/workflows/${wf.id}` }, 'secondary')}<p>${wf.status === 'paused' ? 'New events are held for review while paused.' : 'Pausing holds new events for review.'}</p></div></details>`
     : `<span class="pill" data-state="${live[1]}"><span class="pill-dot"></span>${live[0]}</span>`
   const liveTrigger = d.current?.graph.trigger
-  const bar = `${liveControl}${canPrepare ? `<a class="btn btn-secondary" href="?step=${encodeURIComponent(node.path)}&amp;tab=test">Test</a>` : ''}${canStart && wf.status === 'published' && liveTrigger?.type === 'manual' ? runMenu(wf.id, liveTrigger) : ''}${canPublish && (!wf.restore || owner) ? (wf.restore ? '<a class="btn btn-secondary" href="#restore-review">Review restore</a>' : unpublished ? action(`/api/crank/workflows/${wf.id}/publish`, 'Publish', { return_to: `/app/workflows/${wf.id}` }) : '<button class="btn btn-primary" disabled title="The draft matches the live version">Published</button>') : ''}`
+  const bar = `${liveControl}${canPrepare ? `<a class="btn btn-secondary" href="?step=${encodeURIComponent(node.path)}&amp;tab=test">Test</a>` : ''}${canStart && wf.status === 'published' && liveTrigger?.type === 'manual' ? runMenu(wf.id, wf.published_version_id, liveTrigger) : ''}${canPublish && (!wf.restore || owner) ? (wf.restore ? '<a class="btn btn-secondary" href="#restore-review">Review restore</a>' : unpublished ? action(`/api/crank/workflows/${wf.id}/publish`, 'Publish', { return_to: `/app/workflows/${wf.id}` }) : '<button class="btn btn-primary" disabled title="The draft matches the live version">Published</button>') : ''}`
 
   const undo = (small = false) => d.previous && canPrepare ? action(`/api/crank/workflows/${wf.id}/draft`, 'Undo', { graph: JSON.stringify(d.previous.graph), draft_digest:wf.draft_digest, return_to: `/app/workflows/${wf.id}` }, 'secondary', small ? 'btn-undo btn-small' : 'btn-undo') : ''
   const tools = `${d.previous ? `<a class="btn btn-secondary" href="?changes=1#changes">View changes</a>` : ''}${undo()}`

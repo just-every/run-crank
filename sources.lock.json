@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "f0c613f2f6260689a02c96eb04cecbad6506a66c35e7f2fa710e8224669eb974",
+      "sha256": "e047b66e932e28430be10950862674a33d92051aa6f6ed870fc90be783d1c65c",
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
@@ -212,7 +212,7 @@
       "executable": false
     },
     "docs/API.md": {
-      "sha256": "1c6d815f54f87adb91d517bd35313540073da499b290cbeae9901bf4c7316c49",
+      "sha256": "9d7cc2d04b84b78cf58e7b9d6b2d918324ecf3d34a82671336e59beaf7784135",
       "executable": false
     },
     "docs/APP-TRIGGERS.md": {
@@ -3892,7 +3892,7 @@
       "executable": false
     },
     "src/crank/restore-policy.mjs": {
-      "sha256": "e925ad5573bec21b31c7d613c160f522447477d78a4952199035b9565754fd4c",
+      "sha256": "83f6bd56ea5fa40684f1616a4551b57f3dab70db019b90c701414176bbbc59a2",
       "executable": false
     },
     "src/crank/runs.ts": {
@@ -3980,7 +3980,7 @@
       "executable": false
     },
     "src/crank/triggers/definition.ts": {
-      "sha256": "1752333641993cc669536327e46dc6f5451721e6758e58b0283c2ce27b529e9e",
+      "sha256": "1b2bcbc90c5431867c0bfd0d5b03eb01666a990f284c3ad8e0105e18ba00b3b9",
       "executable": false
     },
     "src/crank/triggers/email-mime.ts": {
@@ -4016,7 +4016,7 @@
       "executable": false
     },
     "src/crank/triggers/hold-decisions.ts": {
-      "sha256": "33a2114917c91a8eb3e762a11123196adc3c016f6a668c1b0809ae6e638d88e9",
+      "sha256": "3de97219f212063e81fe389e8b6f56e7c8c4c0f9d2c6db034f4b43299f15597b",
       "executable": false
     },
     "src/crank/triggers/inbound.ts": {
@@ -4027,8 +4027,16 @@
       "sha256": "76bf22dc2eaffd25e377ef91adc1266c40af2a2aa5e8576e26eee92c4a8cc2aa",
       "executable": false
     },
+    "src/crank/triggers/manual-definition.d.mts": {
+      "sha256": "ff8bb063fcee98b923ec573ca9b57435778e6c69f8dc5453b56f779a874533c3",
+      "executable": false
+    },
+    "src/crank/triggers/manual-definition.mjs": {
+      "sha256": "36627ea205097e785014d7ce059a3092c726c242f36540edf96ac154d1b8ab2f",
+      "executable": false
+    },
     "src/crank/triggers/manual.ts": {
-      "sha256": "41c4454fa217f2e0a92a8aa7cdd4bdb1148c6a83b921f48a2b29ffbdb41eacbf",
+      "sha256": "a7ebcba8e7a25f3498598c26df133d8c614cd4be98f3aab4bea803e4500b12d4",
       "executable": false
     },
     "src/crank/triggers/orbit-source.ts": {
@@ -4120,7 +4128,7 @@
       "executable": false
     },
     "src/crank/ui/editor/index.ts": {
-      "sha256": "73c34bd332651ba16d3affe98c4234c29bc601e81bc0fa0629eb67572a06c706",
+      "sha256": "c10356ae84cbb657a3c239ae811fdb02478f389010b8279d7745dfdd6edb0442",
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
@@ -4180,7 +4188,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "eddacd215ef3ef34fe504a58473fdc4d575d5951a2b1a0e1666cfd7669ae8264",
+      "sha256": "441cc3fd035dcc16b0ab988e362c78c9ac29771c68806b40303822192a9993f8",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4324,7 +4332,7 @@
       "executable": false
     },
     "src/crank/workflows/runs.ts": {
-      "sha256": "36efe4f374fca92cc5847e81f439c08d335a0d896b8ec7eb2a415cccb1195a87",
+      "sha256": "a9331710f2c1a9d527f0c7cd1631b1b22a5e85d4a3c56d70e1acdf5b946df89e",
       "executable": false
     },
     "src/crank/workflows/sample-schema.ts": {
@@ -7120,7 +7128,7 @@
       "executable": false
     },
     "tests/app.test.mjs": {
-      "sha256": "66684ec58c5490c1e95d1369e371d307327048487136b064d6b0b812fa85813c",
+      "sha256": "58b334e03113ae85303ab6d7b7deaa3db8b1f1396ee7b5333ae115059ff6189f",
       "executable": false
     },
     "tests/authoring-browser.mjs": {
@@ -7400,7 +7408,7 @@
       "executable": false
     },
     "tests/hold-cost.test.mjs": {
-      "sha256": "6f62e26547b3a0f00d5e898c07c144ef2495fee5f41416dd80b319dccc722e0a",
+      "sha256": "377eaa67ecf4f5ff4ffd851072cf656e9f6ac0159701a3080add9e88abb0dd19",
       "executable": false
     },
     "tests/hosted-mail.test.mjs": {

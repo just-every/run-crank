@@ -17,7 +17,11 @@ dropdown. The dropdown selection takes precedence if the same key is entered
 in **Additional input**. An API caller supplies the slug in its `input`
 object. Missing or unknown choices are refused before a run is recorded.
 The form and API both use the published version, so editing a draft has no
-effect on someone's current form.
+effect on someone's current form. If a new version is published while the form
+is open, reopen **Run now** and review the new fields before submitting.
+Held requests must satisfy the choices in the version that will run them.
+If a choice was removed, the owner can release compatible requests separately,
+discard the incompatible ones and ask staff to submit new requests.
 
 Add a `settings.run_columns` entry to display the saved value. For the example
 the entry is `{"label":"Sending venue","value":"{{trigger.input.venue}}"}`.
