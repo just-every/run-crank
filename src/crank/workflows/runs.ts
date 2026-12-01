@@ -2,7 +2,7 @@ import { mappingTables } from '../tables/mapping'
 import { previewSample, previewStepSamples } from './samples'
 import { collectAnswers, collectFields } from '../engine/steps/collect'
 import { collectAssignmentFence, currentCollectAssignmentMembers, getCollectAssignment } from '../agents/followups/collect-assignments'
-import { collectDeadlines } from '../ops/collect-deadlines'
+import { resolveDecisionDeadlines } from '../ops/collect-deadlines'
 import { guardedBatch } from '../access'
 import { cancelExecutorTasks } from '../executors/scheduler'
 import { workflowScope, versionConnectionScope, mayReadPayload, payloadWorkflowIds } from '../team/policy'
@@ -81,8 +81,10 @@ export async function runDetail(env: CrankEnv, actor: Actor, runId: string) {
     stmt(env, 'SELECT * FROM crank_wf_attempts WHERE run_id=? ORDER BY path,number', runId).all<any>(),
     stmt(env, 'SELECT * FROM crank_wf_step_revisions WHERE run_id=? ORDER BY path,revision', runId).all<any>(),
   ])
+  const graph: Graph | null = version ? JSON.parse(version.graph_json) : null
   const reviewable = new Set<string>()
   for (const wait of waits.results) if (wait.kind === 'approval' && !wait.resolved_at) {
+    if (wait.due_at && wait.due_at <= now()) continue
     try { await assertReviewer(env,actor,runId,wait.path!); reviewable.add(wait.path!) }
     catch (error) { if (!(error instanceof CrankError) && !(error instanceof StepError)) throw error }
   }
@@ -106,7 +108,16 @@ export async function runDetail(env: CrankEnv, actor: Actor, runId: string) {
     revisions: openRevisions.map(r => ({ path: r.path, revision: r.revision, corrected: !!r.corrected, created_by: r.created_by, created_at: r.created_at, prior_operation_key: r.prior_operation_key, operation_key: r.operation_key,
       ...(payload ? { prior_input: parse(r.prior_input_json), prior_error: parse(r.prior_error_json), input: parse(r.input_json) } : {}) })),
     attempts: attempts.results.map(a => ({ id: a.id, path: a.path, number: a.number, method: a.method, started_at: a.started_at, finished_at: a.finished_at, http_status: a.http_status, error_category: a.error_category, retry_number: a.retry_number, budget_started_at: a.budget_started_at, slice_started_at: a.slice_started_at, retry_at: a.retry_at, retry_reason: a.retry_reason, retry_parked_at: a.retry_parked_at, retry_released_at: a.retry_released_at, retry_resumed_at: a.retry_resumed_at, ...(payload ? { destination_origin: a.destination_origin, response_identity: a.response_identity } : {}) })),
-    waits: openWaits.map(w => ({ ...w, editable: payload || reviewable.has(w.path!) ? (()=>{const step=version ? stepAt(JSON.parse(version.graph_json),w.path!) : null;return step?.type === 'collect' ? Object.keys(collectFields(step)) : step?.type==='approval' && Array.isArray(step.editable) ? step.editable : []})() : [], question: version ? stepAt(JSON.parse(version.graph_json),w.path!)?.type === 'collect' : false, can_review: reviewable.has(w.path!), reason: payload || reviewable.has(w.path!) ? w.reason : null, proposal: payload || reviewable.has(w.path!) ? parse(w.proposal_json) : 'restricted', resolution: payload ? parse(w.resolution_json) : w.resolution_json ? { approved: parse(w.resolution_json).approved, cancelled: parse(w.resolution_json).cancelled } : null, proposal_json: undefined, resolution_json: undefined })),
+    waits: openWaits.map(w => {
+      const step = graph ? stepAt(graph, w.path!) : null, question = step?.type === 'collect'
+      const canReview = reviewable.has(w.path!), canSeeProposal = payload || canReview
+      const resolution = parse(w.resolution_json), approvalDeadline = w.kind === 'approval' && step?.type === 'approval' ? w.due_at : null
+      return { ...w, editable: canSeeProposal ? question ? Object.keys(collectFields(step)) : step?.type === 'approval' && Array.isArray(step.editable) ? step.editable : [] : [],
+        question, can_review: canReview, reason: canSeeProposal ? w.reason : null, proposal: canSeeProposal ? parse(w.proposal_json) : 'restricted',
+        approval_deadline: approvalDeadline, timeout_branch: approvalDeadline ? step?.timeout_branch ?? null : null,
+        resolution: payload || !resolution ? resolution : { approved: resolution.approved, cancelled: resolution.cancelled, timed_out: resolution.timed_out },
+        proposal_json: undefined, resolution_json: undefined }
+    }),
   }
 }
 
@@ -162,8 +173,8 @@ export async function answerCollectRequest(env: CrankEnv, actor: Actor, assignme
 }
 
 async function resolveDecision(env: CrankEnv, actor: Actor, runId: string, path: string, decision: 'approve' | 'reject', input: Record<string, unknown>, assignmentId?: string): Promise<{ answer_ignored?: true }> {
-  await collectDeadlines(env, Date.now(), runId)
-  const wait = await stmt(env, "SELECT w.*,(SELECT type FROM crank_wf_steps s WHERE s.run_id=w.run_id AND s.path=w.path) AS step_type FROM crank_waits w WHERE run_id=? AND path=? AND kind='approval'", runId, path).first<{ proposal_json: string; proposal_digest: string; resolved_at: string | null; step_type: string }>()
+  await resolveDecisionDeadlines(env, Date.now(), runId, path)
+  const wait = await stmt(env, "SELECT w.*,(SELECT type FROM crank_wf_steps s WHERE s.run_id=w.run_id AND s.path=w.path) AS step_type FROM crank_waits w WHERE run_id=? AND path=? AND kind='approval'", runId, path).first<{ proposal_json: string; proposal_digest: string; resolved_at: string | null; due_at: string | null; step_type: string }>()
   requireValue(wait, 'No approval is waiting at that step', 404)
   const ignoredAnswer = async () => {
     if (assignmentId) {
@@ -179,6 +190,7 @@ async function resolveDecision(env: CrankEnv, actor: Actor, runId: string, path:
     return { answer_ignored: true as const }
   }
   if (wait.resolved_at && wait.step_type === 'collect') return ignoredAnswer()
+  requireValue(wait.step_type !== 'approval' || !wait.due_at || wait.due_at > now(), 'The approval deadline passed', 409)
   requireValue(!wait.resolved_at, 'This approval was already decided', 409)
   requireValue(input.digest === wait.proposal_digest, 'The proposal changed; review it again', 409)
   const run = await stmt(env, 'SELECT version_id,workflow_id,grant_id FROM crank_wf_runs WHERE id=?', runId).first<{ version_id: string; workflow_id: string; grant_id: string | null }>()
@@ -206,7 +218,7 @@ async function resolveDecision(env: CrankEnv, actor: Actor, runId: string, path:
   const fences = [sessionFence, executionFence, selfFence]
   if (assignmentId) fences.push(collectAssignmentFence(actor, assignmentId, runId, path))
   const guard = { sql: fences.map(fence => `(${fence.sql})`).join(' AND '), args: fences.flatMap(fence => fence.args) }
-  const resolved = await resolveWait(env, runId, path, resolution, actor.id, { digest: wait.proposal_digest,guard,
+  const resolved = await resolveWait(env, runId, path, resolution, actor.id, { digest: wait.proposal_digest, beforeApprovalDeadline: step.type === 'approval', guard,
     audit: auditStatementWhen(env,"changes()=1",[],actor.id,step.type === 'collect' ? 'collect.answer' : decision==='approve'?'run.approve':'run.reject','run',runId,{path,edited:resolution.edited??false,reason},run!.version_id)
   })
   if (!resolved && step.type === 'collect' && await stmt(env, 'SELECT 1 FROM crank_waits WHERE run_id=? AND path=? AND resolved_at IS NOT NULL', runId, path).first()) {

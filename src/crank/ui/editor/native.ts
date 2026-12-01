@@ -1,6 +1,7 @@
 import { branchesOf, validateGraph, type Graph } from '../../engine/graph'
 import { SUMMARIZER } from '../../engine/steps/ai'
 import { parseDecimal } from '../../engine/decimal'
+import { isCalendarDate } from '../../engine/calendar'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
@@ -8,7 +9,7 @@ import { intakeFields } from '../../tables/intake-schema'
 import { requireZone } from '../../engine/dates'
 import { DAYS } from '../../triggers/definition'
 
-export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', 'ai.summarize': 'Summarize', respond: 'Respond', 'email.send': 'Send Email' } as const
+export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', approval: 'Approval', 'ai.summarize': 'Summarize', respond: 'Respond', 'email.send': 'Send Email' } as const
 export const DEFAULT_SUMMARY_SOURCE = 'trigger.input.text'
 type NativeType = keyof typeof NATIVE_TYPES
 export class EditError extends Error {
@@ -25,11 +26,24 @@ interface Location { step: Step; list: Step[]; index: number; path: string }
 export function locations(graph: Graph): Location[] {
   const walk = (list: Step[], prefix = ''): Location[] => list.flatMap((step, index) => [
     { step, list, index, path: prefix + step.id },
-    ...(step.type === 'paths' ? branchesOf(step).flatMap(b => walk(b.steps, prefix + step.id + '/' + b.id + '/')) : []),
+    ...(step.type === 'paths' ? branchesOf(step).flatMap(b => walk(b.steps, prefix + step.id + '/' + b.id + '/')) :
+      step.type === 'loop' ? walk(step.steps as Step[], prefix + step.id + '/items/*/') : []),
   ])
   return walk(graph.steps)
 }
 export const nativeGraph = (graph: Graph) => ['manual','intake_form','schedule'].includes(graph.trigger.type) && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
+
+export function approvalTimeoutBranches(graph: Graph, stepId: string) {
+  const location = locations(graph).find(l => l.step.id === stepId)
+  const next = location?.list[location.index + 1]
+  return next?.type === 'paths' ? branchesOf(next).filter(branch => branch.kind === 'rule' && branch.id !== next.on_type_mismatch) : []
+}
+
+export function reservedTimeoutBranch(graph: Graph, stepId: string) {
+  const location = locations(graph).find(l => l.step.id === stepId)
+  const previous = location?.list[location.index - 1]
+  return previous?.type === 'approval' ? previous.timeout_branch : undefined
+}
 
 type Kind = 'text' | 'number' | 'boolean' | 'null' | 'object' | 'list'
 export interface NamedField { ref: string; label: string; kind: Kind }
@@ -112,6 +126,11 @@ export function namedFields(graph: Graph, target: string): NamedField[] {
       if (step.type === 'filter') fields.push({ref:'steps.' + step.id + '.passed',label:name + ' · passed',kind:'boolean'})
       if (step.type === 'delay') for (const key of ['due_at','released_at']) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key.replaceAll('_',' '),kind:'text'})
       if (step.type === 'ai.summarize') fields.push({ref:'steps.' + step.id + '.summary',label:name + ' · summary',kind:'text'})
+      if (step.type === 'approval') {
+        fields.push({ref:'steps.' + step.id + '.approved',label:name + ' · approved',kind:'boolean'})
+        for (const [key, value] of Object.entries(isObject(step.input) ? step.input : {}))
+          fields.push({ref:'steps.' + step.id + '.proposal.' + key,label:name + ' · ' + key,kind:fields.find(f => f.ref === reference(value))?.kind ?? kindOf(value)})
+      }
       if (step.type === 'respond') for (const [key,kind] of [['status','number'],['body','object']] as const) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key,kind})
       if (step.type === 'email.send') for (const [key,kind] of [['status','text'],['message_id','text'],['recipient_count','number']] as const) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key.replaceAll('_',' '),kind})
     }
@@ -299,9 +318,39 @@ function scheduleEdit(source: Graph, form: Record<string, string>): Graph {
 /** Edits build a new graph only. The caller saves via the authorized draft API. */
 export function editNative(source: Graph, form: Record<string,string>): {graph: Graph; selected: string} {
   if (form.operation === 'schedule') return { graph: scheduleEdit(source, form), selected: 'trigger' }
-  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual, intake and scheduled workflows with native map, filter, paths, delay, summarize, respond and email steps.')
   const graph = structuredClone(source), operation = form.operation
   const location = locations(graph).find(l => l.step.id === form.step)
+  if (operation === 'approval-deadline') {
+    if (!location || location.step.type !== 'approval') return fail('step', 'Choose an approval step.')
+    const {step} = location, days = form.business_days?.trim()
+    if (!days) {
+      delete step.timeout
+      delete step.timeout_branch
+    } else {
+      if (!/^\d{1,3}$/.test(days) || Number(days) < 1 || Number(days) > 366) return fail('business_days', 'Enter 1 to 366 business days.')
+      const calendar = form.business_calendar
+      if (!['us_federal', 'weekends', 'custom', 'custom_federal'].includes(calendar)) return fail('business_calendar', 'Choose a business calendar.')
+      step.timeout = {amount: Number(days), unit: 'business_days'}
+      if (calendar === 'custom' || calendar === 'custom_federal') {
+        const holidays = (form.holidays ?? '').split(/[,\s]+/).filter(Boolean)
+        const weekend = (form.weekend ?? '').split(/[,\s]+/).filter(Boolean)
+        if (weekend.some(day => !/^[0-6]$/.test(day))) return fail('weekend', 'Enter weekend days as numbers from 0 (Sunday) to 6 (Saturday).')
+        if (new Set(weekend).size === 7) return fail('weekend', 'Leave at least one working day.')
+        if (!holidays.every(isCalendarDate))
+          return fail('holidays', 'Enter holiday dates as YYYY-MM-DD, separated by commas.')
+        step.calendar = {holidays, weekend: weekend.map(Number), federal: calendar === 'custom_federal'}
+      } else step.calendar = calendar
+      if (form.deadline_timezone?.trim()) step.timezone = form.deadline_timezone.trim()
+      else delete step.timezone
+      if (form.timeout_branch) {
+        if (!approvalTimeoutBranches(graph, step.id).some(branch => branch.id === form.timeout_branch)) return fail('timeout_branch', 'Choose a named branch in the next Paths step.')
+        step.timeout_branch = form.timeout_branch
+      } else delete step.timeout_branch
+    }
+    try { validateGraph(graph) } catch (error) { return fail('operation', (error as Error).message) }
+    return {graph, selected: location.path}
+  }
+  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual, intake and scheduled workflows with native steps.')
   let selected = form.step ?? 'trigger'
   if (operation === 'intake-field' || operation === 'remove-intake-field') {
     const fields = graph.trigger.type === 'intake_form' ? intakeFields(graph.trigger.fields) : []

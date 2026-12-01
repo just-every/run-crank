@@ -1,6 +1,6 @@
 import { compare, parseDecimal } from '../decimal'
 import { addTime, parseDate, requireUnit, requireZone } from '../dates'
-import { businessCalendar } from '../calendar'
+import { businessCalendar, isCalendarDate } from '../calendar'
 import { StepError } from '../errors'
 import type { StepType } from '../types'
 import { isObject } from '../values'
@@ -87,13 +87,39 @@ export const approval: StepType = {
     const input = isObject(step.input) ? step.input : {}
     if (step.editable !== undefined && (!Array.isArray(step.editable) || step.editable.some(field => typeof field !== 'string' || !(field in input)))) throw new StepError('validation', `Approval ${step.id}: editable fields must be fields of its proposal`)
     if (step.on_reject !== undefined && !['stop', 'continue'].includes(step.on_reject as string)) throw new StepError('validation', `Approval ${step.id}: on_reject must be stop or continue`)
+    if (step.timeout !== undefined) {
+      const timeout = step.timeout
+      if (!isObject(timeout) || timeout.unit !== 'business_days' || !Number.isSafeInteger(timeout.amount) || Number(timeout.amount) < 1 || Number(timeout.amount) > 366)
+        throw new StepError('validation', `Approval ${step.id}: set a deadline of 1 to 366 business days`)
+      requireZone(step.timezone)
+      const calendar = step.calendar
+      if (isObject(calendar)) {
+        if (calendar.holidays !== undefined && (!Array.isArray(calendar.holidays) || !calendar.holidays.every(isCalendarDate)))
+          throw new StepError('validation', `Approval ${step.id}: calendar holidays must be valid YYYY-MM-DD dates`)
+        if (calendar.weekend !== undefined && !Array.isArray(calendar.weekend))
+          throw new StepError('validation', `Approval ${step.id}: calendar weekend must be a list of day numbers`)
+        if (calendar.federal !== undefined && typeof calendar.federal !== 'boolean')
+          throw new StepError('validation', `Approval ${step.id}: set federal holidays to true or false`)
+      }
+      if (new Set(businessCalendar(calendar).weekend).size === 7)
+        throw new StepError('validation', `Approval ${step.id}: the calendar needs a working day`)
+    }
+    if (step.timeout_branch !== undefined && (!step.timeout || typeof step.timeout_branch !== 'string'))
+      throw new StepError('validation', `Approval ${step.id}: set a deadline and name its timeout branch`)
   },
   async execute(step, ctx) {
     checkCaps(step, ctx.input)
-    return { status: 'waiting', wait: { kind: 'approval', proposal: ctx.input, reason: typeof step.instructions === 'string' ? step.instructions.slice(0, 500) : 'approval step' } }
+    const dueAt = isObject(step.timeout)
+      ? iso(addTime(ctx.now, Number(step.timeout.amount), 'business_days', requireZone(step.timezone, ctx.zone), step.calendar))
+      : null
+    return { status: 'waiting', wait: { kind: 'approval', dueAt, proposal: ctx.input, reason: typeof step.instructions === 'string' ? step.instructions.slice(0, 500) : 'approval step' } }
   },
   async resume(step, ctx) {
     const resolution = JSON.parse(ctx.wait.resolution_json ?? '{}')
+    if (resolution.timed_out) {
+      if (typeof step.timeout_branch === 'string') return { status: 'succeeded', output: { approved: false, timed_out: true } }
+      return { status: 'rejected', reason: 'The approval deadline passed' }
+    }
     if (resolution.approved) return { status: 'succeeded', output: resolution }
     if (step.on_reject === 'continue') return { status: 'succeeded', output: { ...resolution, proposal: resolution.original } }
     return { status: 'rejected', reason: resolution.reason ?? 'rejected' }

@@ -17,6 +17,7 @@ import { tableStateJourney } from './table-state-journey.mjs';
 import { intakeFormsJourney, intakeRestoreContinuation, intakeSubjectErasure } from './intake-forms-journey.mjs';
 import { subflowsJourney } from './subflows-journey.mjs';
 import { assignedCollectJourney, collectJourney } from './collect-journey.mjs';
+import { approvalDeadlineJourney } from './approval-deadline-journey.mjs';
 import { runNoticesJourney } from './run-notices-journey.mjs';
 
 const fake = fakeEdge();
@@ -441,6 +442,7 @@ test('EXEC-003: run notices retain channel outcomes and safely recover definite 
 
 test('WORK-009: typed native questions survive restart, answer once and preserve calendar, timeout and inactive custody', async () => { await collectJourney(); });
 test('WORK-009: owners assign a typed inbox request to one active member who answers once after restart', assignedCollectJourney);
+test('TEAM-005: approval deadlines skip weekends and holidays, route once across restart and refuse late decisions', approvalDeadlineJourney);
 
 test('WORK-006: callers pin typed pure and native graph children, independently upgrade, roll back and restore inactive', async () => { await subflowsJourney(); });
 

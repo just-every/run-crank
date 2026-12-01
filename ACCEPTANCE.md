@@ -578,9 +578,9 @@ Status: partial.
 
 An approval step can mark fields the reviewer may edit (for example refund amount or email body). The reviewer sees the exact proposed action, edits allowed fields and approves the edited version; the edit is recorded as an attributable revision beside the original, re-validated against the mapping schema and any TEAM-004/TEAM-002 caps, and only the approved revision is sent. Builders choose whether rejection stops the run or continues down a named rejection branch carrying the reviewer’s reason. Reviewers are notified by email, Slack, Microsoft Teams or Nook and mobile push, each with an authenticated link; reminders and timeout routes follow the business calendar. **Acceptance evidence:** Publish a refund workflow with an approval step whose amount is editable and capped at $500; change a $120 proposed refund to $95 and approve, then verify the Stripe test-mode readback shows $95, the run history shows both values, the reviewer and the reason; try to approve an edited amount of $600 and verify refusal; reject a second refund on a workflow whose rejection branch emails the customer and verify the branch runs with no refund; reject a third on a stop-on-rejection workflow and verify nothing further runs; verify each reviewer received the Slack notice and the mobile push with a working authenticated link.
 
-Current evidence: `src/crank/delivery.ts`; `tests/crank.test.mjs`; `tests/logic.test.mjs`
+Current evidence: `src/crank/delivery.ts`; `src/crank/engine/steps/flow.ts`; `tests/crank.test.mjs`; `tests/logic.test.mjs` (approval deadlines skip weekends and holidays, stop or take a named timeout path once across restart, skip the original continuation, refuse late decisions through the approval API, and restore inactive with the deadline and decision intact)
 
-Remaining gap: Slack/Teams/Nook/mobile push notices, reminders and calendar timeouts.
+Remaining gap: Slack/Teams/Nook/mobile push notices and calendar reminders.
 
 ## SEC-001 — Native authentication and origin-bound writes
 

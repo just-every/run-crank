@@ -6,6 +6,10 @@ export interface BusinessCalendar { weekend: number[]; isHoliday(date: string): 
 
 const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 const weekday = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+export function isCalendarDate(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+}
 function nth(y: number, m: number, day: number, n: number): number {
   const first = weekday(y, m, 1)
   return 1 + ((day - first + 7) % 7) + (n - 1) * 7

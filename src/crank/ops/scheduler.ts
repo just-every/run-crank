@@ -19,7 +19,7 @@ import { RESTORED_OWNER } from '../restore-policy.mjs'
 import { runPoll, type PollRow } from '../triggers/poll'
 import { runSchedule } from '../triggers/schedule'
 import { notify } from './notices'
-import { collectDeadlines } from './collect-deadlines'
+import { resolveDecisionDeadlines } from './collect-deadlines'
 import { flushRunNotices } from './run-notices'
 import { flushLogStreams } from './log-stream'
 import { flushCompletionWebhooks } from '../platform/completion-webhooks'
@@ -43,7 +43,7 @@ async function runSchedulerPass(env: CrankEnv, time: number) {
   await cancelExecutorTasks(env,undefined,time)
   summary.released += await releaseExecutorTasks(env,at)
   summary.released += await releaseGatewayTasks(env,at)
-  await collectDeadlines(env, time)
+  await resolveDecisionDeadlines(env, time)
   await checkApprovalDeadlines(env, time)
   summary.recovered = await recoverExpiredExecutions(env, at)
   await env.DB.batch(retryOutageStatements(env))

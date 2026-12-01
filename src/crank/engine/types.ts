@@ -6,7 +6,7 @@ export const CONTINUE_RESTORED_INTAKE = 4
 
 export type Step = Record<string, unknown> & { id: string; type: string }
 export type ExecutionOutcome =
-  | { kind: 'completed' } | { kind: 'stopped'; reason: 'filter' | 'search' } | { kind: 'waiting'; approval: boolean }
+  | { kind: 'completed' } | { kind: 'timeout_completed' } | { kind: 'stopped'; reason: 'filter' | 'search' } | { kind: 'waiting'; approval: boolean }
   | { kind: 'paused'; reason: string; connectionId?: string; authority?: boolean } | { kind: 'failed'; error: unknown } | { kind: 'rejected'; reason: string }
 export interface WaitSpec {
   kind: 'delay' | 'callback' | 'queue' | 'approval'

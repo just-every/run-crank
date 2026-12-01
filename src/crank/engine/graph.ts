@@ -84,6 +84,13 @@ export function validateGraph(value: unknown): Validation {
       validateCap(step)
       if (type.inputSchema) validateInput(type.inputSchema, step.input, step.id, true)
       type.validate?.(step)
+      if (step.type === 'approval' && typeof step.timeout_branch === 'string') {
+        const next = steps[index + 1]
+        if (!isObject(next) || next.type !== 'paths' || !Array.isArray(next.branches) || !next.branches.some(branch => isObject(branch) && branch.id === step.timeout_branch))
+          throw new StepError('validation', `Approval ${step.id}: choose a named branch in the immediately following Paths step`)
+        if (next.on_type_mismatch === step.timeout_branch)
+          throw new StepError('validation', `Approval ${step.id}: the timeout branch cannot also receive type mismatches`)
+      }
       declared.steps.push({ path, id: step.id, type: step.type, ...(typeof step.connection_id === 'string' ? { connection_id: step.connection_id } : {}) })
     })
   }
