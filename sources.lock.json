@@ -216,7 +216,7 @@
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
-      "sha256": "ffacb738ce4d4381a1482300c50381607d3138ce9b28edb5f31787b3829d61a1",
+      "sha256": "7c5bd5cafa5120dae5781af474715635dbf72ca2c00f98d069d9fa0bff68c0ac",
       "executable": false
     },
     "docs/BATCH.md": {
@@ -248,7 +248,7 @@
       "executable": false
     },
     "docs/GETTING-STARTED.md": {
-      "sha256": "45f3b76d6aa3530b5b5f8ce96c46c0571347b4129a0ca960834eb069516e6b4e",
+      "sha256": "5ef44b30681c6d597839a96a052eb09d0d0019a871fa2747a3dc8c4dc04727ef",
       "executable": false
     },
     "docs/IMPORTING.md": {
@@ -1760,7 +1760,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "d67079120d7fc4f73773e3d0bb3fd57d0f049931df41a5d9c26e2169bc10ea3c",
+      "sha256": "7c92a1016af0d2f16057819ab6b5eb2ed0d325a283dfc525600e2273cd852145",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -2080,7 +2080,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "38e4b69daad04b77d31c2398cf029696a80f2207136cdb31314ff228d9625f4a",
+      "sha256": "a06f256d8975f8652f639c3806fbe10406f69b04d09a31a13650ded49f0f7518",
       "executable": false
     },
     "scripts/archive-migrations.d.mts": {
@@ -7116,7 +7116,7 @@
       "executable": false
     },
     "tests/app.test.mjs": {
-      "sha256": "de202921b598ee6491826064bb0327b203d60434448484ef36532e897b17a0b4",
+      "sha256": "e8a987a327771f442aa125a67ea62b269f7661d61b202363295108bab988435d",
       "executable": false
     },
     "tests/authoring-browser.mjs": {

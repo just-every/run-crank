@@ -56,7 +56,7 @@ Open `http://127.0.0.1:9051`. Messages are stored locally in
 3. [Invite a separate preparer](ACCESS.md#invite-people). Grant **Builder** on
    **Approval flow: Support follow-up** with no connections selected. In the
    preparer's browser profile, expand **Prepare a run** and enter `ticket-1042`
-   as the **Event ID**. For **Event input (JSON object)**, enter
+   as the **Event ID**. Paste this JSON into **Event input (JSON object)**.
 
    ```json
    {"customer":"Harbor Workshop","task":"Book a callback"}

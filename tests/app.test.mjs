@@ -195,6 +195,8 @@ test('Saltmarsh example imports, reviews exceptions and restores history without
   }
   assert.equal((await form(estimate)).status, 303);
   assert.equal((await form({ path: workflowPath + '/publish' })).status, 303);
+  const { published_version_id: versionId } = await h.get('workflows/' + workflowId);
+  assert.ok(versionId);
 
   async function submit(returnId, category, amount) {
     const input = { return_id: returnId, return_category: category, amount_usd: amount };
@@ -208,8 +210,9 @@ test('Saltmarsh example imports, reviews exceptions and restores history without
   const invalid = await submit('RET-4029', 'fit-exchange', -1);
   const unknown = await submit('RET-4030', 'unknown', 20);
   const missingAmount = await submit('RET-4031', 'damaged-on-arrival', undefined);
-  assert.deepEqual([ordinary, damaged, valuable, invalid, unknown, missingAmount].map(run => run.status),
-    ['succeeded', 'awaiting_approval', 'awaiting_approval', 'stopped_by_filter', 'stopped_by_filter', 'stopped_by_filter']);
+  const invalidId = await submit('ORDER-4032', 'fit-exchange', 89);
+  assert.deepEqual([ordinary.status, damaged.status, valuable.status], ['succeeded', 'awaiting_approval', 'awaiting_approval']);
+  for (const run of [invalid, unknown, missingAmount, invalidId]) assert.equal(run.status, 'stopped_by_filter');
   assert.equal(ordinary.steps.find(step => step.path === 'restock').output.restock_cleared, true);
 
   const invite = async (displayName, email) => {
@@ -237,11 +240,13 @@ test('Saltmarsh example imports, reviews exceptions and restores history without
   assert.doesNotMatch(manageAccess, /type="checkbox"[^>]*\bchecked\b/);
   assert.equal((await grant(grantPath, 'builder', legacy.id, 'add')).status, 303);
   assert.equal((await grant(`/api/crank/team/${lead.id}`, 'approver', workflowId)).status, 303);
+  const unshared = await h.post('workflows', { name: 'Wholesale credits', graph }, h.owner, 201);
+  await h.get('workflows/' + unshared.id, mara.cookie, 403);
 
   const prepare = await form({ path: `/api/crank/flows/${legacy.id}/runs`, event_id: 'separate-preparer', input: '{}' }, '/app/action', mara.cookie);
   assert.equal(prepare.status, 303);
   const legacyRunId = prepare.headers.get('location').split('/').at(-1);
-  assert.notEqual((await h.get('runs/' + legacyRunId)).created_by, (await h.get()).actor.id);
+  assert.equal((await h.get('runs/' + legacyRunId)).created_by, mara.id);
   const view = await h.get('workflow-runs/' + damaged.id, mara.cookie);
   assert.equal(view.status, 'awaiting_approval');
   assert.equal(view.payload, 'restricted');
@@ -257,6 +262,7 @@ test('Saltmarsh example imports, reviews exceptions and restores history without
   assert.equal((await approval(valuable, 'reject', lead.cookie)).status, 303);
   const cleared = await h.get('workflow-runs/' + damaged.id);
   const rejected = await h.get('workflow-runs/' + valuable.id);
+  assert.equal(cleared.version_id, versionId);
   assert.equal(cleared.steps.find(step => step.path === 'restock').output.restock_cleared, true);
   assert.equal(rejected.status, 'rejected');
   assert.ok(!rejected.steps.some(step => step.path === 'restock'));
@@ -268,7 +274,7 @@ test('Saltmarsh example imports, reviews exceptions and restores history without
     assert.deepEqual((await restored.get('workflows/' + workflowId + '/versions/1')).graph, graph);
     const recovered = await restored.get('workflow-runs/' + damaged.id);
     assert.equal(recovered.status, 'succeeded');
-    assert.equal(recovered.version.id, cleared.version.id);
+    assert.equal(recovered.version_id, versionId);
     assert.deepEqual(recovered.trigger, cleared.trigger);
     assert.ok((await restored.get(findDamage)).runs.some(run => run.id === damaged.id));
     assert.deepEqual(await restored.get('team'), []);

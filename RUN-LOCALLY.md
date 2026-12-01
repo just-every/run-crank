@@ -5,6 +5,16 @@ the exact pnpm version declared in `package.json` when it is missing, using
 `$HOME/.rer/pnpm`; no global pnpm installation or sudo is needed.
 Package-mode seeds pin an exact `@runeditrun/rer` devDependency. The checkout's `OPERATIONS.json` argv and `package.json` aliases select the version that `rer VERB` runs.
 
+If the automatic pnpm download fails and npm is available, install the pin
+from `package.json` into your own tool directory and add it to `PATH`. Retry
+`rer dev` from the checkout in the same shell.
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$PATH"
+rer dev
+```
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs
@@ -28,6 +38,10 @@ with exit 3 and a message naming the field.
   If the calling command is killed the launch carries on; run `rer dev` again to
   reattach or to finish an install or setup that stopped. A second `rer dev`
   reprints the ready lines.
+- **Linux containers.** If setup reports a failure after claiming the owner
+  and `ps` shows a defunct `workerd`, retry from the same checkout under an init
+  that reaps child processes, such as `tini -s -- rer dev` with Tini installed.
+  The retry uses the saved owner and local data.
 - **Server limit.** Up to 10 dev or preview servers run on one computer. Set
   `RER_SERVER_LIMIT=N` to change it.
 - **Idle timeout.** A server stops after 12 hours (43200 seconds) without
@@ -62,7 +76,10 @@ supported platforms, the runner retrieves the official Node release and checks
 its SHA-256 against `SHASUMS256.txt`. It does not change global Node installations.
 Set `RER_NODE_AUTO=0` to disable automatic selection. If selection is disabled
 or acquisition fails, the command reports the required runtime and repair
-action. Resolve that runtime requirement, then repeat the same `rer` verb.
+command. Run the printed command with the verb you intended to use. If you
+used the npm fallback for `setup` and `dev` still needs the same Node runtime,
+run the printed repair command for `dev` too, or place the exact Node version
+on `PATH` for both commands.
 Help, check, describe, doctor and stop do not select or acquire Node.
 A runtime that has just verified also drops its stale `.quarantine-` copies and
 Node's unused `include/` headers, which saves about 250 MB per Node release;
