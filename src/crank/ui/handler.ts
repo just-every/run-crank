@@ -188,7 +188,11 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
           let capture: unknown
           try { capture = JSON.parse(form.capture ?? '') } catch { return refused('Supply valid capture JSON.', 400) }
           if (!isObject(capture)) return refused('Capture JSON must be an object.', 400)
-          const response = await call(`/api/crank/workflows/${workflowId}/side-by-side`, { ...capture, draft_digest: form.draft_digest })
+          const matches = form.required_consecutive_matches?.trim()
+          const response = await call(`/api/crank/workflows/${workflowId}/side-by-side`, {
+            events: capture.events, source_results: capture.source_results, draft_digest: form.draft_digest,
+            required_consecutive_matches: matches ? Number(matches) : undefined,
+          })
           const result: any = await response.json()
           return response.ok ? page('Side-by-side replay', replayReportView(result)) : refused(result.error, response.status)
         }
@@ -463,7 +467,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       const drafts = workflows.filter((workflow: { status: string }) => workflow.status === 'draft')
       const selected = drafts.find((draft: { id: string }) => draft.id === url.searchParams.get('replay'))
       const draft = selected ? await read('/api/crank/workflows/' + encodeURIComponent(selected.id)) : undefined
-      return page('Move in', importView(jobs, settings, replayPanel(drafts, draft)), { state, intro: 'Bring workflows from another tool as drafts you review first.' })
+      return page('Move in', importView(jobs, settings, replayPanel(drafts, draft, Number(url.searchParams.get('matches')))), { state, intro: 'Bring workflows from another tool as drafts you review first.' })
     }
     return page('Not found','<a href="/app">Return to flows</a>',{state},404)
   } catch(error:any) {

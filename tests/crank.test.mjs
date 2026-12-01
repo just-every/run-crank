@@ -232,7 +232,10 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
   const replay = (batch, draft = original, status = 200) => local.post(`${path}/side-by-side`, {...batch,draft_digest:draft.draft_digest}, local.owner, status);
   const form = (url, fields) => local.mf.dispatchFetch(local.origin + url, {method:'POST',redirect:'manual',
    headers:{origin:local.origin,cookie:local.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields).toString()});
-  const pageReplay = (batch, draft) => form('/app/import/replay', {workflow_id:listed.id,draft_digest:draft.draft_digest,capture:JSON.stringify(batch)});
+  const pageReplay = (batch, draft, matches) => form('/app/import/replay', {
+   workflow_id:listed.id,draft_digest:draft.draft_digest,capture:JSON.stringify(batch),
+   ...(matches === undefined ? {} : {required_consecutive_matches:String(matches)})
+  });
   await form('/setup', {confirm:'yes'});
 
   const batch = capture(events);
@@ -261,6 +264,7 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
   assert.equal(moveIn.status, 200);
   assert.match(moveIn.text, /Review Captured leads in the workflow editor/);
   assert.match(moveIn.text, new RegExp(`name="draft_digest" value="${original.draft_digest}"`));
+  assert.match(moveIn.text, /name="required_consecutive_matches" min="1" max="100" step="1" value="20"/);
   const blockedPage = await pageReplay(incomplete, original);
   assert.equal(blockedPage.status, 200);
   const blockedHtml = await blockedPage.text();
@@ -286,6 +290,25 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
   assert.equal(readyPage.status, 200);
   assert.match(await readyPage.text(), /Draft eligible for cutover review/);
   assert.equal((await replay({...readyBatch,source_results:[...readyBatch.source_results, incomplete.source_results[0]]}, corrected)).cutover_eligible, false);
+
+  const higherTarget = await replay({...readyBatch,required_consecutive_matches:21}, corrected);
+  assert.equal(higherTarget.required_consecutive_matches, 21);
+  assert.equal(higherTarget.cutover_eligible, false, '20 matches do not pass a higher target');
+  assert.equal((await replay({...batch,required_consecutive_matches:21}, corrected)).cutover_eligible, true);
+  assert.equal((await replay({...batch,required_consecutive_matches:1})).cutover_eligible, false, 'a lower target cannot waive a mismatch');
+  for (const invalid of [0, 1.5, 101, '20', null]) {
+   assert.match((await replay({...readyBatch,required_consecutive_matches:invalid}, corrected, 422)).error, /whole number from 1 to 100/);
+  }
+  const customPage = await pageReplay(readyBatch, corrected, 21);
+  assert.equal(customPage.status, 200);
+  const customHtml = await customPage.text();
+  assert.match(customHtml, /Cutover blocked/);
+  assert.match(customHtml, /20 of 21 required consecutive matches/);
+  assert.match(customHtml, /&amp;matches=21#side-by-side/);
+  const revisePage = await local.send(`/app/import?replay=${listed.id}&matches=21`, undefined, local.owner);
+  assert.match(revisePage.text, /name="required_consecutive_matches" min="1" max="100" step="1" value="21"/);
+  assert.equal((await pageReplay(readyBatch, corrected, 'invalid')).status, 422);
+
   const current = await local.get(path);
   assert.equal(current.status, 'draft');
   assert.equal(current.versions.length, 0);

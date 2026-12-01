@@ -322,6 +322,13 @@ type ReplayEvent = { event_id: string } & (
   { status: 'matched' } | { status: 'mismatched'; differences: ReplayDifference[] } |
   { status: 'unpaired'; reason: string })
 
+export const REPLAY_EVENT_LIMIT = 100
+export const DEFAULT_REPLAY_MATCHES = 20
+
+export function isReplayMatchTarget(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= REPLAY_EVENT_LIMIT
+}
+
 function compareWrite(source: unknown, draft: unknown, field: string, differences: ReplayDifference[]) {
   if (source === draft) return
   if (Array.isArray(source) && Array.isArray(draft)) {
@@ -335,7 +342,7 @@ function compareWrite(source: unknown, draft: unknown, field: string, difference
 }
 
 function replayEntries(value: unknown, label: string) {
-  requireValue(Array.isArray(value) && value.length <= 100, `Supply up to 100 ${label}`, 422)
+  requireValue(Array.isArray(value) && value.length <= REPLAY_EVENT_LIMIT, `Supply up to ${REPLAY_EVENT_LIMIT} ${label}`, 422)
   const entries = new Map<string, Record<string, unknown>>()
   for (const entry of value) {
     requireValue(isObject(entry) && typeof entry.event_id === 'string' && entry.event_id.trim() !== '' && entry.event_id.length <= 200,
@@ -360,6 +367,8 @@ export async function sideBySideReplay(env: CrankEnv, actor: Actor, workflowId: 
     graph.steps.slice(0, -1).every(step => ['map', 'transform', 'filter'].includes(step.type)),
   'Replay supports mappings, transforms or filters followed by one JSON HTTP write', 422)
 
+  const cutoverMatches = input.required_consecutive_matches === undefined ? DEFAULT_REPLAY_MATCHES : input.required_consecutive_matches
+  requireValue(isReplayMatchTarget(cutoverMatches), `Required consecutive matches must be a whole number from 1 to ${REPLAY_EVENT_LIMIT}`, 422)
   const events = replayEntries(input.events, 'trigger events'), captures = replayEntries(input.source_results, 'source results')
   requireValue(events.size + captures.size > 0, 'Supply at least one event or source result', 422)
   for (const event of events.values()) requireValue(isObject(event.trigger), 'Each trigger must be a JSON object', 422)
@@ -396,7 +405,6 @@ export async function sideBySideReplay(env: CrankEnv, actor: Actor, workflowId: 
   }
   const consecutiveMatches = report.length - 1 - report.findLastIndex(event => event.status !== 'matched')
   for (const event_id of captures.keys()) if (!events.has(event_id)) record({ event_id, status: 'unpaired', reason: 'No captured trigger event' })
-  const cutoverMatches = 20
   const cutoverEligible = consecutiveMatches >= cutoverMatches && counts.mismatched === 0 && counts.unpaired === 0
   const current = await getWorkflow(env, workflowId)
   requireValue(current.draft_json === workflow.draft_json && current.status === workflow.status && !pendingRestore(current), 'The draft changed during replay. Review it again', 409)

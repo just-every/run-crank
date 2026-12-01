@@ -4160,7 +4160,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "5075ec49b5a1f0242ad8d041d0780b88411f21d910f24d14cdb0e9fc6b27ba2c",
+      "sha256": "437b948a4fc81897106b74bf56abb080b92dbdf70c491fef76fc7d8207503770",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4176,7 +4176,7 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "a090b91c64f68298235cac571d58219c184cbca85371cd47e44014d95e1e298d",
+      "sha256": "ab76b0ee6911f94e5a9a29edf99bb8ccd2794f4a0f45a2af3e39a816d612ec46",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
@@ -4304,7 +4304,7 @@
       "executable": false
     },
     "src/crank/workflows/runs.ts": {
-      "sha256": "29bcbd6f01ec0cdb50d3ebd7e542dad2503e618b5f8713a1313db8a16d870058",
+      "sha256": "7ebd07c5f2192c05859e88338d856c0f43db515be0fbba61c5acb6d87d631575",
       "executable": false
     },
     "src/crank/workflows/sample-schema.ts": {
@@ -7132,7 +7132,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "747301df94fba2350399ff26a8145d30283f5441c53f8cab39044798f479d314",
+      "sha256": "e1b7aa3eaea800c60cdf04967d8535e5decc69c03048e62ec538f7fc831a1b60",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {

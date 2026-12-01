@@ -1,12 +1,13 @@
 import { action, chip, esc, hidden, json, timestamp } from './document'
-import type { sideBySideReplay } from '../workflows/runs'
+import { DEFAULT_REPLAY_MATCHES, isReplayMatchTarget, REPLAY_EVENT_LIMIT, type sideBySideReplay } from '../workflows/runs'
 
 const list = (items:string[], empty='') => items.length ? `<ul class="list">${items.join('')}</ul>` : empty
 
 type ReplayDraft = { id: string; name: string }
 type ReplayReport = Awaited<ReturnType<typeof sideBySideReplay>>
 
-export function replayPanel(drafts: ReplayDraft[], draft?: ReplayDraft & { draft_digest: string }) {
+export function replayPanel(drafts: ReplayDraft[], draft?: ReplayDraft & { draft_digest: string }, matches?: number) {
+  const target = isReplayMatchTarget(matches) ? matches : DEFAULT_REPLAY_MATCHES
   const picker = drafts.length ? `<form method="get" action="/app/import#side-by-side"><label>Draft workflow<select name="replay" required><option value="">Choose a draft</option>${drafts.map(row => `<option value="${esc(row.id)}"${draft?.id === row.id ? ' selected' : ''}>${esc(row.name)}</option>`).join('')}</select></label><button class="btn btn-secondary">Choose draft</button></form>` : '<p>Import or create an inactive workflow draft to start replay.</p>'
   const example = { events: [{ event_id: 'lead-1', trigger: { body: { name: 'Example' } } }],
     source_results: [{ event_id: 'lead-1', write: { method: 'POST', url: 'https://receiver.example/leads', body: { name: 'Example' } } }] }
@@ -14,9 +15,10 @@ export function replayPanel(drafts: ReplayDraft[], draft?: ReplayDraft & { draft
     <form method="post" action="/app/import/replay">
       ${hidden('workflow_id', draft.id)}${hidden('draft_digest', draft.draft_digest)}
       <p><a href="/app/workflows/${encodeURIComponent(draft.id)}">Review ${esc(draft.name)} in the workflow editor</a></p>
-      <p>Use mappings, transforms or filters followed by one JSON HTTP write. Supply up to 100 trigger events in oldest-first order and up to 100 source results. The replay pairs them by event ID and compares the method, URL and JSON body.</p>
+      <p>Use mappings, transforms or filters followed by one JSON HTTP write. Supply up to ${REPLAY_EVENT_LIMIT} trigger events in oldest-first order and up to ${REPLAY_EVENT_LIMIT} source results. The replay pairs them by event ID and compares the method, URL and JSON body.</p>
       <details><summary>Capture JSON example</summary><pre>${json(example)}</pre></details>
       <label>Capture JSON<textarea name="capture" required rows="8" spellcheck="false"></textarea></label>
+      <label>Required consecutive matches<input type="number" name="required_consecutive_matches" min="1" max="${REPLAY_EVENT_LIMIT}" step="1" value="${target}" required></label>
       <button class="btn btn-primary">Compare captured events</button>
     </form>` : ''}</section>`
 }
@@ -32,7 +34,7 @@ export function replayReportView(report: ReplayReport) {
     <p>${counts.matched} matched · ${counts.mismatched} mismatched · ${counts.unpaired} unpaired</p>
     <p>${report.consecutive_matches} of ${report.required_consecutive_matches} required consecutive matches.${counts.mismatched || counts.unpaired ? ' Resolve mismatched and unpaired events before cutover.' : ''}</p>
     <p>Replay sent zero requests to the receiver.</p><h3>Events</h3>${list(events)}
-    <a href="/app/import?replay=${encodeURIComponent(report.workflow_id)}#side-by-side">Return to side-by-side replay</a></section>`
+    <a href="/app/import?replay=${encodeURIComponent(report.workflow_id)}&amp;matches=${report.required_consecutive_matches}#side-by-side">Return to side-by-side replay</a></section>`
 }
 
 /** Move in: one door for every import, plus history from either authority. */
