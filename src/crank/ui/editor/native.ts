@@ -2,6 +2,7 @@ import { branchesOf, validateGraph, type Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
+import { validateTrigger, POLL_INTERVALS } from '../../triggers/definition'
 
 export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', respond: 'Respond' } as const
 type NativeType = keyof typeof NATIVE_TYPES
@@ -23,7 +24,10 @@ export function locations(graph: Graph): Location[] {
   ])
   return walk(graph.steps)
 }
-export const nativeGraph = (graph: Graph) => graph.trigger.type === 'manual' && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
+const jsonPoll = (trigger: Graph['trigger']) => trigger.type === 'url_poll' && trigger.xpath === undefined
+export const canEditJsonPoll = (trigger: Graph['trigger']) => trigger.type === 'manual' || jsonPoll(trigger)
+export const JSON_POLL_INTERVALS = [...POLL_INTERVALS, ...Array.from({length: 23}, (_, i) => (i + 2) * 60)]
+export const nativeGraph = (graph: Graph) => canEditJsonPoll(graph.trigger) && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
 
 type Kind = 'text' | 'number' | 'boolean' | 'null' | 'object' | 'list'
 export interface NamedField { ref: string; label: string; kind: Kind }
@@ -60,7 +64,9 @@ export function namedFields(graph: Graph, target: string): NamedField[] {
     }
     return false
   }
-  walk(graph.steps, [{ref:'run.id',label:'Run · identifier',kind:'text'}])
+  const initial: NamedField[] = [{ref:'run.id',label:'Run · identifier',kind:'text'}]
+  if (jsonPoll(graph.trigger)) initial.push({ref:'trigger',label:'URL poll · record',kind:'object'})
+  walk(graph.steps, initial)
   return found
 }
 export function destinations(graph: Graph, exclude?: string) {
@@ -148,9 +154,32 @@ function links(graph: Graph) {
 }
 const defaultRule = () => [[{field:'run.id',op:'exists'}]]
 
+function editJsonPoll(source: Graph, form: Record<string,string>): Graph {
+  if (!canEditJsonPoll(source.trigger)) return fail('operation', 'Choose a manual or JSON polling trigger.')
+  const interval = Number(form.interval_minutes)
+  if (!JSON_POLL_INTERVALS.includes(interval)) return fail('interval_minutes', 'Choose a polling interval.')
+  if (form.backfill !== 'from_now' && form.backfill !== 'existing') return fail('backfill', 'Choose how to handle existing records.')
+  const trigger = {
+    ...(jsonPoll(source.trigger) ? source.trigger : {}),
+    type: 'url_poll',
+    url: form.url?.trim() ?? '',
+    items_path: form.items_path?.trim() ?? '',
+    dedup: form.dedup?.trim() || 'id',
+    interval_minutes: interval,
+    backfill: form.backfill,
+  }
+  try { validateTrigger(trigger) }
+  catch (error) {
+    if (!(error instanceof Error)) throw error
+    return fail('url', error.message)
+  }
+  return {...source, trigger}
+}
+
 /** Edits build a new graph only. The caller saves via the authorized draft API. */
 export function editNative(source: Graph, form: Record<string,string>): {graph: Graph; selected: string} {
-  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows with native map, filter, paths, delay and respond steps.')
+  if (form.operation === 'json-poll') return {graph:editJsonPoll(source, form), selected:'trigger'}
+  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual and JSON polling workflows with native map, filter, paths, delay and respond steps.')
   const graph = structuredClone(source), operation = form.operation
   const location = locations(graph).find(l => l.step.id === form.step)
   let selected = form.step ?? 'trigger'
