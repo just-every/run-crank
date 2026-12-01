@@ -265,6 +265,9 @@ the corresponding run payload and follow its retention and erasure rules.
 Members’ receiving grants stay local. On restore, the owner can inspect or erase
 retained submissions while the form is inactive. Receiving again requires
 publishing the adopted workflow and expressly selecting the form’s members.
+The owner’s choice to resume a retained run at workflow publication leaves the
+form inactive and uses the original workflow version. A subject erasure that
+matches an intake submission includes its linked repair runs in the preview.
 An erased submission’s event digest prevents the same key from creating a new
 run, including after the form is published again.
 

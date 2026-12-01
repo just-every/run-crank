@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "048c4033b924cb8dc6839a7b19294f559faba36bb185bcc286773861007bff19",
+      "sha256": "a379532be693e07ee271dec58b9ff6fb064f8ab2457875de97f4dd11393462d8",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "544d2fbd72be9479b917ee0d9b2d6d17703011ed88f0c8715102ab5c2026754f",
+      "sha256": "9309ae020ebc1dbdbb071626e73d20ad8dec36ee79d5e654e3c8514779a4e41b",
       "executable": false
     },
     "DEMO.md": {
@@ -216,7 +216,7 @@
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
-      "sha256": "3c8671a6c1d71d6bf21a4148f6700ab19f067db26c24574ad62d9bf3448eafb2",
+      "sha256": "bb96c78c743721f6973158046995f7c90f3568b9575f415d7d1d8589534b2d80",
       "executable": false
     },
     "docs/BATCH.md": {
@@ -3404,7 +3404,7 @@
       "executable": false
     },
     "src/crank/engine/authority.ts": {
-      "sha256": "56ae37dcacdeee720677bade2af97145df1bee889f1a17d4cff37dd7b9b5d1d1",
+      "sha256": "57d12fc7a4583ff0fc7838ad2e83a4f1d2a3d95d8ad32a533a9a23a9edc75de5",
       "executable": false
     },
     "src/crank/engine/calendar.ts": {
@@ -3568,7 +3568,7 @@
       "executable": false
     },
     "src/crank/engine/types.ts": {
-      "sha256": "96af6451883dae8f07fc7ba1359164f2e77abb244ba62b142989863a4ec1006d",
+      "sha256": "1213f1c97dd2b59448061d3f76243e62eabaad171c3879e3877e5f187ddcfae0",
       "executable": false
     },
     "src/crank/engine/values.ts": {
@@ -3784,7 +3784,7 @@
       "executable": false
     },
     "src/crank/ops/retention.ts": {
-      "sha256": "c405094346eb8bef8807fec88c0a4edffd6338f9e1db1512a589da99c18dad8c",
+      "sha256": "15cab8959a92e76cdeccb1b741c067ef3f243f2991fc6940da388f7e1f1ef3f4",
       "executable": false
     },
     "src/crank/ops/run-notices.ts": {
@@ -3888,7 +3888,7 @@
       "executable": false
     },
     "src/crank/subject-erasure.ts": {
-      "sha256": "3226a3511386d075221e050f7dfbdb2de59719731fcded923f9cbcaf265a7c4f",
+      "sha256": "9e2326e5ec92ef7b2c5e7cbe70944597530907df944d4b39b63944deed17771e",
       "executable": false
     },
     "src/crank/tables/api.ts": {
@@ -4276,7 +4276,7 @@
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
-      "sha256": "87077a788da1cc2f9fbd02bd5d1aaba403b04743e651ac9e876306429481cf87",
+      "sha256": "09c3d453a443a944d4b905260f8157085d088824153830c39f791360ee4d1e86",
       "executable": false
     },
     "src/crank/workflows/api.ts": {
@@ -4316,7 +4316,7 @@
       "executable": false
     },
     "src/crank/workflows/restore.ts": {
-      "sha256": "5c007b5182d5fad98c0049db0f7b7b489d27927a734292f60d9e4d6c7b3efea1",
+      "sha256": "096a7d988b3b9fea08d37ef4ad0658720f02df80a3f6fc9761922df2487d3403",
       "executable": false
     },
     "src/crank/workflows/runs.ts": {
@@ -7420,7 +7420,7 @@
       "executable": false
     },
     "tests/intake-forms-journey.mjs": {
-      "sha256": "a5ffb612edc87c5fe8080dcc73ba93b81b67eec6ec8c513e5899cafebc06ecf5",
+      "sha256": "8e691cbbf3b93031cd0ebac837a46c8f6e68bab3e1fbdc8480b96bee323b3356",
       "executable": false
     },
     "tests/invoice-outcome-browser.mjs": {
@@ -7444,7 +7444,7 @@
       "executable": false
     },
     "tests/logic.test.mjs": {
-      "sha256": "8a98ae106629b0d96013015613fbe8c65cfbae352685ada550ac926520956067",
+      "sha256": "4d1340c195db0784712aa8cbc4451e42c2ad8c40ada0537bb51a876e41cfea09",
       "executable": false
     },
     "tests/mcp-browser-runtime.mjs": {

@@ -18,7 +18,7 @@ async function systemBatch(env: CrankEnv, statements: D1PreparedStatement[]) {
 
 const eligible = `SELECT 1 FROM crank_wf_runs r JOIN crank_workflows w ON w.id=r.workflow_id
   WHERE r.id=? AND w.status='paused' AND r.status IN ('succeeded','failed','stopped_by_filter','stopped_by_search','cancelled','rejected') AND NOT ${HELD_WORKFLOW_RUN}`
-const noIntakeCopies = `r.trigger_kind!='intake_form' OR NOT EXISTS(SELECT 1 FROM crank_wf_runs copy WHERE copy.repair_of=r.id)`
+export const NO_INTAKE_REPAIRS = `r.trigger_kind!='intake_form' OR NOT EXISTS(SELECT 1 FROM crank_wf_runs repair WHERE repair.repair_of=r.id)`
 
 /** Erase run values through Base so every deleted row receives a restore fence.
  * Event admission keeps only a digest of the event's deduplication key. */
@@ -78,8 +78,8 @@ export async function eraseWorkflowRun(env: CrankEnv, actor: Actor | null, porta
     retain: [{table:'crank_task_idempotency',reason:'Hash-and-ID-only task receipts prevent an erased task from being dispatched again by a lost-response retry.'}, {table:'crank_agent_followup_admissions',reason:'Value-free person-digest/day receipts prevent erasure from funding more contacts.'}, { table: 'crank_usage_spend', reason: 'Value-free per-scope UTC-month debit totals are retained so erasure cannot replenish an allowance.' }, { table: 'crank_erased_webhook_events', reason: 'An opaque event-key digest permanently blocks redelivery. Existing effects in receiving apps remain under their custody.' }],
     beforeStatements: async () => [
       system ? stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT 'erase-workflow:'||?1,CASE WHEN EXISTS(${system.eligible})
-        AND EXISTS(SELECT 1 FROM crank_wf_runs r WHERE r.id=?1 AND (${noIntakeCopies})) THEN 1 ELSE 0 END`, ...system.params)
-        : stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT 'erase-workflow:'||?,CASE WHEN EXISTS(${eligible} AND (${noIntakeCopies})) THEN 1 ELSE 0 END`, runId, runId),
+        AND EXISTS(SELECT 1 FROM crank_wf_runs r WHERE r.id=?1 AND (${NO_INTAKE_REPAIRS})) THEN 1 ELSE 0 END`, ...system.params)
+        : stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT 'erase-workflow:'||?,CASE WHEN EXISTS(${eligible} AND (${NO_INTAKE_REPAIRS})) THEN 1 ELSE 0 END`, runId, runId),
       ...(!system ? [stmt(env, `INSERT OR IGNORE INTO crank_app_erased_records(workflow_id,record_id) SELECT workflow_id,business_key FROM crank_wf_runs WHERE id=? AND trigger_kind='app_poll' AND business_key IS NOT NULL`, runId)] : []),
       // Fence snapshots before the cascade removes their entries and receipts.
       stmt(env,`UPDATE crank_digests SET revision=revision+1,mutation_id=NULL WHERE id IN (

@@ -2,6 +2,8 @@ import type { CrankEnv } from '../model'
 import type { Scope } from './mapping'
 import type { InputSchema } from './input-schema'
 
+export const CONTINUE_RESTORED_INTAKE = 4
+
 export type Step = Record<string, unknown> & { id: string; type: string }
 export type ExecutionOutcome =
   | { kind: 'completed' } | { kind: 'stopped'; reason: 'filter' | 'search' } | { kind: 'waiting'; approval: boolean }

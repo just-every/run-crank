@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
-import { publish, runs, settled, stepOf } from './kit.mjs';
+import { fakeEdge, jsonResponse, publish, runs, settled, stepOf } from './kit.mjs';
 import { archive, rewritten } from './restore-journey.mjs';
 
 async function invite(h, name) {
@@ -154,6 +154,107 @@ export async function intakeFormsJourney() {
     await restored.post(submitPath, { ...submission, version_id: newVersion, business_key: 'Warehouse-243' }, receivingMember.cookie, 403);
   } finally {
     await restored?.close();
+    await h.close();
+  }
+}
+
+export async function intakeRestoreContinuation() {
+  const source = await harness('http://127.0.0.1:9');
+  let restored;
+  try {
+    const member = await invite(source, 'Workshop member');
+    const workflow = await publish(source, 'Delayed stock request', {
+      trigger: { type: 'intake_form', fields: [{ name: 'quantity', label: 'Quantity', type: 'number', required: true }] },
+      steps: [
+        { id: 'delay', type: 'delay', mode: 'for', input: { amount: 1, unit: 'minutes' } },
+        { id: 'mapped', type: 'map', input: { count: '{{trigger.input.quantity}}' } },
+      ],
+    });
+    const { published_version_id: version } = await source.get('workflows/' + workflow.id);
+    const form = await source.post('intake-forms', {
+      name: 'Stock request', workflow_id: workflow.id, version_id: version,
+      member_ids: [member.id], confirm: 'PUBLISH_NON_SENSITIVE',
+    }, source.owner, 201);
+    const path = 'intake-forms/' + form.id;
+    for (const business_key of ['Resume this request', 'Cancel this request']) {
+      await source.post(path + '/submit', { version_id: version, business_key, fields: { quantity: 3 } }, member.cookie, 201);
+    }
+    const sourceRuns = await runs(source, workflow);
+    const resume = sourceRuns.find(run => run.business_key.startsWith('Resume'));
+    const cancel = sourceRuns.find(run => run.business_key.startsWith('Cancel'));
+    assert.equal((await source.get('workflow-runs/' + resume.id)).status, 'waiting');
+    restored = await harness('http://127.0.0.1:9');
+    await restored.post('data/restore', { archive: await archive(source), confirm: 'RESTORE' });
+    const later = Date.now() + 120_000;
+    await restored.tick(later);
+    assert.equal((await restored.get('workflow-runs/' + resume.id)).status, 'paused');
+    const { restore: review } = await restored.get('workflows/' + workflow.id);
+    await restored.post('workflows/' + workflow.id + '/publish', {
+      restore_snapshot: review.snapshot, restore_decisions: { [resume.id]: 'resume', [cancel.id]: 'cancel' },
+    }, restored.owner, 201);
+    await restored.restart();
+    await restored.tick(later);
+    const completed = await settled(restored, resume.id);
+    assert.equal(completed.status, 'succeeded');
+    assert.equal(completed.version_id, version);
+    assert.deepEqual(stepOf(completed, 'mapped').output, { count: 3 });
+    assert.equal((await restored.get('workflow-runs/' + cancel.id)).status, 'cancelled');
+    assert.equal((await restored.get(path)).active, false);
+    await restored.get(path + '/submit', restored.owner, 403);
+    assert.equal((await runs(restored, workflow)).length, 2);
+  } finally {
+    await restored?.close();
+    await source.close();
+  }
+}
+
+export async function intakeSubjectErasure() {
+  const fake = fakeEdge();
+  fake.routes.set('inventory.example', ({ body }) => JSON.parse(body).quantity > 0
+    ? jsonResponse({ id: 'saved' }, 201) : jsonResponse({ error: 'Quantity must be positive' }, 422));
+  const h = await harness('http://127.0.0.1:9', { edge: fake.edge });
+  try {
+    const member = await invite(h, 'Inventory member');
+    const workflow = await publish(h, 'Intake item repair', {
+      trigger: { type: 'intake_form', fields: [{ name: 'quantity', label: 'Quantity', type: 'number', required: true }] },
+      steps: [{ id: 'items', type: 'loop', max_items: 1, concurrency: 1, order: 'input', empty: 'error', item_errors: 'continue',
+        input: { items: ['{{trigger.input.quantity}}'] }, result: '{{steps.save.body.id}}',
+        steps: [{ id: 'save', type: 'http', input: { method: 'POST', url: 'https://inventory.example/items', body: { quantity: '{{item}}' } } }],
+      }],
+    });
+    const { published_version_id: version } = await h.get('workflows/' + workflow.id);
+    const form = await h.post('intake-forms', {
+      name: 'Inventory repair', workflow_id: workflow.id, version_id: version,
+      member_ids: [member.id], confirm: 'PUBLISH_NON_SENSITIVE',
+    }, h.owner, 201);
+    const path = 'intake-forms/' + form.id, business_key = 'Inventory-301';
+    const submission = { version_id: version, business_key, fields: { quantity: 0 } };
+    await h.post(path + '/submit', submission, member.cookie, 201);
+    const [run] = await runs(h, workflow);
+    assert.equal((await settled(h, run.id)).status, 'succeeded');
+    const replayPath = 'workflow-runs/' + run.id + '/replay', repairPreview = await h.get(replayPath);
+    assert.equal(repairPreview.mode, 'linked_repair');
+    const [step] = repairPreview.eligible;
+    const repair = await h.post(replayPath, { paths: [step.path], digest: repairPreview.digest,
+      corrections: { [step.path]: { ...step.input, body: { quantity: 1 } } } });
+    assert.equal(repair.status, 'succeeded');
+    await h.post('workflows/' + workflow.id + '/pause');
+    await h.post(path + '/records/' + run.id + '/erase', { confirm: 'ERASE' }, h.owner, 409);
+
+    const history = await h.post('data/retention/preview', { history_days: 1, at: new Date(Date.now() + 172_800_000).toISOString() });
+    assert.equal(history.history.kept.find(row => row.id === run.id)?.reason, 'retained intake repair');
+    assert.ok(history.history.runs.some(row => row.id === repair.id));
+
+    const preview = await h.post('data/subject', { subject: business_key });
+    assert.equal(preview.blocked, false);
+    assert.deepEqual(preview.workflow_runs.map(row => row.id), [repair.id, run.id]);
+    const receipt = await h.post('data/erase', { subject: business_key, digest: preview.digest, confirm: 'ERASE' });
+    assert.equal(receipt.workflow_runs, 2);
+    await h.get(path + '/records/' + run.id, h.owner, 404);
+    assert.deepEqual(await runs(h, workflow), []);
+    await h.post('workflows/' + workflow.id + '/resume');
+    await h.post(path + '/submit', submission, member.cookie, 409);
+  } finally {
     await h.close();
   }
 }

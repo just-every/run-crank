@@ -5,6 +5,7 @@ import { now, stmt, type CrankEnv } from '../model'
 import { StepError } from './errors'
 import { frozenCustomActorSql } from '../custom/use-scope'
 import { tableSourceGuard } from '../triggers/table-source'
+import { CONTINUE_RESTORED_INTAKE } from './types'
 
 /** TEAM-004: every step and remote attempt checks the live version and bindings.
  * A recorded wait exception permits only that run's immutable original graph. */
@@ -21,11 +22,13 @@ export async function assertDispatchAuthority(env: CrankEnv, runId: string) {
       AND w.owner_id=a.owner_id AND o.status='active' AND o.role='owner' AND o.version=a.owner_version)`, runId).first()
   if (email) throw new StepError('authority', 'Email alias or its owner authority is no longer current')
   const state = await stmt(env, `SELECT w.status,w.published_version_id,r.mode,r.grant_id,v.mode AS version_mode,
-    ((r.trigger_kind!='intake_form' AND (r.trigger_kind!='repair' OR COALESCE(r.source_id,'') NOT LIKE 'intake:%'))
+    ((r.trigger_kind!='intake_form' AND (r.trigger_kind!='repair' OR json_extract(v.graph_json,'$.trigger.type')!='intake_form'))
       OR EXISTS(SELECT 1 FROM crank_intake_submissions s
-      JOIN crank_intake_forms f ON f.id=s.form_id JOIN oa_operators o ON o.id=f.owner_id
-      WHERE s.run_id=COALESCE(r.repair_of,r.id) AND f.active=1 AND f.workflow_id=r.workflow_id AND f.version_id=r.version_id
-      AND w.owner_id=f.owner_id AND w.data_class='none' AND o.status='active' AND o.role='owner' AND o.version=f.owner_version)) AS intake_current,
+      JOIN crank_intake_forms f ON f.id=s.form_id JOIN oa_operators o ON o.id=w.owner_id
+      WHERE s.run_id=COALESCE(r.repair_of,r.id) AND f.workflow_id=r.workflow_id
+      AND w.data_class='none' AND o.status='active' AND o.role='owner'
+      AND ((r.continuation_authority & ${CONTINUE_RESTORED_INTAKE})!=0 OR
+        (f.active=1 AND f.version_id=r.version_id AND f.owner_id=o.id AND o.version=f.owner_version)))) AS intake_current,
     EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=v.published_by AND o.status='active' AND o.version=r.test_owner_version AND (
       (o.role='owner' AND json_extract(v.declared_json,'$.test_team_revision') IS NULL) OR
       EXISTS(SELECT 1 FROM crank_team_access t,json_each(COALESCE(t.grants_json,json_array(json_object('role',t.role,'workflow_ids',json(t.workflow_ids_json),'connection_ids',json(t.connection_ids_json))))) tg WHERE t.operator_id=o.id AND json_extract(tg.value,'$.role') IN ('admin','builder')

@@ -4,7 +4,7 @@ import { guardedBatch, requireOwner } from '../access'
 import { canonical, digest, id, now, requireValue, stmt, text, type Actor, type CrankEnv } from '../model'
 import { auditStatement } from './audit'
 import { workspaceSettings } from './settings'
-import { eraseFlowRun, eraseWorkflowRun } from '../workflow-erasure'
+import { eraseFlowRun, eraseWorkflowRun, NO_INTAKE_REPAIRS } from '../workflow-erasure'
 import { HELD_FLOW_RUN, HELD_WORKFLOW_RUN } from '../legal-holds'
 import { appRetentionScope, expireAppSnapshots } from '../triggers/app-retention'
 
@@ -57,15 +57,16 @@ const KEPT_WORKFLOW_RUN = `CASE
   WHEN EXISTS(SELECT 1 FROM crank_wf_runs x WHERE x.repair_of=r.id AND x.status NOT IN ${TERMINAL}) THEN 'repair in progress'
   ELSE NULL END`
 const KEPT_FLOW_RUN = `CASE WHEN r.state NOT IN ('succeeded','failed','rejected') THEN 'unfinished' WHEN ${HELD_FLOW_RUN} THEN 'legal hold' ELSE NULL END`
+const KEPT_WORKFLOW_HISTORY = `COALESCE((${KEPT_WORKFLOW_RUN}),CASE WHEN NOT (${NO_INTAKE_REPAIRS}) THEN 'retained intake repair' END)`
 /** Retention conditions the erasure batch re-checks for a history expiry of one run. */
-const HISTORY_WORKFLOW = `SELECT 1 FROM crank_wf_runs r WHERE r.id=?1 AND r.status IN ${TERMINAL} AND r.finished_at<=?2 AND (${KEPT_WORKFLOW_RUN}) IS NULL`
+const HISTORY_WORKFLOW = `SELECT 1 FROM crank_wf_runs r WHERE r.id=?1 AND r.status IN ${TERMINAL} AND r.finished_at<=?2 AND (${KEPT_WORKFLOW_HISTORY}) IS NULL`
 const HISTORY_FLOW = `SELECT 1 FROM crank_runs r WHERE r.id=?1 AND r.state IN ('succeeded','failed','rejected') AND r.updated_at<=?2 AND (${KEPT_FLOW_RUN}) IS NULL`
 /** Unfinished runs have no finish time; they are listed once received before the cutoff. */
 const DUE = 'COALESCE(r.finished_at,r.received_at)<=?1'
 
 interface Candidate { id: string; workflow_id: string; status: string; kept: string | null }
-async function workflowCandidates(env: CrankEnv, before: string, extra: string, limit: number) {
-  return (await stmt(env, `SELECT r.id,r.workflow_id,r.status,${KEPT_WORKFLOW_RUN} AS kept FROM crank_wf_runs r
+async function workflowCandidates(env: CrankEnv, before: string, extra: string, limit: number, kept = KEPT_WORKFLOW_RUN) {
+  return (await stmt(env, `SELECT r.id,r.workflow_id,r.status,${kept} AS kept FROM crank_wf_runs r
     WHERE ${DUE} ${extra} ORDER BY COALESCE(r.finished_at,r.received_at),r.id LIMIT ?2`, before, limit).all<Candidate>()).results
 }
 async function flowCandidates(env: CrankEnv, before: string, extra: string, limit: number) {
@@ -102,7 +103,7 @@ export async function retentionScope(env: CrankEnv, policy: RetentionPolicy, tim
   }
   if (policy.history_days !== null) {
     const before = cutoff(time, policy.history_days)
-    const work = summary(await workflowCandidates(env, before, '', limit)), flows = summary(await flowCandidates(env, before, '', limit))
+    const work = summary(await workflowCandidates(env, before, '', limit, KEPT_WORKFLOW_HISTORY)), flows = summary(await flowCandidates(env, before, '', limit))
     scope.history = { cutoff: before, runs: [...work.expiring.map(r => ({ ...r, kind: 'workflow_run' })), ...flows.expiring.map(r => ({ ...r, kind: 'flow_run' }))],
       kept: [...work.kept.map(r => ({ ...r, kind: 'workflow_run' })), ...flows.kept.map(r => ({ ...r, kind: 'flow_run' }))] }
   }
@@ -253,7 +254,7 @@ export async function retentionPass(env: CrankEnv, store: () => Promise<Portabil
   }
   if (policy.history_days !== null) {
     const before = cutoff(time, policy.history_days)
-    for (const run of await workflowCandidates(env, before, `AND r.status IN ${TERMINAL}`, BATCH * 4)) {
+    for (const run of await workflowCandidates(env, before, `AND r.status IN ${TERMINAL} AND (${NO_INTAKE_REPAIRS})`, BATCH * 4)) {
       if (run.kept || done.history >= BATCH) continue
       if (await eraseWorkflowRun(env, null, portability, run.id, { eligible: HISTORY_WORKFLOW, params: [run.id, before], action: 'retention.expire_history',
         detail: { entity: 'workflow-run', workflow_id: run.workflow_id, status: run.status, cutoff: before } })) done.history++
