@@ -2,8 +2,8 @@ import type { ImportDoorSource } from '../modules/import-kit/src/door/types'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/provenance/identity'
 import { ReaderError } from '../modules/import-kit/src/readers/errors'
 import type { Json, MappingResult } from '../modules/import-kit/src/types'
+import { checkEgress } from './engine/egress'
 import { validateGraph } from './engine/graph'
-import { validateImportTargetUrl, type ImportTargetEnv } from './import-target'
 
 type ObjectValue = Record<string, Json>
 const object = (value: Json | undefined): ObjectValue | undefined =>
@@ -29,7 +29,7 @@ const webhookApp = (value: Json | undefined) => typeof value === 'string' && /^W
 const fieldName = (key: string) => /^[A-Za-z_][A-Za-z0-9_-]*$/.test(key) && !['__proto__', 'constructor', 'prototype'].includes(key)
 const manual = (field: string, reason: string): MappingResult => ({ effects: [], unmapped: [{ field, reason }] })
 
-function mapZap(zap: ObjectValue, sourceId: string, env: ImportTargetEnv, ownerId: string, hasHeaders: boolean): MappingResult {
+function mapZap(zap: ObjectValue, sourceId: string, ownerId: string, hasHeaders: boolean): MappingResult {
   const name = label(zap.title, 200) ?? (empty(zap.title) || (typeof zap.title === 'string' && !zap.title.trim()) ? `Zap ${sourceId}` : undefined)
   if (!name) return manual('title', 'Use a Zap title of at most 200 characters without control characters.')
   const nodes = object(zap.nodes)
@@ -75,20 +75,27 @@ function mapZap(zap: ObjectValue, sourceId: string, env: ImportTargetEnv, ownerI
     else return manual('nodes', 'Rebuild the POST body manually. Only literal values and whole references to a top-level Catch Hook field are mapped.')
   }
   let url: string
-  try { url = validateImportTargetUrl(env, params.url) }
-  catch { return manual('nodes', 'Set the POST URL to a static URL on the configured Crank destination origin, without authentication or query parameters.') }
+  try {
+    if (typeof params.url !== 'string' || params.url.length > 2048 || /[\s\\?#{}]/u.test(params.url)) throw new Error('URL must be static')
+    url = checkEgress(params.url).href
+  } catch {
+    return manual('nodes', 'Set the POST URL to a static public HTTP or HTTPS address without authentication, a query or a fragment.')
+  }
   const graph = {
     trigger: { type: 'webhook', name: label(trigger.title, 80) ?? 'Catch Hook', methods: ['POST'] },
     steps: [{ id: 'post', type: 'http', name: label(action.title, 80) ?? 'POST', body_kind: 'json',
       input: { method: 'POST', url: { $literal: url }, body } }],
   }
   validateGraph(graph)
-  return { effects: [{ targetKind: 'workflow', targetId: 'import-graph-' + sha256(canonicalJson(['zapier', sourceId])),
-    value: { name, graph, created_by: ownerId, status: 'draft' } }] }
+  return {
+    effects: [{ targetKind: 'workflow', targetId: 'import-graph-' + sha256(canonicalJson(['zapier', sourceId])),
+      value: { name, graph, created_by: ownerId, status: 'draft' } }],
+    unmapped: [{ reason: `Supported draft: ${name}` }],
+  }
 }
 
 /** The Team/Enterprise workflow download wraps classic Zap graphs in `zaps`. */
-export function zapierSource(env: ImportTargetEnv, ownerId: string): ImportDoorSource {
+export function zapierSource(ownerId: string): ImportDoorSource {
   return {
     parse(value) {
       const zaps = object(value)?.zaps
@@ -108,7 +115,7 @@ export function zapierSource(env: ImportTargetEnv, ownerId: string): ImportDoorS
       if (payload.hasPrivateWebhookData) throw new ReaderError('CREDENTIAL_IN_SOURCE_DATA', record.location, 'Zapier webhook secret, private webhook address or basic authentication value')
       const zap = object(payload.zap)
       if (!zap || !id(zap.id)) return manual('id', 'This Zap has no valid ID. Download its workflow export again.')
-      return mapZap(zap, record.sourceId, env, ownerId, payload.hasHeaders === true)
+      return mapZap(zap, record.sourceId, ownerId, payload.hasHeaders === true)
     } },
   }
 }

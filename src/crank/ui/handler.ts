@@ -40,7 +40,7 @@ import { runView } from './run'
 import { accessView, accountView, dataView, restoreSummary } from './settings'
 import { appliedView, importView, previewView, refusalView } from './move-in-view'
 import { erasurePanels, subjectPreview } from './erasure-view'
-import { applyReviewed, DoorRefusal, undoPlan, uploadAndPlan } from './move-in'
+import { applyReviewed, DoorRefusal, readZapierFile, undoPlan, uploadAndPlan, type ImportProvider } from './move-in'
 import { connectionsView } from './connections'
 import { providerConsentView } from './provider-consent'
 import { dataFlowsPanel } from './data-flows'
@@ -71,9 +71,9 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
   try {
     actor = await authorize(request,env)
     if (actor.kind==='agent'||actor.kind==='trigger') return document('Use the API','<p>Machine credentials use the documented JSON API.</p>',undefined,403)
-    const call = async (path:string,input?:unknown) => {
+    const call = async (path:string,input?:unknown, provider:ImportProvider='n8n') => {
       const headers = new Headers(request.headers); headers.delete('content-length'); headers.set('content-type','application/json')
-      if (path.startsWith('/api/operator/import/')) headers.set('X-Import-Source','n8n')
+      if (path.startsWith('/api/operator/import/')) headers.set('X-Import-Source',provider)
       const forwarded = new Request(url.origin+path,{method:input===undefined?'GET':'POST',headers,...(input===undefined?{}:{body:JSON.stringify(input)})})
       return (path.startsWith('/auth/') ? await authResponse(forwarded,env) : await productApi(forwarded,env,true))!
     }
@@ -113,6 +113,27 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         const response = await call('/auth/signout',{}), cookie = response.headers.get('set-cookie')
         if(!response.ok) return page('Sign out refused','<p class="notice">Sign out could not be confirmed. Close this browser window to end the session.</p><a href="/app/account">Return to account</a>',{},response.status)
         return new Response(null,{status:303,headers:{location:'/signin','cache-control':'no-store',...(cookie?{'set-cookie':cookie}:{})}})
+      }
+      if (url.pathname.startsWith('/app/import/')) {
+        requireOwner(actor)
+        const preview = url.pathname === '/app/import/preview'
+        const zapierFile = preview && request.headers.get('content-type')?.startsWith('multipart/form-data')
+        const form = zapierFile ? {} : await formValues(request)
+        const provider = zapierFile || (!preview && form.importProvider === 'zapier') ? 'zapier' : 'n8n'
+        const importCall = (path:string,input:unknown) => call(path,input,provider)
+        try {
+          if (preview) {
+            const source = zapierFile ? await readZapierFile(request) : form.source ?? ''
+            return page('Import preview',previewView(await uploadAndPlan(importCall,source,provider),provider))
+          }
+          if (url.pathname === '/app/import/apply') { const done = await applyReviewed(importCall,form.planId ?? '',form.reviewedFingerprint ?? ''); return page('Import applied',appliedView(done.report)) }
+          if (url.pathname === '/app/import/undo') { await undoPlan(importCall,form.planId ?? ''); return redirect('/app/import') }
+          if (url.pathname === '/app/import/settings') { const r = await call('/api/operator/import-settings',{enabled:form.enabled==='true'}); if(!r.ok) throw new DoorRefusal(r.status,await r.json()); return redirect('/app/import') }
+          return page('Not found','<p>This import action does not exist.</p>',{},404)
+        } catch (error) {
+          if (!(error instanceof DoorRefusal)) throw error
+          return page('Import refused',refusalView(error.body,provider),{},error.status)
+        }
       }
       const form = await formValues(request)
       if (url.pathname === '/app/workflows/create') {
@@ -177,18 +198,6 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         const response = await call('/api/crank/data/retention/preview',{payload_days:form.payload_days,attachment_days:form.attachment_days,history_days:form.history_days}), preview:any = await response.json()
         if(!response.ok) return page('Retention refused',`<p class="notice">${esc(preview.error)}</p><a href="/app/data">Back to Data</a>`,{},response.status)
         return page('Retention dry run',retentionPreview(preview))
-      }
-      if (url.pathname.startsWith('/app/import/')) {
-        requireOwner(actor)
-        try {
-          if (url.pathname === '/app/import/preview') return page('Import preview',previewView(await uploadAndPlan(call,form.source ?? '')))
-          if (url.pathname === '/app/import/apply') { const done = await applyReviewed(call,form.planId ?? '',form.reviewedFingerprint ?? ''); return page('Import applied',appliedView(done.report)) }
-          if (url.pathname === '/app/import/undo') { await undoPlan(call,form.planId ?? ''); return redirect('/app/import') }
-          if (url.pathname === '/app/import/settings') { const r = await call('/api/operator/import-settings',{enabled:form.enabled==='true'}); if(!r.ok) throw new DoorRefusal(r.status,await r.json()); return redirect('/app/import') }
-        } catch (error) {
-          if (!(error instanceof DoorRefusal)) throw error
-          return page('Import refused',refusalView(error.body),{},error.status)
-        }
       }
       const preview = /^\/app\/workflows\/([^/]+)\/preview$/.exec(url.pathname)
       if (preview) {

@@ -1,4 +1,29 @@
-# Move n8n workflows into Crank
+# Move workflows into Crank
+
+## Zapier Team and Enterprise
+
+In Zapier, open **Settings → Security and data → Download my Zap workflows**
+and save the JSON. Account owners and super admins can also choose **Download
+private and shared Zap workflows**. Remove credentials and private webhook URLs
+before uploading. [Zapier workflow export instructions](https://help.zapier.com/hc/en-us/articles/8496308481933-Import-and-export-Zap-workflows-in-your-Team-or-Enterprise-account).
+
+As a Crank owner, open **Move in → Move from Zapier**, select the downloaded
+JSON, and choose **Plan Zapier import**. Review mapped Zaps and manual conversions,
+then approve the plan. Crank reads the classic Zap export's `zaps` list and
+ID-keyed `nodes` (up to 20 Zaps and 128 KiB per upload). A supported Zap starts
+with **Catch Hook** and sends a JSON **POST** to a static public HTTP or HTTPS URL
+without credentials or query parameters. The body can contain literals and whole references to
+top-level fields in the incoming JSON. Crank gives blank titles a name based on
+the Zap ID, collapses identical repeats, and reports conflicting IDs. Other
+graphs, app account bindings and advanced request settings need manual
+conversion and are identified in the review.
+
+Open each inactive draft in **Workflows**, review and test it, then explicitly
+publish and use Crank's new webhook address when switching the sender. Reusing
+the same export creates zero new drafts. **Import history → Undo unused import**
+removes drafts that still match the imported version and have no recorded use.
+
+## n8n
 
 Crank supports a deliberately narrow n8n JSON export: a POST Webhook connected
 directly to one HTTP Request that forwards the complete incoming JSON body.
