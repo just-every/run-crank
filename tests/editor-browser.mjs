@@ -230,8 +230,9 @@ try {
   await add('Map fields','Start of workflow');await nameStep('Payment fields');
   const mappingUrl=page.url();
   await currentSettings().getByRole('link',{name:'Save a trigger sample',exact:true}).click();
-  await page.getByLabel('Sample JSON',{exact:true}).fill(JSON.stringify({input:payment}));
-  await page.getByRole('button',{name:'Save sample',exact:true}).click();
+  const saveSample=page.locator('form').filter({has:page.getByRole('button',{name:'Save sample',exact:true})});
+  await saveSample.locator('textarea[name="sample"]').fill(JSON.stringify({input:payment}));
+  await saveSample.getByRole('button',{name:'Save sample',exact:true}).click();
   await expect(page.getByText('Selected: manual sample',{exact:true})).toBeVisible();
   await page.goto(mappingUrl);
   const moneyForm=await newFieldForm();
@@ -272,7 +273,7 @@ try {
   await shot('payment-preview');
   const unsavedPreview=page.locator('details').filter({has:page.locator('summary').filter({hasText:/^Preview without saving$/})});
   await open(unsavedPreview);
-  await unsavedPreview.getByLabel('Manual sample JSON',{exact:true}).fill(JSON.stringify({input:{...payment,amount:'48004.5',metadata:{po:'PO-42'}}}));
+  await unsavedPreview.locator('textarea[name="sample"]').fill(JSON.stringify({input:{...payment,amount:'48004.5',metadata:{po:'PO-42'}}}));
   await unsavedPreview.getByRole('button',{name:'Run preview',exact:true}).click();
   await expect(preview.locator('pre')).toContainText('PO-42');
   assert.deepEqual(JSON.parse(await preview.locator('pre').textContent()),{...expected,amount_usd:480.04,po:'PO-42'});
@@ -282,7 +283,7 @@ try {
   await page.getByRole('button',{name:'Publish',exact:true}).click();
   await page.waitForURL(paymentBase);
   await page.locator('.run-menu > summary').click();
-  await page.getByLabel('Run input (JSON object)',{exact:true}).fill(JSON.stringify(payment));
+  await page.locator('.run-menu textarea[name="input"]').fill(JSON.stringify(payment));
   await page.getByRole('button',{name:'Start run',exact:true}).click();
   await page.waitForURL(/\/app\/workflow-runs\//);
   await h.tick(Date.now()+2000);await page.reload();
