@@ -8,14 +8,24 @@ import { auditStatement } from '../ops/audit'
 import { openText, sealText, targetFor } from '../ops/payload-seal'
 import { workflowScope } from '../team/policy'
 import { parseInbound, rawBody } from '../triggers/inbound'
+import { PollFailure, readFeedItems } from '../triggers/poll'
 import { StepError } from '../engine/errors'
 import { pendingRestore } from './restore'
 import { getWorkflow } from './store'
 import { canReadPayload, runDetail } from './runs'
 
 type SampleRow = { id: string; workflow_id: string; step_path: string; source: string; source_id: string | null; source_time: string | null; payload_json: string; selected: number; created_at: string; schema_digest: string | null }
-const sourceLabel = (row: Pick<SampleRow, 'source' | 'source_id' | 'id' | 'step_path'>) => row.source === 'manual' ? 'manual sample' : row.source === 'schema' ? 'schema sample · not tested' : row.source === 'history' ? `${row.id.startsWith('test-sample:') ? 'action response from test' : 'history'} run ${row.source_id}${row.step_path === 'trigger' ? '' : ` · step ${row.step_path}`}` : `webhook sample ${row.id}`
-const provenance = (row: SampleRow) => ({ id: row.id, step_path: row.step_path, source: row.source, source_id: row.source_id, source_time: row.source_time, label: sourceLabel(row), tested: false })
+function sourceLabel(row: SampleRow, payload: unknown) {
+  if (row.source === 'feed') {
+    const feed = isObject(payload) && isObject(payload.feed) ? payload.feed : {}
+    return `feed item ${row.source_id}${typeof feed.url === 'string' ? ` from ${feed.url}` : ''}`
+  }
+  if (row.source === 'manual') return 'manual sample'
+  if (row.source === 'schema') return 'schema sample · not tested'
+  if (row.source === 'history') return `${row.id.startsWith('test-sample:') ? 'action response from test' : 'history'} run ${row.source_id}${row.step_path === 'trigger' ? '' : ` · step ${row.step_path}`}`
+  return `webhook sample ${row.id}`
+}
+const provenance = (row: SampleRow, payload?: unknown) => ({ id: row.id, step_path: row.step_path, source: row.source, source_id: row.source_id, source_time: row.source_time, label: sourceLabel(row, payload), tested: false })
 function readScope(actor: Actor, workflowId: string) {
   workflowScope(actor, workflowId)
   requireValue(canReadPayload(actor, workflowId), 'Your role cannot read sample payloads', 403)
@@ -28,7 +38,7 @@ async function editable(env: CrankEnv, actor: Actor, workflowId: string) {
 }
 async function present(env: CrankEnv, row: SampleRow) {
   const payload = JSON.parse((await openText(env, row.workflow_id, row.payload_json, 'display'))!)
-  return { id: row.id, step_path: row.step_path, source: row.source, source_id: row.source_id, source_time: row.source_time, label: sourceLabel(row), selected: !!row.selected, created_at: row.created_at, tested: false, payload }
+  return { ...provenance(row, payload), selected: !!row.selected, created_at: row.created_at, payload }
 }
 export async function readSamples(env: CrankEnv, actor: Actor, workflowId: string) {
   readScope(actor, workflowId)
@@ -36,6 +46,53 @@ export async function readSamples(env: CrankEnv, actor: Actor, workflowId: strin
   const rows = (await stmt(env, 'SELECT * FROM crank_workflow_samples WHERE workflow_id=? ORDER BY created_at DESC,id DESC LIMIT 100', workflowId).all<SampleRow>()).results
   return { samples: await Promise.all(rows.map(row => present(env, row))), warnings: await sampleWarnings(env, actor, workflowId, JSON.parse(workflow.draft_json)) }
 }
+
+const MAX_FEED_SAMPLES = 10
+const MAX_SAMPLE_SIZE = 256 * 1024
+const feedSampleSchema = (graph: Graph) => digest(canonical([graph.trigger.type, graph.trigger.urls ?? []]))
+function timeOf(time: string | null) {
+  const parsed = Date.parse(time ?? '')
+  return Number.isFinite(parsed) ? parsed : Number.MIN_SAFE_INTEGER
+}
+
+export async function refreshFeedSamples(env: CrankEnv, actor: Actor, workflowId: string) {
+  const workflow = await editable(env, actor, workflowId)
+  const graph: Graph = JSON.parse(workflow.draft_json)
+  requireValue(graph.trigger.type === 'feed', 'Choose a draft with a feed trigger', 422)
+  let events
+  try { events = await readFeedItems(env, graph.trigger.urls as string[]) }
+  catch (error) {
+    if (error instanceof PollFailure) throw new CrankError(502, error.message)
+    throw error
+  }
+
+  const schema = await feedSampleSchema(graph)
+  const target = await targetFor(env, workflowId), fetched = now()
+  const jobs: D1PreparedStatement[] = [], seen = new Set<string>()
+  let oversized = 0
+  events.sort((a, b) => timeOf(b.sourceTime) - timeOf(a.sourceTime))
+  for (const { key, payload, sourceTime } of events) {
+    if (seen.has(key)) continue
+    seen.add(key)
+    const text = canonical(payload)
+    if (text.length > MAX_SAMPLE_SIZE) { oversized++; continue }
+    const sampleId = 'feed-sample:' + await digest(canonical([workflowId, schema, text]))
+    jobs.push(stmt(env, `INSERT INTO crank_workflow_samples(id,workflow_id,step_path,source,source_id,source_time,payload_json,created_by,created_at,schema_digest)
+      SELECT ?,?,'trigger','feed',?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM crank_workflows WHERE id=? AND draft_json=? AND owner_id=?)
+      ON CONFLICT(id) DO UPDATE SET id=excluded.id RETURNING *`, sampleId, workflowId, payload.id || payload.key,
+      sourceTime, await sealText(target, text), actor.id, fetched, schema, workflowId, workflow.draft_json, workflow.owner_id))
+    if (jobs.length === MAX_FEED_SAMPLES) break
+  }
+  if (!jobs.length) {
+    await guardedBatch(env, actor, 'prepare', [])
+    return { samples: [], oversized }
+  }
+  const results = await guardedBatch(env, actor, 'prepare', jobs)
+  const rows = results.flatMap(result => result.results as SampleRow[])
+  requireValue(rows.length === jobs.length, 'The draft changed. Load feed items again.', 409)
+  return { samples: await Promise.all(rows.map(row => present(env, row))), oversized }
+}
+
 export async function saveSample(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>) {
   const workflow = await editable(env, actor, workflowId), source = String(input.source ?? 'manual'), step = String(input.step_path ?? 'trigger')
   requireValue(['manual','history','schema'].includes(source), 'Choose manual, history or schema sample')
@@ -60,7 +117,7 @@ export async function saveSample(env: CrankEnv, actor: Actor, workflowId: string
     sourceId = run.id
   }
   requireValue(step === 'trigger' ? isObject(payload) : payload !== undefined, step === 'trigger' ? 'The trigger sample must be a JSON object' : 'Give a JSON sample output', 422)
-  requireValue(canonical(payload).length <= 256 * 1024, 'The sample is too large', 413)
+  requireValue(canonical(payload).length <= MAX_SAMPLE_SIZE, 'The sample is too large', 413)
   const sampleId = id(), at = now(), target = await targetFor(env, workflowId)
   const historyGuard = 'sample-history:' + sampleId
   await guardedBatch(env, actor, 'prepare', [
@@ -93,10 +150,14 @@ export async function sampleAction(env: CrankEnv, actor: Actor, workflowId: stri
       deletion.push(stmt(env, 'INSERT INTO crank_authority_guards(id,ok) SELECT ?,CASE WHEN NOT '+held+' THEN 1 ELSE 0 END', holdGuard, workflowId, payload, payload))
       deletion.push(stmt(env, 'DELETE FROM crank_workflow_samples WHERE id=? AND workflow_id=?', sample.id, workflowId), ...await store.erasureStatements('crank_workflow_samples', { id: sample.id }), ...await store.invalidateTransfersStatements(), auditStatement(env, actor.id, 'workflow.sample.delete', 'workflow', workflowId, {sample_id:sample.id}), stmt(env, 'DELETE FROM crank_authority_guards WHERE id=?', holdGuard))
     }
-    await guardedBatch(env, actor, 'prepare', action === 'delete' ? deletion : [
-      stmt(env, 'UPDATE crank_workflow_samples SET selected=0 WHERE workflow_id=? AND step_path=?', workflowId, sample.step_path),
-      stmt(env, 'UPDATE crank_workflow_samples SET selected=1 WHERE id=? AND workflow_id=?', sample.id, workflowId),
-    ])
+    if (action === 'delete') await guardedBatch(env, actor, 'prepare', deletion)
+    else {
+      const [, selection] = await guardedBatch(env, actor, 'prepare', [
+        stmt(env, 'UPDATE crank_workflow_samples SET selected=0 WHERE workflow_id=? AND step_path=? AND EXISTS(SELECT 1 FROM crank_workflow_samples WHERE id=? AND workflow_id=?)', workflowId, sample.step_path, sample.id, workflowId),
+        stmt(env, 'UPDATE crank_workflow_samples SET selected=1 WHERE id=? AND workflow_id=? RETURNING id', sample.id, workflowId),
+      ])
+      requireValue(selection.results.length, 'Sample not found', 404)
+    }
   }
   return readSamples(env, actor, workflowId)
 }
@@ -108,7 +169,8 @@ export async function previewSample(env: CrankEnv, actor: Actor, workflowId: str
   }
   const row = await stmt(env, `SELECT * FROM crank_workflow_samples WHERE workflow_id=? AND step_path='trigger' AND ${input.sample_id ? 'id=?' : 'selected=1'}`, workflowId, ...(input.sample_id ? [input.sample_id] : [])).first<SampleRow>()
   requireValue(row, 'Select a trigger sample first', 422)
-  return { payload: JSON.parse((await openText(env, workflowId, row.payload_json))!), source: provenance(row) }
+  const payload = JSON.parse((await openText(env, workflowId, row.payload_json))!)
+  return { payload, source: provenance(row, payload) }
 }
 /** Saved outputs are preview data only. They never execute the sampled step. */
 export async function previewStepSamples(env: CrankEnv, actor: Actor, workflowId: string) {
@@ -141,7 +203,9 @@ export async function sampleWarnings(env: CrankEnv, actor: Actor, workflowId: st
     for (const reference of references) if (reference.startsWith('trigger.')) expected.add(reference.slice('trigger.'.length))
     const missing = [...expected].filter(field => !lookup(payload, field).found).sort()
     if (missing.length) warnings.push(`Stale sample: missing fields ${missing.join(', ')}`)
-    if (row.schema_digest !== await sampleSchema(env, graph, 'trigger')) warnings.push('Stale trigger sample: connector schema changed; reload the sample')
+    if (row.source === 'feed') {
+      if (row.schema_digest !== await feedSampleSchema(graph)) warnings.push('Stale feed sample: feed sources changed; refresh and select a sample')
+    } else if (row.schema_digest !== await sampleSchema(env, graph, 'trigger')) warnings.push('Stale trigger sample: connector schema changed; reload the sample')
     if (row.source === 'schema') warnings.push('Trigger relies on a schema sample; not tested')
   } else warnings.push('Trigger relies on a schema sample; not tested')
   const stepSamples = (await stmt(env, "SELECT * FROM crank_workflow_samples WHERE workflow_id=? AND step_path!='trigger' AND selected=1", workflowId).all<SampleRow>()).results

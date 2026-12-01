@@ -1,7 +1,7 @@
 import { watchedFields, saveWatchedFields } from '../triggers/watched-fields'
 import { createEmailAlias, emailState, revokeEmailAlias } from '../triggers/email'
 import { digestApi } from '../engine/steps/digest'
-import { readSamples, saveSample, sampleAction, listenForSample, sampleWarnings } from './samples'
+import { readSamples, saveSample, sampleAction, listenForSample, refreshFeedSamples, sampleWarnings } from './samples'
 import { consentRegulatedOperation, readRegulatedOperations } from '../providers/regulated-authority'
 import { tableApi } from '../tables/api'
 import { previewReconciliation, reconcileEffect } from './reconciliation'
@@ -206,8 +206,9 @@ export async function workflowApi(request: Request, env: CrankEnv): Promise<Resp
     if (path === '/api/crank/reports/obligations') return json(await createObligation(env, actor, input), 201)
     if ((m = match(path, /^\/api\/crank\/reports\/obligations\/([^/]+)\/verify$/))) return json(await verifyObligation(env, actor, m[0], input))
     if ((m = match(path, /^\/api\/crank\/workflows\/([^/]+)\/trigger\/fields$/))) return json(await saveWatchedFields(env, actor, m[0], input))
-    if ((m = match(path, /^\/api\/crank\/workflows\/([^/]+)\/samples(?:\/(listen|select|delete|fields))?$/))) {
+    if ((m = match(path, /^\/api\/crank\/workflows\/([^/]+)\/samples(?:\/(listen|select|delete|fields|refresh-feed))?$/))) {
       if (m[1] === 'listen') return json(await listenForSample(env, actor, m[0]), 201)
+      if (m[1] === 'refresh-feed') return json(await refreshFeedSamples(env, actor, m[0]))
       return json(m[1] ? await sampleAction(env, actor, m[0], m[1], input) : await saveSample(env, actor, m[0], input), m[1] ? 200 : 201)
     }
     if (path === '/api/crank/workflows') return json(await createWorkflow(env, actor, input, request.headers.get('Idempotency-Key')), 201)

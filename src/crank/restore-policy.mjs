@@ -159,7 +159,8 @@ export async function validateRestore({ read }) {
   }
   const workflows = new Map((await rows('crank_workflows')).map(row => [row.id, row]));
   for (const sample of await rows('crank_workflow_samples')) {
-    if (!workflows.has(sample.workflow_id) || !['manual','webhook','history','schema'].includes(sample.source) || sample.source === 'history' && !(await rows('crank_wf_runs')).some(run => run.id === sample.source_id && run.workflow_id === sample.workflow_id)) return false;
+    if (!workflows.has(sample.workflow_id) || !['manual','webhook','history','schema','feed'].includes(sample.source) || sample.source === 'history' && !(await rows('crank_wf_runs')).some(run => run.id === sample.source_id && run.workflow_id === sample.workflow_id)) return false;
+    if (sample.source === 'feed' && (sample.step_path !== 'trigger' || !sample.source_id)) return false;
     try { JSON.parse(sample.payload_json); JSON.parse(sample.uploads_json); } catch { return false; }
   }
   for (const fields of await rows('crank_sample_fields')) if (!workflows.has(fields.workflow_id) || !Array.isArray(JSON.parse(fields.fields_json))) return false;
