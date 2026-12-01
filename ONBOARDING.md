@@ -15,7 +15,7 @@ to restore a portable `.rer` archive. See [Backup, restore and erasure](docs/BAC
 
 ## Edition-owned inputs
 
-Crank owns:
+Crank keeps its setup inputs in these files.
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;

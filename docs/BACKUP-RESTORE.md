@@ -111,7 +111,7 @@ use the command if it refuses the size.
 
 For a larger archive, keep this shell open so both sets of commands use the
 same private directory. Start at the source checkout with the app stopped and
-all of your source changes committed:
+all of your source changes committed.
 
 ```sh
 backup_dir=$(mktemp -d "$HOME/crank-backup.XXXXXX") &&
@@ -122,7 +122,8 @@ backup_dir=$(mktemp -d "$HOME/crank-backup.XXXXXX") &&
 ```
 
 After the backup succeeds, choose an unused path for the receiving checkout
-and replace the example owner email. Keep the source checkout stopped:
+and replace the example owner email. Leave the source checkout stopped while
+you restore.
 
 ```sh
 (cd "$backup_dir" && shasum -a 256 -c SHA256SUMS) &&
