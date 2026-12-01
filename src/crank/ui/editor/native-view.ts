@@ -3,6 +3,7 @@ import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { DEFAULT_SUMMARY_SOURCE, destinations, EDIT_OPERATORS, emailMappingText, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
+import { intakeFields, type IntakeField } from '../../tables/intake-schema'
 
 export interface EditFeedback { form: Record<string,string>; field: string; message: string }
 export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback }
@@ -100,4 +101,22 @@ export function nativeSettings(ctx: NativeContext, step: Step | null) {
   const move=builder(ctx,'move',{step:step.id})
   settings+=`<details><summary>Order and connections</summary>${move.form(move.select('after','Connect after',positionOf(ctx.graph,step.id),destinations(ctx.graph,step.id)),'Connect step')}<div class="native-actions">${builder(ctx,'up',{step:step.id}).form('','Move earlier')}${builder(ctx,'down',{step:step.id}).form('','Move later')}</div>${builder(ctx,'remove',{step:step.id}).form('<p>Remove this step and any routes it contains from the draft.</p>','Remove step',true)}</details>`
   return `<section class="inspector-block native-settings" id="native-settings"><h3>Step settings</h3><p>Saved changes do not run or change a published version.</p>${settings}</section>`
+}
+
+export function nativeIntakeSettings(ctx: NativeContext) {
+  if (!nativeGraph(ctx.graph)) return ''
+  const enabled = ctx.graph.trigger.type === 'intake_form'
+  const fields = enabled ? intakeFields(ctx.graph.trigger.fields) : []
+  const row = (field?: IntakeField) => {
+    const identity = { key: field?.name ?? '' }, editor = builder(ctx, 'intake-field', identity)
+    return `<details${ctx.feedback?.form.key === identity.key ? ' open' : ''}><summary>${esc(field?.label ?? (enabled ? 'Add form field' : 'Use an intake form'))}</summary>
+      ${editor.form(editor.input('field_name','Field name',field?.name ?? '','maxlength="40" required') +
+        editor.input('label','Question label',field?.label ?? '','maxlength="80" required') +
+        editor.select('type','Answer type',field?.type ?? 'text',options({text:'Text',number:'Number',boolean:'Yes or no'})) +
+        editor.select('required','Answer required',field?.required ?? true,options({true:'Required',false:'Optional'})),field ? 'Save form field' : 'Add form field')}
+      ${field && fields.length > 1 ? builder(ctx,'remove-intake-field',identity).form('','Remove form field',true) : ''}</details>`
+  }
+  return `<section class="inspector-block native-settings"><h3>Intake form fields</h3>
+    <p>${enabled ? 'Map these answers from Named source field in your steps.' : 'Add a question to start this workflow from an intake form.'}</p>
+    ${fields.map(row).join('')}${row()}${enabled ? '<p>Publish this workflow, then choose who can submit in <a href="/app/intake-forms">Intake forms</a>.</p>' : ''}</section>`
 }

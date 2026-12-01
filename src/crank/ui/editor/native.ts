@@ -3,6 +3,7 @@ import { SUMMARIZER } from '../../engine/steps/ai'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
+import { intakeFields } from '../../tables/intake-schema'
 
 export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', 'ai.summarize': 'Summarize', respond: 'Respond', 'email.send': 'Send Email' } as const
 export const DEFAULT_SUMMARY_SOURCE = 'trigger.input.text'
@@ -25,7 +26,7 @@ export function locations(graph: Graph): Location[] {
   ])
   return walk(graph.steps)
 }
-export const nativeGraph = (graph: Graph) => graph.trigger.type === 'manual' && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
+export const nativeGraph = (graph: Graph) => ['manual','intake_form'].includes(graph.trigger.type) && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
 
 type Kind = 'text' | 'number' | 'boolean' | 'null' | 'object' | 'list'
 export interface NamedField { ref: string; label: string; kind: Kind }
@@ -64,7 +65,10 @@ export function namedFields(graph: Graph, target: string): NamedField[] {
     }
     return false
   }
-  walk(graph.steps, [{ref:'run.id',label:'Run · identifier',kind:'text'}])
+  const triggerFields: NamedField[] = graph.trigger.type === 'intake_form' ? intakeFields(graph.trigger.fields).map(field => ({
+    ref: 'trigger.input.' + field.name, label: 'Intake form · ' + field.label, kind: field.type,
+  })) : []
+  walk(graph.steps, [{ref:'run.id',label:'Run · identifier',kind:'text'}, ...triggerFields])
   return found
 }
 export function destinations(graph: Graph, exclude?: string) {
@@ -138,12 +142,13 @@ function links(graph: Graph) {
       if (Array.isArray(value)) { value.forEach(check); return }
       if (isObject(value) && '$literal' in value) return
       const ref = reference(value)
-      if (ref?.startsWith('steps.') && !available.has(ref)) fail('after', 'This change disconnects a field used by ' + String(step.name ?? step.type) + '. Reconnect its mapping first.')
+      const isNamed = (field: string) => field.startsWith('steps.') || graph.trigger.type === 'intake_form' && field.startsWith('trigger.input.')
+      if (ref && isNamed(ref) && !available.has(ref)) fail('after', 'This change disconnects a field used by ' + String(step.name ?? step.type) + '. Reconnect its mapping first.')
       if (isObject(value)) {
-        if (typeof value.field === 'string' && value.field.startsWith('steps.') && !available.has(value.field)) fail('after','This change disconnects a condition in ' + String(step.name ?? step.type) + '.')
+        if (typeof value.field === 'string' && isNamed(value.field) && !available.has(value.field)) fail('after','This change disconnects a condition in ' + String(step.name ?? step.type) + '.')
         Object.values(value).forEach(check)
       }
-      if (typeof value === 'string') for (const match of value.matchAll(/\{\{\s*(steps\.[\w.\-[\]]+)\s*\}\}/g)) if (!available.has(match[1])) fail('after', 'This change disconnects a mapped field. Reconnect it first.')
+      if (typeof value === 'string') for (const match of value.matchAll(/\{\{\s*([\w.\-[\]]+)\s*\}\}/g)) if (isNamed(match[1]) && !available.has(match[1])) fail('after', 'This change disconnects a mapped field. Reconnect it first.')
     }
     check(step.input)
     check(step.when)
@@ -185,11 +190,21 @@ function editEmail(step: Step, form: Record<string, string>) {
 
 /** Edits build a new graph only. The caller saves via the authorized draft API. */
 export function editNative(source: Graph, form: Record<string,string>): {graph: Graph; selected: string} {
-  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows with native map, filter, paths, delay, summarize, respond and email steps.')
+  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual and intake workflows with native map, filter, paths, delay, summarize, respond and email steps.')
   const graph = structuredClone(source), operation = form.operation
   const location = locations(graph).find(l => l.step.id === form.step)
   let selected = form.step ?? 'trigger'
-  if (operation === 'add') {
+  if (operation === 'intake-field' || operation === 'remove-intake-field') {
+    const fields = graph.trigger.type === 'intake_form' ? intakeFields(graph.trigger.fields) : []
+    const index = fields.findIndex(field => field.name === form.key)
+    if (form.key && index < 0) return fail('operation', 'Choose a current intake field.')
+    const next = fields.filter((_, i) => i !== index)
+    if (operation === 'intake-field') next.splice(index < 0 ? next.length : index, 0, {
+      name: form.field_name?.trim(), label: form.label?.trim(), type: form.type as typeof fields[number]['type'], required: form.required === 'true',
+    })
+    try { graph.trigger = { type: 'intake_form', fields: intakeFields(next) } }
+    catch (error) { return fail('operation', (error as Error).message) }
+  } else if (operation === 'add') {
     if (!Object.hasOwn(NATIVE_TYPES,form.type)) return fail('type','Choose a native step type.')
     const type = form.type as NativeType, step:Step = {id:generated(),type,name:NATIVE_TYPES[type]}
     if (type === 'map') step.input = {}

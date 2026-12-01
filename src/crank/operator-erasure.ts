@@ -36,6 +36,7 @@ export async function eraseOperator(env: CrankEnv, actor: Actor, operatorId: str
     stmt(env, 'UPDATE crank_agent_scope_grants SET active=0,sponsor=?,updated_by=? WHERE sponsor=?', label, label, person.id),
     stmt(env, 'UPDATE crank_agent_scope_grants SET updated_by=? WHERE updated_by=?', label, person.id),
     stmt(env,'DELETE FROM crank_sample_listeners WHERE created_by=?',person.id),
+    stmt(env,'DELETE FROM crank_intake_members WHERE operator_id=?',person.id),
     stmt(env,'DELETE FROM crank_mcp_clients WHERE owner_id=?',person.id),
     stmt(env,'DELETE FROM crank_service_accounts WHERE owner_id=?',person.id),
     ...ATTRIBUTION.map(([table, column]) => stmt(env, `UPDATE ${table} SET ${column}=? WHERE ${column}=?`, label, person.id)),

@@ -14,8 +14,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {harness,freePort} from './harness.mjs';
-import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled,fakeSecret} from './kit.mjs';
-import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled,fakeEdge,jsonResponse} from './kit.mjs';
+import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled,fakeEdge,fakeSecret,jsonResponse} from './kit.mjs';
 import {restoreJourney} from './restore-journey.mjs';
 import {zapierImportJourney} from './zapier-import-journey.mjs';
 

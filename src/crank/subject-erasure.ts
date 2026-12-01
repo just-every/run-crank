@@ -22,13 +22,17 @@ export async function previewSubject(env: CrankEnv, subject: unknown) {
   const value = subject.trim().toLowerCase(), encoded = JSON.stringify(value).slice(1, -1)
   const [continuationRuns, digests, app] = await Promise.all([checkpointSubjects(env, value), subjectDigests(env, value), previewAppSubjects(env, value)])
   const [workflowRuns, flowRuns, pending, unavailable] = await Promise.all([
-    stmt(env, `SELECT r.id,r.workflow_id,r.status,w.status AS workflow_status,CASE WHEN ${HELD_WORKFLOW_RUN} THEN 1 ELSE 0 END AS held FROM crank_wf_runs r JOIN crank_workflows w ON w.id=r.workflow_id
+    stmt(env, `WITH matched AS (SELECT r.id,r.trigger_kind FROM crank_wf_runs r
       WHERE lower(COALESCE(r.business_key,''))=?1 OR (${plain('r.trigger_json')} AND instr(lower(r.trigger_json),?2)>0)
       OR EXISTS(SELECT 1 FROM crank_wf_steps s WHERE s.run_id=r.id AND ((${plain('s.input_json')} AND instr(lower(COALESCE(s.input_json,'')),?2)>0) OR (${plain('s.output_json')} AND instr(lower(COALESCE(s.output_json,'')),?2)>0)))
       OR r.id IN (SELECT value FROM json_each(?3))
       OR EXISTS(SELECT 1 FROM crank_blind_index b,json_each(?4) d WHERE b.run_id=r.id AND b.key_id=json_extract(d.value,'$.key_id') AND b.digest=json_extract(d.value,'$.digest'))
-      OR r.id IN (SELECT value FROM json_each(?5))
-      ORDER BY r.received_at,r.id`, value, encoded, JSON.stringify(continuationRuns), JSON.stringify(digests), JSON.stringify(app.run_ids)).all<{ id: string; workflow_id: string; status: string; workflow_status: string; held: number }>(),
+      OR r.id IN (SELECT value FROM json_each(?5)))
+      SELECT r.id,r.workflow_id,r.status,w.status AS workflow_status,CASE WHEN ${HELD_WORKFLOW_RUN} THEN 1 ELSE 0 END AS held
+      FROM crank_wf_runs r JOIN crank_workflows w ON w.id=r.workflow_id
+      WHERE r.id IN (SELECT id FROM matched) OR r.repair_of IN (SELECT id FROM matched WHERE trigger_kind='intake_form')
+      ORDER BY CASE WHEN r.repair_of IN (SELECT id FROM matched WHERE trigger_kind='intake_form') THEN 0 ELSE 1 END,r.received_at,r.id`,
+      value, encoded, JSON.stringify(continuationRuns), JSON.stringify(digests), JSON.stringify(app.run_ids)).all<{ id: string; workflow_id: string; status: string; workflow_status: string; held: number }>(),
     stmt(env, `SELECT r.id,r.flow_id,r.state,f.status AS flow_status,CASE WHEN ${HELD_FLOW_RUN} THEN 1 ELSE 0 END AS held FROM crank_runs r JOIN crank_flows f ON f.id=r.flow_id
       WHERE lower(r.event_id)=?1 OR instr(lower(r.input_json),?2)>0 ORDER BY r.created_at,r.id`, value, encoded).all<{ id: string; flow_id: string; state: string; flow_status: string; held: number }>(),
     pendingRuns(env),

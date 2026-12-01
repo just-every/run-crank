@@ -56,6 +56,7 @@ import { recurringApi } from '../agents/recurring-api'
 import { recurringPanel, recurringTaskView } from './recurring'
 import { authoringCreateView, authoringInput, authoringPath, authoringView } from './authoring'
 import { makeMoveInAction, makeMoveInView } from './make-move-in'
+import { browserIntakeValues, intakeApiPath, intakeDetails, intakeList, intakePath, intakeRecord, intakeSubmit } from './intake-forms'
 
 const redirect = (location:string) => new Response(null,{status:303,headers:{location,'cache-control':'no-store'}})
 // A form may name where to return after its action: a path inside the app, nothing else.
@@ -86,6 +87,54 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
     const page = async (title:string,content:string,options:any={},status=200) => {
       const state = options.state ?? await read('/api/crank/state'), waiting = await read('/api/crank/workflow-runs?status=awaiting_approval&limit=100')
       return document(title,content,actor,status,{...options,state:undefined,approvals:state.runs.filter((r:any)=>r.state==='pending').length+waiting.runs.length})
+    }
+    const intake = /^\/app\/intake-forms(?:\/([a-z0-9-]+)(?:\/(submit|publish|records\/([a-z0-9-]+)))?)?$/.exec(url.pathname)
+    if (intake) {
+      const [, formId, action, recordId] = intake
+      const path = formId ? intakePath + '/' + formId : intakePath
+      const apiPath = formId ? intakeApiPath + '/' + formId : intakeApiPath
+      const section = { section: 'Intake forms', crumbs: [['Intake forms', intakePath]] }
+      if (action === 'submit') {
+        const form = await read(apiPath + '/submit')
+        if (request.method === 'GET') return document(form.name, intakeSubmit(form), actor)
+        if (request.method === 'POST') {
+          requireWriteOrigin(request, env, actor)
+          const values = await formValues(request)
+          const response = await call(apiPath + '/submit', {
+            version_id: values.version_id, business_key: values.business_key, fields: browserIntakeValues(form.fields, values),
+          })
+          const result = await response.json() as { duplicate?: boolean; error?: string }
+          if (!response.ok) return document(form.name, intakeSubmit(form, values, result.error ?? 'Submission refused.'), actor, response.status)
+          return document(form.name, `<section class="panel"><h2>${result.duplicate ? 'Already submitted' : 'Submission received'}</h2>
+            <a href="${esc(url.pathname)}">Submit another request</a></section>`, actor)
+        }
+      } else {
+        requireOwner(actor)
+        if (request.method === 'GET' && !action) {
+          const choices = await read(intakeApiPath)
+          if (!formId) return page('Intake forms', intakeList(choices))
+          const form = await read(apiPath), params = new URLSearchParams()
+          const before = url.searchParams.get('before'), key = url.searchParams.get('business_key') ?? ''
+          if (before) params.set('before', before)
+          if (key) params.set('business_key', key)
+          const records = await read(apiPath + '/records?' + params)
+          return page(form.name, intakeDetails(form, choices, records, url.origin, key), section)
+        }
+        if (request.method === 'GET' && recordId) {
+          const [form, record] = await Promise.all([read(apiPath), read(apiPath + '/records/' + recordId)])
+          return page(record.business_key, intakeRecord(form, record), section)
+        }
+        if (request.method === 'POST' && (!formId || action === 'publish')) {
+          requireWriteOrigin(request, env, actor)
+          const values = await formValues(request), [workflow_id, version_id] = (values.workflow ?? '').split('/')
+          const member_ids = Object.keys(values).filter(key => key.startsWith('member_') && values[key] === 'true').map(key => key.slice(7))
+          const response = await call(formId ? apiPath + '/publish' : apiPath, { name: values.name, workflow_id, version_id, member_ids, confirm: values.confirm })
+          const result = await response.json() as { id: string; error?: string }
+          if (!response.ok) return page('Intake form refused', `<p class="notice">${esc(result.error)}</p><a href="${esc(path)}">Return to intake forms</a>`, section, response.status)
+          return redirect(intakePath + '/' + encodeURIComponent(result.id))
+        }
+      }
+      return document('Method not allowed', '<p>Open the intake form page to continue.</p>', actor, 405)
     }
     const editorPage = async (id:string,params:URLSearchParams,preview?:unknown,editFeedback?:EditFeedback,status=200) => {
       const [data,state,waiting] = await Promise.all([workflowData(read,id,params,actor),read('/api/crank/state'),read('/api/crank/workflow-runs?status=awaiting_approval&limit=100')])

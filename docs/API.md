@@ -896,7 +896,7 @@ remain unproved and require Google OAuth and a QuickBooks Online sandbox.
 
 ### Operational workflow tables (partial WORK-007)
 
-Native owner session and same-origin mutation protection are required. These tables hold non-sensitive operational safe integers or lists of up to 1000 safe integers, with at most 100 keyed records per table. General records, customer/financial/health data, strings/objects, intake forms and record-trigger events are not implemented. Data remains until explicit owner erasure.
+Native owner session and same-origin mutation protection are required. These tables hold non-sensitive operational safe integers or lists of up to 1000 safe integers, with at most 100 keyed records per table. The operational state API accepts integers and integer lists. Data remains until explicit owner erasure.
 
 - `POST /api/crank/tables` with `name` and `confirm: "OPERATIONAL_NUMBERS_ONLY"`; `GET /api/crank/tables` lists tables; `GET /api/crank/tables/:id` returns records and a review digest.
 - `POST /api/crank/tables/:id/records` takes a fresh UUIDv4 `operation_id` retained for retries, a lower-case identifier `key`, and `operation`: `upsert` (`value`), `find_or_create` (`value`), `increment` or `decrement` (`by`, default 1), `append` (`value`), `pop_first` or `pop_last`. A matching retry returns the original receipt; changed reuse is refused. Counters return the new number; pops return the removed number or `list empty`. Find-or-create returns `created` or `found` and the exact record snapshot; finding never overwrites the existing value or advances its revision.
@@ -905,6 +905,15 @@ Native owner session and same-origin mutation protection are required. These tab
 - On a paused table, `POST /records/:key/erase` with `confirm: "ERASE"` removes its state and receipts through the erasure journal. Opaque operation/key tombstones remain to prevent recreation and replay. Existing calling-run histories have their separate run erasure controls.
 
 Operational state erasure retains append-only actor/time/opaque record and operation references, with no state values; existing operator erasure governs actor attribution.
+
+### Named-member intake forms (partial WORK-007)
+
+In a workflow’s Trigger settings, add intake fields and map their answers from Named source field. Publish the workflow, then use **Intake forms** to publish a form for that exact version, choose the members who can submit, and copy the submission link. This intake path is for non-sensitive requests.
+
+- Declare the workflow trigger as `{"type":"intake_form","fields":[{"name":"quantity","label":"Quantity","type":"number","required":true}]}`. Declare 1 to 20 distinct field names and use `text`, `number` or `boolean`. The workflow sees answers at `trigger.input.<name>`; omitted optional answers are `null`.
+- A native owner uses `POST /api/crank/intake-forms` with `name`, `workflow_id`, the reviewed `version_id`, 1 to 50 active `member_ids`, and `confirm: "PUBLISH_NON_SENSITIVE"`. `POST /:id/pause` clears receiving access. `POST /:id/publish` uses the same confirmation, version and a freshly chosen audience for that form.
+- A named, signed-in member uses `GET /api/crank/intake-forms/:id/submit` for the published field schema, then posts `version_id`, `business_key` and a `fields` object to the same door. The first valid submission returns 201. Repeating a trimmed, case-sensitive business key returns 200 without changing the stored values. The browser page is at `/app/intake-forms/:id/submit`. Cookie writes require the exact installation origin.
+- The owner can list submissions at `GET /:id/records`, filter by exact `business_key`, and read one at `GET /:id/records/:run_id`. Values follow the workflow’s retention policy and are included in the standard workspace archive. Pause the workflow and finish or cancel the run before using `POST /:id/records/:run_id/erase` with `confirm: "ERASE"`. Erasure removes the record with its run history and permanently fences that key. Restore keeps records available to the owner and leaves forms inactive until the owner publishes the workflow and reviews the form’s receiving access again.
 
 ### Native financial effect recovery
 

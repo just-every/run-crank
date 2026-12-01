@@ -256,9 +256,20 @@ execution authority. Runtime input/output/trace stays in the ordinary calling
 run's DATA-003 custody and DATA-002 erasure. Published component references and
 definition digests are checked during staging before an archive commits.
 
-Operational tables, records, mutation receipts and value-free replay fences are portable. Tables and old operation receipts normalize inactive. The receiving native owner reviews the complete table digest and explicitly adopts it; ordinary workflow publication is still required, and an imported operation receipt never authorizes replay. Paused record erasure uses the shared journal so later journals block old records. Only non-sensitive integer/list state is supported; general record/form custody remains unimplemented.
+Operational tables, records, mutation receipts and value-free replay fences are portable. Tables and old operation receipts normalize inactive. The receiving native owner reviews the complete table digest and explicitly adopts it; ordinary workflow publication is still required, and an imported operation receipt never authorizes replay. Paused record erasure uses the shared journal so later journals block old records. Operational tables hold non-sensitive integer and list state.
 
 Operational state erasure retains append-only actor/time/opaque record and operation references, with no state values; existing operator erasure governs actor attribution.
+
+Named intake forms and their submission records are portable. Answers live in
+the corresponding run payload and follow its retention and erasure rules.
+Members’ receiving grants stay local. On restore, the owner can inspect or erase
+retained submissions while the form is inactive. Receiving again requires
+publishing the adopted workflow and expressly selecting the form’s members.
+The owner’s choice to resume a retained run at workflow publication leaves the
+form inactive and uses the original workflow version. A subject erasure that
+matches an intake submission includes its linked repair runs in the preview.
+An erased submission’s event digest prevents the same key from creating a new
+run, including after the form is published again.
 
 Independent invoice obligations use the existing sealed run input, output,
 reconciliation trace and approval proposal and decision records. The complete

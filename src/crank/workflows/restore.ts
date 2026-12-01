@@ -2,6 +2,7 @@ import { canonical, digest, now, requireValue, stmt, type Actor, type CrankEnv }
 import { auditStatement } from '../ops/audit'
 import { isObject } from '../engine/values'
 import { validateGraph } from '../engine/graph'
+import { CONTINUE_RESTORED_INTAKE } from '../engine/types'
 import type { WorkflowRow } from '../triggers/admission'
 import { RESTORED_OWNER } from '../restore-policy.mjs'
 
@@ -47,8 +48,12 @@ export async function adoptionStatements(env: CrankEnv, actor: Actor, workflow: 
   for (const run of review.runs) {
     const resume = choices[run.id] === 'resume', prior = JSON.parse(run.error_json)
     const state = resume ? (['waiting', 'awaiting_approval'].includes(prior.previous_status) ? prior.previous_status : 'queued') : 'cancelled'
-    statements.push(stmt(env, `UPDATE crank_wf_runs SET status=?,error_json=?,continuation_authority=?,finished_at=?,grant_id=NULL WHERE id=? AND status='paused' AND error_json=?`,
-      state, resume && prior.previous_error ? JSON.stringify(prior.previous_error) : null, resume ? 2 : 0, resume ? null : at, run.id, run.error_json))
+    // A resume choice authorizes only this retained intake run. Its form stays inactive.
+    const continuation = resume ? `2 | CASE WHEN EXISTS(SELECT 1 FROM crank_wf_runs original
+      WHERE original.id=COALESCE(crank_wf_runs.repair_of,crank_wf_runs.id) AND original.trigger_kind='intake_form')
+      THEN ${CONTINUE_RESTORED_INTAKE} ELSE 0 END` : '0'
+    statements.push(stmt(env, `UPDATE crank_wf_runs SET status=?,error_json=?,continuation_authority=${continuation},finished_at=?,grant_id=NULL WHERE id=? AND status='paused' AND error_json=?`,
+      state, resume && prior.previous_error ? JSON.stringify(prior.previous_error) : null, resume ? null : at, run.id, run.error_json))
     if (!resume) statements.push(
       stmt(env, `UPDATE crank_waits SET resolved_at=?,resolution_json='{"cancelled":true}',decided_by=? WHERE run_id=? AND resolved_at IS NULL`, at, actor.id, run.id),
       stmt(env, 'DELETE FROM crank_queue_items WHERE run_id=? AND released_at IS NULL', run.id))

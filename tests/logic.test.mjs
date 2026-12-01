@@ -14,6 +14,7 @@ import { digestJourney } from './digest-journey.mjs';
 test('WORK-010: durable named digest releases survive concurrency, Chicago DST and inactive restore', digestJourney);
 
 import { tableStateJourney } from './table-state-journey.mjs';
+import { intakeFormsJourney, intakeRestoreContinuation, intakeSubjectErasure } from './intake-forms-journey.mjs';
 import { subflowsJourney } from './subflows-journey.mjs';
 import { collectJourney } from './collect-journey.mjs';
 import { runNoticesJourney } from './run-notices-journey.mjs';
@@ -443,3 +444,6 @@ test('WORK-009: typed native questions survive restart, answer once and preserve
 test('WORK-006: callers pin typed pure and native graph children, independently upgrade, roll back and restore inactive', async () => { await subflowsJourney(); });
 
 test('WORK-007: owner-only operational tables serialize ten runs and list pops with receipts and inactive erasure-safe restore', async () => { await tableStateJourney(); });
+test('WORK-007: named intake validates and maps one run per key, restores inactive and erases the submission', intakeFormsJourney);
+test('WORK-007: a receiving owner can resume one restored intake run while the form stays inactive', intakeRestoreContinuation);
+test('WORK-007: subject erasure removes intake repairs and their source and keeps the key fenced', intakeSubjectErasure);

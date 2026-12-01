@@ -215,6 +215,8 @@ export async function startRun(env: CrankEnv, actor: Actor, workflowId: string, 
   workflowScope(actor, workflowId)
   const workflow = await getWorkflow(env, workflowId)
   requireValue(workflow.status === 'published' && workflow.published_version_id, 'Publish (and resume) the workflow before starting a run', 409)
+  const version = await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE id=?', workflow.published_version_id).first<{graph_json: string}>()
+  requireValue(version && JSON.parse(version.graph_json).trigger.type !== 'intake_form', 'Submit the published intake form to start this workflow', 409)
   await versionConnectionScope(env, actor, workflow.published_version_id)
   const event = { key: 'manual:' + crypto.randomUUID(), payload: { input: input.input ?? {} }, businessKey: typeof input.business_key === 'string' ? input.business_key.slice(0, 200) : null }
   try {
