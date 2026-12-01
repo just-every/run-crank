@@ -4288,7 +4288,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "8c850becf41e96028b232e6b04f4df82402b71c150507067d1feaa61ef6e07f7",
+      "sha256": "01b885ff6ec62234e234c4dcab4d3b9abac0e9f40860349c9550391b714f85f8",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4312,7 +4312,7 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "78a7e3c41c4ff0af883410184d3f87ec0ed11dd5ddb6d6a55a52ab73f270aeaf",
+      "sha256": "747213c9f5b99d699fba8e1a7a0fe33e796650b2bc15707c77cd9c3a3762f98e",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {

@@ -160,7 +160,7 @@ export function makeRouterPreviewView(plan:any, importSource:string) {
 export function appliedView(report:any, source = 'n8n') {
   const records = source === 'workato' ? 'Workato assets' : 'source workflows'
   const c = report.counts
-  return `<section class="panel"><h2>Import applied</h2><p class="notice">${report.ok?`Reconciled: ${esc(c.sourceRecords)} ${records}; ${esc(c.nativeTargets)} native drafts verified.${c.explained?` Mapping explanations retained for ${esc(c.explained)} ${records}.`:''}`:'Reconciliation found differences. Review the history before activating anything.'}</p><a class="btn btn-secondary" href="/app/import">Back to move in</a></section>`
+  return `<section class="panel"><h2>Import applied</h2><p class="notice">${report.ok?`Reconciled: ${esc(c.sourceRecords)} ${records}; ${esc(c.nativeTargets)} native drafts verified.${c.explained?` Mapping explanations retained for ${esc(c.explained)} ${records}.`:''}`:'Reconciliation found differences. Review the history before activating anything.'}</p><div class="actions">${source === 'zapier' && report.ok ? '<a class="btn btn-primary" href="/app">Open Flows</a>' : ''}<a class="btn btn-secondary" href="/app/import">Back to move in</a></div></section>`
 }
 
 export function refusalView(body:any, provider:ImportProvider = 'n8n') {

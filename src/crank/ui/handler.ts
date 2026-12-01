@@ -244,7 +244,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
             const plan = await uploadAndPlan(importCall, form.source ?? '', provider)
             return page('Import preview', provider === 'make-router' ? makeRouterPreviewView(plan, provider) : previewView(plan, provider))
           }
-          if (url.pathname === '/app/import/apply') { const done = await applyReviewed(importCall,form.planId ?? '',form.reviewedFingerprint ?? ''); return page('Import applied',appliedView(done.report)) }
+          if (url.pathname === '/app/import/apply') { const done = await applyReviewed(importCall,form.planId ?? '',form.reviewedFingerprint ?? ''); return page('Import applied',appliedView(done.report, provider)) }
           if (url.pathname === '/app/import/undo') { await undoPlan(importCall,form.planId ?? ''); return redirect('/app/import') }
           if (url.pathname === '/app/import/workato/apply' || url.pathname === '/app/import/workato/undo') {
             const workatoCall = (path: string, input: unknown) => call(path, input, 'workato')
