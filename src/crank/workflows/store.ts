@@ -18,6 +18,7 @@ import { validateGraph, type Graph } from '../engine/graph'
 import { isObject } from '../engine/values'
 import { CrankError, digest, canonical, id, now, requireValue, stmt, text, type Actor, type CrankEnv } from '../model'
 import { auditStatement, auditStatementWhen, preparationAttribution } from '../ops/audit'
+import { clearRetryOutages } from '../ops/retry-outages'
 import { attestedGuard, requireAttested } from '../ops/sensitive-data'
 import type { WorkflowRow } from '../triggers/admission'
 import { listHooks } from '../triggers/webhook'
@@ -303,12 +304,14 @@ async function triggerSetup(env: CrankEnv, workflowId: string, versionId: string
  * or when a new version is published (`cancel_on_new_version`). */
 async function cancellations(env: CrankEnv, actor: Actor, workflowId: string, versionId: string | null, reason: string, includeQueued = false) {
   const at = now(), runs = await stmt(env, "SELECT id,version_id FROM crank_wf_runs WHERE workflow_id=? AND (? IS NULL OR version_id=?) AND (status IN ('waiting','awaiting_approval','paused') OR (?=1 AND status='queued'))", workflowId, versionId, versionId, includeQueued ? 1 : 0).all<{ id: string; version_id: string }>()
-  return runs.results.flatMap(run => [
+  const statements = runs.results.flatMap(run => [
     stmt(env, "UPDATE crank_wf_runs SET status='cancelled',finished_at=?,error_json=? WHERE id=? AND (status IN ('waiting','awaiting_approval','paused') OR (?=1 AND status='queued'))", at, JSON.stringify({ category: 'cancelled', message: reason }), run.id, includeQueued ? 1 : 0),
     stmt(env, `UPDATE crank_waits SET resolved_at=?,resolution_json='{"cancelled":true}',decided_by=? WHERE run_id=? AND resolved_at IS NULL`, at, actor.id, run.id),
     stmt(env, 'DELETE FROM crank_queue_items WHERE run_id=? AND released_at IS NULL', run.id),
     auditStatement(env, actor.id, 'run.cancel', 'run', run.id, { reason }, run.version_id),
   ])
+  if (statements.length) statements.push(clearRetryOutages(env, at))
+  return statements
 }
 async function waitingPolicy(env: CrankEnv, versionId: string | null) {
   if (!versionId) return 'continue'

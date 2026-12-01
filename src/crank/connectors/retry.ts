@@ -4,12 +4,12 @@ import type { StepContext } from '../engine/types'
 import { canonical, digest, now, stmt } from '../model'
 import { waitForRetry } from './retry-wait'
 import { discardRequestCheckpoint, requestCheckpoint, saveRequestCheckpoint } from './request-checkpoints'
-import { RETRY_POLICY, retryDelay, retryExhausted } from './retry-policy'
+import { OUTAGE_HTTP_STATUSES, RETRY_POLICY, retryDelay, retryExhausted } from './retry-policy'
 export { RETRY_POLICY, validateRetryPolicy } from './retry-policy'
 
 export interface AttemptPolicy { requestKey: string; number: number; startedAt: string; sliceStartedAt: string; deadline: number }
 export type RequestContext = Pick<StepContext, 'env' | 'run' | 'path' | 'operationKey' | 'requests' | 'retryPolicy'>
-const transient = (status: number) => [429, 502, 503, 504].includes(status)
+const transient = (status: number) => status === 429 || OUTAGE_HTTP_STATUSES.includes(status)
 
 /** A restart retains failed budgets/deadlines; completed earlier calls are
  * reconstructed from the unfinished step's private continuation checkpoints. */

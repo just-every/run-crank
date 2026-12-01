@@ -7,6 +7,7 @@ import { followupPass } from '../agents/followups/scheduler'
 import { recurringPass } from '../agents/recurring-dispatch'
 import { checkApprovalDeadlines } from '../grants/reviews'
 import { operation, recoverOperations } from './recovery'
+import { retryOutageStatements } from './retry-outages'
 import { flushUsageNotices } from './usage'
 import { executeRun } from '../engine/executor'
 import { queueCandidates } from '../engine/queue'
@@ -44,6 +45,7 @@ async function runSchedulerPass(env: CrankEnv, time: number) {
   await collectDeadlines(env, time)
   await checkApprovalDeadlines(env, time)
   summary.recovered = await recoverExpiredExecutions(env, at)
+  await env.DB.batch(retryOutageStatements(env))
   summary.released += await releaseRetryWaits(env, at)
   const delays = await stmt(env, "SELECT run_id,path,expires_at FROM crank_waits WHERE resolved_at IS NULL AND kind='delay' AND due_at<=? ORDER BY due_at LIMIT 200", at).all<{ run_id: string; path: string; expires_at: string | null }>()
   for (const wait of delays.results) if (await resolveWait(env, wait.run_id, wait.path, { released: true, expired: !!wait.expires_at && wait.expires_at < at }, null, { at })) summary.released++

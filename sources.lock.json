@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2f7f89858a97a81380e422e178186348b8b55c86cce6390bb15766e37d960b63",
+      "sha256": "03ffbd5ccfaf3702fcacbbc3b9b7f5bafa5dc9a916d944e709f083e0cd3278f0",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5de9b5286eb9b6c2f553a11d61608688f658b96f16566dfd6fd2fd919c1ee0bf",
+      "sha256": "2368c2f7a29225c521029c98769f47f4093dfea1b75b42cae0a805f67e2d5edf",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "39101a6af9f6902405535b53225d2fbcc6d7e445f09eb4971dfc5b2526ca219d",
+      "sha256": "0697172cbffa30b547c462ef20a319ceefaece96bc270598bd4a637e94622fbd",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -3284,15 +3284,15 @@
       "executable": false
     },
     "src/crank/connectors/retry-policy.ts": {
-      "sha256": "9ac80c725afea78be8bd8ad1d896677862e7158a72b7fdcbd741f9d1ecd56247",
+      "sha256": "d46e0d3ba20b3fb9c263d46c5fa7459c36d6dca533975f74ff3522d84b40d25a",
       "executable": false
     },
     "src/crank/connectors/retry-wait.ts": {
-      "sha256": "9ccb184faf289c339d362a558f8472bb8e10d024607eb59ff483d038327ecee9",
+      "sha256": "d42a393921c3017cd5d439d05d34815ba26e87376a314c07fe9e81dd81ec040e",
       "executable": false
     },
     "src/crank/connectors/retry.ts": {
-      "sha256": "c4ebbcc9bbbd5315057a7e0f808d44a867404f83ddba3f75a248c668c273fbbd",
+      "sha256": "ec19fa7afacbed08b89a597d1f4c5c34d862bec77253b5b52df0cc4f19c9b1e0",
       "executable": false
     },
     "src/crank/connectors/slack-request.ts": {
@@ -3440,7 +3440,7 @@
       "executable": false
     },
     "src/crank/engine/executor.ts": {
-      "sha256": "9386c312bd122e894b0b84df5ad5932271684efa12f27e535f8e3ab789966392",
+      "sha256": "c3da55c0b714e5306c3fa58e3686baae2460bdc6a342f3a03eb0b2242fa6404a",
       "executable": false
     },
     "src/crank/engine/graph.ts": {
@@ -3796,7 +3796,7 @@
       "executable": false
     },
     "src/crank/ops/recovery.ts": {
-      "sha256": "1d014f4fa0a3bf3fbcb5967c33c1f497aad49c17deb25ea5ad0af7addfc4dfd2",
+      "sha256": "5b777fa543b4eea98f857bc5fd9301c776e949d3594d44b996be80d5f505cd36",
       "executable": false
     },
     "src/crank/ops/report.ts": {
@@ -3807,12 +3807,16 @@
       "sha256": "15cab8959a92e76cdeccb1b741c067ef3f243f2991fc6940da388f7e1f1ef3f4",
       "executable": false
     },
+    "src/crank/ops/retry-outages.ts": {
+      "sha256": "77dfba1a1279874614ee13adbaf244d7ff8565520290e85fed9d93faef469c18",
+      "executable": false
+    },
     "src/crank/ops/run-notices.ts": {
       "sha256": "aebb51457123bd37f01585188f1da6a2738541f61b866beb98b29859982278b8",
       "executable": false
     },
     "src/crank/ops/scheduler.ts": {
-      "sha256": "4e94df522af4385895ab43926d808f8a1e22229193ef49b3b627f94c65755174",
+      "sha256": "f9c9491a00c910ee821ee0b59a58265a7d6939d99c15968739118f4057bd995a",
       "executable": false
     },
     "src/crank/ops/sensitive-data.ts": {
@@ -4248,7 +4252,7 @@
       "executable": false
     },
     "src/crank/ui/recovery.ts": {
-      "sha256": "e030864a14ba1df56dd3d7fb89c5961c2a120196d5468aea84ac69f945132a81",
+      "sha256": "726a29b79bea395cef813d1ff1909bfb80cfbb82d45af1123c495905d78f757a",
       "executable": false
     },
     "src/crank/ui/recurring.ts": {
@@ -4360,7 +4364,7 @@
       "executable": false
     },
     "src/crank/workflows/runs.ts": {
-      "sha256": "8dd46b384f95a95e5bd101d014332bb48387f8ab2286cd4a4ca0db67a308f8d3",
+      "sha256": "fc306cfcbf611a559b74270a8858c28473593420d38f64bf941c96955eda0553",
       "executable": false
     },
     "src/crank/workflows/sample-schema.ts": {
@@ -4376,7 +4380,7 @@
       "executable": false
     },
     "src/crank/workflows/store.ts": {
-      "sha256": "c6c2ff9e0aee64b74a2f6015941655f7c558a6c0753f953a5256adb5de40fa1f",
+      "sha256": "c4dd30ac6625ea528db87b183a3f12bf7a5f07b3f6e226139e763d5d48621dad",
       "executable": false
     },
     "src/crank/workflows/subflow-calls.ts": {
@@ -7600,7 +7604,7 @@
       "executable": false
     },
     "tests/ops.test.mjs": {
-      "sha256": "cf044f277b0364bd95ce35069746f19553ae8af468bb87b37f94c0d8544565dc",
+      "sha256": "776de0875ba198a2f0b29f40676147b46f4b91400634722b90559171e0118868",
       "executable": false
     },
     "tests/orbit-fixture.mjs": {
