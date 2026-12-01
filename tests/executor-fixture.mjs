@@ -51,6 +51,12 @@ export async function linuxExecutor({quota=true,provisionPythonBundle}={}) {
  const esbuild=fileURLToPath(import.meta.resolve('esbuild')),req=createRequire(esbuild),native=dirname(req.resolve('@esbuild/linux-x64/package.json'));
  await mkdir(join(modules,'@esbuild'),{recursive:true});await cp(dirname(dirname(esbuild)),join(modules,'esbuild'),{recursive:true,dereference:true});await cp(native,join(modules,'@esbuild/linux-x64'),{recursive:true,dereference:true});
  await writeFile(join(root,'start.mjs'),`import {startExecutor} from './executors/linux/server.mjs';\ntry {const e=await startExecutor();console.log('Crank Linux executor listening on 127.0.0.1:'+e.address.port);for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>e.close().then(()=>process.exit(0),()=>process.exit(1)));}catch(error){console.error(error.message);process.exitCode=1}`);
+ // A private checkout may have mode 0700 directories and mode 0600 files.
+ // Make the staged distribution readable to the dropped service user. Leave
+ // its writable task data under its separate mode 0700 directory.
+ const distribution=[join(root,'executors'),modules,join(root,'src'),join(root,'start.mjs')];
+ if(bundle)distribution.push(bundle);
+ execFileSync('chmod',['-R','a+rX',...distribution]);
  const token=fakeSecret('isolated-executor');let child,log='';
  const start=async()=>{
   log='';
