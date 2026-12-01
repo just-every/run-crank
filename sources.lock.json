@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "2a6ddf84d722f6c8a799f5cf1825a775d1ca6bd8c8ace5b0cdeabcf3b29093bc",
+      "sha256": "ac0e1f66922d5280f45a0d867124c1192f2a551493c88379a3a825745c8800b0",
       "executable": false
     },
     "scripts/archive-migrations.d.mts": {
@@ -3476,7 +3476,7 @@
       "executable": false
     },
     "src/crank/engine/steps/ai.ts": {
-      "sha256": "92af987d8d1219993fc7362b0bae1f1b09c062d0b4c0aedfd2a279f1dda48e6d",
+      "sha256": "9fad6320d0c73cc21386bcaf3d0aeb8ed1f977661a81a1792d3274154516f2af",
       "executable": false
     },
     "src/crank/engine/steps/collect.ts": {
@@ -4124,7 +4124,7 @@
       "executable": false
     },
     "src/crank/ui/editor/results.ts": {
-      "sha256": "253bd23e275dddcacc1303ff2ea44f0bcf76c1238879b74896acb0420d450c38",
+      "sha256": "482993d0ef5ebe9970d4b8697f95ea8a0feda396da293622359541a9ab2c4ad5",
       "executable": false
     },
     "src/crank/ui/editor/runs.ts": {
@@ -7068,7 +7068,7 @@
       "executable": false
     },
     "tests/ai-steps-journey.mjs": {
-      "sha256": "f3eacf732ab0e594044c43b6d6357689029ecbf1f57e74691300abe506f1a96f",
+      "sha256": "40d33c2f479050e14c6af226453479bdaa7b073f07d78a50ee2d17855cb031e3",
       "executable": false
     },
     "tests/airtable-poll-journey.mjs": {

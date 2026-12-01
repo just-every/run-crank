@@ -253,6 +253,11 @@ Any local user or process that can read the checkout can read the key and sign
 in as the owner. `rer deploy` refuses the key, and `rer build` refuses output
 that contains the dev layer.
 
+The first-party command profile is optional for independently authored
+projects. They may keep their own runtime, tools, installer, commands and
+provider choices. RER executes only their declared operations and does not
+impose Base pins, aliases, outbox or state layout.
+
 ## Summarize workflow text
 
 Run Ollama on the same host as Crank, listening on `127.0.0.1:11434`.
@@ -272,11 +277,6 @@ tokens and gives inference up to 30 seconds. Keep the model ready if loading
 it takes longer. Invalid output fails the step before its downstream actions.
 The local service receives the mapped text without credentials. Your Ollama
 configuration controls service logging, retention and operating costs.
-
-The first-party command profile is optional for independently authored
-projects. They may keep their own runtime, tools, installer, commands and
-provider choices. RER executes only their declared operations and does not
-impose Base pins, aliases, outbox or state layout.
 
 ## The front door (opt-in)
 

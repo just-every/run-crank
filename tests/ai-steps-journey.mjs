@@ -279,13 +279,13 @@ export async function aiSummarizeJourney() {
   const text = 'Please reorder 40 cases of our kraft mailers. We need them by Friday.';
   const reply = localSummaryReply(summary);
   const fake = fakeEdge(), requests = [];
-  let response = reply, restored;
+  let response = reply, redirect = false, restored;
   fake.routes.set('summary-sink.example', () => jsonResponse({ received: true }, 201));
   const edge = async request => {
     if (new URL(request.url).origin !== new URL(local).origin) return fake.edge(request);
     requests.push({ url: request.url, method: request.method, authorization: request.headers.get('authorization'),
       cookie: request.headers.get('cookie'), body: await request.json() });
-    return jsonResponse(response);
+    return redirect ? new Response(null, { status: 307, headers: { location: 'https://summary-sink.example/redirect' } }) : jsonResponse(response);
   };
   const h = await harness('http://127.0.0.1:9', { edge, bindings: { CRANK_LOCAL_MODEL_ENABLED: 'true' } });
   try {
@@ -347,6 +347,7 @@ export async function aiSummarizeJourney() {
       { message: { role: 'assistant', content: 'synthetic malformed output' } },
       { message: { role: 'assistant', content: '{"summary":"valid text","extra":true}' } },
       { message: { role: 'assistant', content: '{"summary":"  "}' } },
+      { message: { ...reply.message, tool_calls: [{ function: { name: 'post_order' } }] } },
       { model: 'different:tag' },
       { eval_count: 513 },
     ];
@@ -364,11 +365,17 @@ export async function aiSummarizeJourney() {
     }
     const unsupported = await startRun(h, w, { order: { note: { file_id: 'example' } } });
     assert.match(unsupported.error.message, /model input unsupported/);
+    redirect = true;
+    const redirected = await startRun(h, w, { order: { note: text } });
+    assert.match(redirected.error.message, /local model returned HTTP 307/);
+    assert.equal(stepOf(redirected, 'post'), undefined);
+    assert.equal(fake.to('summary-sink.example').length, 1, 'the model cannot redirect company text');
     const direct = await publish(h, 'Direct loopback is refused', { trigger: { type: 'manual' }, steps: [
       { id: 'http', type: 'http', input: { method: 'POST', url: local, body: { text } } },
     ] });
     assert.equal((await startRun(h, direct, {})).error.category, 'egress');
-    assert.equal(requests.length, 1 + invalid.length);
+    const totalRequests = 2 + invalid.length;
+    assert.equal(requests.length, totalRequests);
 
     const exported = await archive(h);
     assert.ok(!exported.includes('synthetic malformed output'));
@@ -380,7 +387,7 @@ export async function aiSummarizeJourney() {
     const publishRefused = await restored.send('/api/crank/' + api + '/publish', { restore_snapshot: inactive.restore.snapshot }, restored.owner);
     assert.equal(publishRefused.status, 422, publishRefused.text);
     assert.match(publishRefused.text, /enable local Ollama/);
-    assert.equal(requests.length, 1 + invalid.length, 'restore carries no local model authority');
+    assert.equal(requests.length, totalRequests, 'restore carries no local model authority');
   } finally {
     await restored?.close();
     await h.close();

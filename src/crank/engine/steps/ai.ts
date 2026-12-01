@@ -162,8 +162,10 @@ async function sanitizeSummary(response: BoundedResponse, model: string): Promis
     : null
   const message = isObject(wire?.message) ? wire.message : null
   const result = typeof message?.content === 'string' ? parseModelObject(message.content) : null
+  const tools = message?.tool_calls
+  const noTools = tools === undefined || Array.isArray(tools) && tools.length === 0
   const summary = response.status === 200 && wire?.model === model && wire.done === true && wire.done_reason === 'stop'
-    && message?.role === 'assistant' && !message.tool_calls && result && Object.keys(result).length === 1
+    && message?.role === 'assistant' && noTools && result && Object.keys(result).length === 1
     && typeof result.summary === 'string' && bytes(result.summary).length <= SUMMARIZER.textBytes
     && usage && usage.input_tokens <= SUMMARIZER.inputTokens && usage.output_tokens <= SUMMARIZER.outputTokens
     ? result.summary.trim() || null : null
@@ -210,7 +212,14 @@ export const aiSummarize: StepType = {
       timeout: SUMMARIZER.timeoutMs, maxBytes: 65536,
       sanitizeResponse: (response: BoundedResponse) => sanitizeSummary(response, model),
     }
-    const { response } = await retryRequest(ctx, { ...request, idempotent: false }, policy => sendRequest(ctx, request, undefined, policy))
+    let response: BoundedResponse
+    try {
+      ;({ response } = await retryRequest(ctx, { ...request, idempotent: false }, policy => sendRequest(ctx, request, undefined, policy)))
+    } catch (error) {
+      if (error instanceof StepError && ['network', 'provider'].includes(error.category))
+        throw new StepError(error.category, `Summarize: ${error.message}`, { ...error.detail, trace: { ...provenance, usage: null } })
+      throw error
+    }
     const result = JSON.parse(utf8(response.bytes))
     const trace = { ...provenance, usage: result.usage }
     if (response.status !== 200) throw new StepError('provider', `Summarize: local model returned HTTP ${response.status}`, { trace })
