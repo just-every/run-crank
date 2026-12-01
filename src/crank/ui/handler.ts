@@ -39,7 +39,8 @@ import { document, esc } from './document'
 import { flowsView, runsView } from './flows'
 import { runView } from './run'
 import { accessView, accountView, dataView, restoreSummary } from './settings'
-import { appliedView, importView, previewView, refusalView, workatoPreviewView, zapierSamplePreviewView, makeRouterPreviewView } from './move-in-view'
+import { appliedView, importView, previewView, refusalView, workatoPreviewView, zapierSamplePreviewView, makeRouterPreviewView, replayExample, replayPanel, replayReportView } from './move-in-view'
+import { isReplayMatchTarget } from '../workflows/runs'
 import { isObject } from '../engine/values'
 import { erasurePanels, subjectPreview } from './erasure-view'
 import { applyReviewed, DoorRefusal, readZapierFile, undoPlan, uploadAndPlan, type ImportProvider } from './move-in'
@@ -142,6 +143,29 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         const zapierFile = preview && request.headers.get('content-type')?.startsWith('multipart/form-data')
         const form = zapierFile ? {} : await formValues(request)
         const filterPreview = preview && form.importSource === 'zapier'
+        if (url.pathname === '/app/import/replay-example') {
+          const response = await call('/api/crank/workflows', replayExample)
+          const result: any = await response.json()
+          const back = '/app/import#side-by-side'
+          if (!response.ok) return page('Example draft refused', `<p class="notice">${esc(result.error)}</p><a href="${back}">Return to side-by-side replay</a>`, {}, response.status)
+          return redirect(`/app/import?replay=${encodeURIComponent(result.id)}#side-by-side`)
+        }
+        if (url.pathname === '/app/import/replay') {
+          const workflowId = encodeURIComponent(form.workflow_id ?? '')
+          const matches = form.required_consecutive_matches?.trim()
+          const target = matches ? Number(matches) : undefined
+          const back = `/app/import?replay=${workflowId}${isReplayMatchTarget(target) ? `&matches=${target}` : ''}#side-by-side`
+          const refused = (error: string, status: number) => page('Replay refused', `<p class="notice">${esc(error)}</p><a href="${esc(back)}">Return to side-by-side replay</a>`, {}, status)
+          let capture: unknown
+          try { capture = JSON.parse(form.capture ?? '') } catch { return refused('Supply valid capture JSON.', 400) }
+          if (!isObject(capture)) return refused('Capture JSON must be an object.', 400)
+          const response = await call(`/api/crank/workflows/${workflowId}/side-by-side`, {
+            events: capture.events, source_results: capture.source_results, draft_digest: form.draft_digest,
+            required_consecutive_matches: target,
+          })
+          const result: any = await response.json()
+          return response.ok ? page('Side-by-side replay', replayReportView(result)) : refused(result.error, response.status)
+        }
         const provider = form.importSource === 'make-router' ? 'make-router' : zapierFile || filterPreview || (!preview && (form.importProvider === 'zapier' || form.importSource === 'zapier')) ? 'zapier' : 'n8n'
         const importCall = (path:string,input:unknown) => call(path,input,provider)
         try {
@@ -508,12 +532,13 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
     if (heldPath) return page('Held work', usageHoldView(await read('/api/crank/holds/' + encodeURIComponent(heldPath[1]))), {state})
     if(url.pathname==='/app/access') {const response=await call('/auth/operators'), people=response.ok?await response.json():[]; return page('Access','<section class="panel"><h2>AI clients</h2><a href="/app/settings/mcp">Manage client tool servers</a></section>'+accessView({...state,people,scopeGrants:actor.role==='owner'?(await read('/api/crank/agent-access')).grants:[]})+teamPanel(await read('/api/crank/team'),people as any[],await read('/api/crank/workflows'),[...await read('/api/crank/connections'),...(actor.role==='owner'?(await read('/api/crank/gateways')).gateways.filter((g:any)=>g.status==='active').map((g:any)=>({...g,id:gatewayScopeId(g.id)})):[])])+grantsPanel(await read('/api/crank/grants'),await read('/api/crank/workflows'),people as any[]),{state,intro:'Credentials for agents and sending apps, and the people who can sign in.'})}
     if(url.pathname==='/app/data') { const [retention,workflows,flows] = await Promise.all([read('/api/crank/data/retention'),read('/api/crank/workflows'),read('/api/crank/data/flows')]); return page('Data',dataFlowsPanel(flows)+dataView()+retentionPanels(retention,workflows)+sensitivePanel(retention.sensitive,workflows)+encryptionPanel(retention.sensitive)+erasurePanels((people=>Array.isArray(people)?people:people.operators??[])(await read('/auth/operators'))),{state,intro:'Export, restore and erase. Your data stays on this installation.'}) }
-    if(url.pathname==='/app/import') {
-      const jobs=await call('/api/crank/imports')
-      if(!jobs.ok) throw new Error('Import journal unavailable')
-      const entries = await jobs.json() as any[]
+    if (url.pathname === '/app/import') {
+      const [jobs, settings, workflows] = await Promise.all([read('/api/crank/imports'), read('/api/operator/import-settings'), read('/api/crank/workflows')])
+      const drafts = workflows.filter((workflow: { status: string }) => workflow.status === 'draft')
+      const selected = drafts.find((draft: { id: string }) => draft.id === url.searchParams.get('replay'))
+      const draft = selected ? await read('/api/crank/workflows/' + encodeURIComponent(selected.id)) : undefined
       const isMake = (entry:any) => entry.authority === 'door' && entry.namespace === 'make'
-      return page('Move in',makeMoveInView(entries.filter(isMake))+importView(entries.filter(entry=>!isMake(entry)),await read('/api/operator/import-settings')),{state,intro:'Bring workflows from another tool as drafts you review first.'})
+      return page('Move in', makeMoveInView(jobs.filter(isMake)) + importView(jobs.filter((entry:any) => !isMake(entry)), settings, replayPanel(drafts, draft, Number(url.searchParams.get('matches')))), { state, intro: 'Bring workflows from another tool as drafts you review first.' })
     }
     return page('Not found','<a href="/app">Return to flows</a>',{state},404)
   } catch(error:any) {

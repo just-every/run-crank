@@ -15,6 +15,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {harness,freePort} from './harness.mjs';
 import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled,fakeSecret} from './kit.mjs';
+import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled,fakeEdge,jsonResponse} from './kit.mjs';
 import {restoreJourney} from './restore-journey.mjs';
 import {zapierImportJourney} from './zapier-import-journey.mjs';
 
@@ -342,6 +343,164 @@ test('MIG-001 door refuses expressions and credential exports without echoing th
 
 test('MIG-002 Zapier workflow export becomes reviewed, isolated and reproducible drafts', zapierImportJourney);
 test('MIG-003 Move in imports Make route filters and fallback and blocks unsupported modules', makeJourney);
+test('MIG-006 Move in compares captured writes by event ID and gates cutover without receiver traffic', async () => {
+ const declared = 'https://receiver.example', network = fakeEdge();
+ network.routes.set('receiver.example', () => jsonResponse({received:true}));
+ const local = await harness(declared, {edge:network.edge});
+ try {
+  const form = (url, fields) => local.mf.dispatchFetch(local.origin + url, {method:'POST',redirect:'manual',
+   headers:{origin:local.origin,cookie:local.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields).toString()});
+  const applyPlan = async html => {
+   const field = name => html.match(new RegExp(`name="${name}" value="([^"]+)"`))[1];
+   assert.equal((await form('/app/import/apply', {planId:field('planId'),reviewedFingerprint:field('reviewedFingerprint')})).status, 200);
+  };
+  await form('/setup', {confirm:'yes'});
+  const source = graphExport(declared, 'synthetic-crank-side-by-side');
+  source.name = 'Captured leads';
+  source.versionId = 'synthetic-source-version';
+  source.nodes = [source.nodes[0], source.nodes[1], source.nodes[4]];
+  source.connections = {n0:source.connections.n0, n1:{main:[[{node:'n4',type:'main',index:0}]]}};
+  source.nodes[1].parameters.assignments.assignments[1].value = '={{ $json.body.legacyMessage }}';
+  const write = source.nodes[2].parameters;
+  Object.assign(write, {sendQuery:true, queryParameters:{parameters:[{name:'team',value:'ops'}]}});
+  const planPage = await form('/app/import/preview', {source:JSON.stringify(source)});
+  assert.equal(planPage.status, 200);
+  const planHtml = await planPage.text();
+  assert.match(planHtml, /Omitted source fields/);
+  assert.match(planHtml, /workflow.versionId: Omitted source version ID/);
+  assert.match(planHtml, /nodes.0.parameters.path: Omitted source webhook address/);
+  assert.ok(!planHtml.includes(source.versionId), 'omission diagnostics do not echo export values');
+  await applyPlan(planHtml);
+  const [listed] = await local.get('workflows');
+  const path = `workflows/${listed.id}`;
+  const original = await local.get(path);
+  const events = Array.from({length:21}, (_, i) => {
+   const message = `Lead ${i + 1}`;
+   return {event_id:`lead-${i + 1}`, trigger:{body:{amount:i + 1, message, legacyMessage:i === 0 ? '<old value>' : message}}};
+  });
+  const capture = rows => ({events:rows, source_results:rows.map(({event_id, trigger:{body:{amount,message}}}) => ({
+   event_id, write:{method:'POST',url:write.url + '?team=ops',body:{message,amount}}
+  })).reverse()});
+  const replay = (batch, draft = original, status = 200) => local.post(`${path}/side-by-side`, {...batch,draft_digest:draft.draft_digest}, local.owner, status);
+  const pageReplay = (batch, draft, matches) => form('/app/import/replay', {
+   workflow_id:listed.id,draft_digest:draft.draft_digest,capture:JSON.stringify(batch),
+   ...(matches === undefined ? {} : {required_consecutive_matches:String(matches)})
+  });
+
+  const batch = capture(events);
+  const blocked = await replay(batch);
+  assert.deepEqual(blocked.counts, {matched:20,mismatched:1,unpaired:0});
+  assert.equal(blocked.consecutive_matches, 20);
+  assert.equal(blocked.cutover_eligible, false, 'a mismatch anywhere in the reviewed batch blocks cutover');
+  assert.equal((await replay({...batch,required_consecutive_matches:1})).cutover_eligible, false, 'a lower target cannot waive a mismatch');
+  assert.deepEqual(blocked.events[0], {event_id:'lead-1',status:'mismatched',differences:[{field:'/body/message',source:'Lead 1',draft:'<old value>'}]});
+  assert.equal((await local.send(`/api/crank/${path}/side-by-side`, {...batch,draft_digest:original.draft_digest})).status, 401);
+  assert.equal((await local.send(`/api/crank/${path}/side-by-side`, {...batch,draft_digest:original.draft_digest}, local.owner, {origin:'https://other.example'})).status, 403);
+  assert.equal((await h.send(`/api/crank/${path}/side-by-side`, {...batch,draft_digest:original.draft_digest}, h.owner)).status, 404, 'another installation cannot read the draft');
+
+  const incomplete = capture(events.slice(0, 2));
+  incomplete.source_results[0].event_id = 'source-only';
+  incomplete.source_results[1].write.body['a/b~c'] = null;
+  const unpaired = await replay(incomplete);
+  assert.deepEqual(unpaired.counts, {matched:0,mismatched:1,unpaired:2});
+  assert.deepEqual(unpaired.events[0].differences[0], {field:'/body/a~1b~0c',source:null});
+  assert.deepEqual(unpaired.events.slice(1), [
+   {event_id:'lead-2',status:'unpaired',reason:'No captured source result'},
+   {event_id:'source-only',status:'unpaired',reason:'No captured trigger event'}
+  ]);
+  assert.equal(unpaired.cutover_eligible, false);
+  assert.match((await replay({...batch,events:[events[0],events[0]]}, original, 422)).error, /Duplicate event_id/);
+
+  const moveIn = await local.send(`/app/import?replay=${listed.id}`, undefined, local.owner);
+  assert.equal(moveIn.status, 200);
+  assert.match(moveIn.text, /Review Captured leads in the workflow editor/);
+  assert.match(moveIn.text, new RegExp(`name="draft_digest" value="${original.draft_digest}"`));
+  assert.match(moveIn.text, /name="required_consecutive_matches" min="1" max="100" step="1" value="20"/);
+  const blockedPage = await pageReplay(incomplete, original);
+  assert.equal(blockedPage.status, 200);
+  const blockedHtml = await blockedPage.text();
+  for (const content of ['Cutover blocked','/body/message','Lead 1','&lt;old value&gt;','No captured source result','No captured trigger event','Missing']) assert.ok(blockedHtml.includes(content), content);
+  assert.ok(!blockedHtml.includes('<old value>'));
+
+  source.nodes[1].parameters.assignments.assignments[1].value = '={{ $json.body.message }}';
+  const replacement = await form('/app/import/preview', {source:JSON.stringify(source)});
+  assert.equal(replacement.status, 200);
+  const replacementHtml = await replacement.text();
+  assert.match(replacementHtml, /1 replaced/);
+  await applyPlan(replacementHtml);
+  const corrected = await local.get(path);
+  const graph = structuredClone(corrected.draft);
+  assert.notEqual(corrected.draft_digest, original.draft_digest);
+  assert.match((await replay(batch, original, 409)).error, /draft needs review/);
+  assert.equal((await replay(capture(events.slice(0,19)), corrected)).cutover_eligible, false);
+
+  const readyBatch = capture(events.slice(0,20));
+  const ready = await replay(readyBatch, corrected);
+  assert.deepEqual(ready.counts, {matched:20,mismatched:0,unpaired:0});
+  assert.equal(ready.consecutive_matches, 20);
+  assert.equal(ready.required_consecutive_matches, 20);
+  assert.equal(ready.cutover_eligible, true);
+  assert.equal(ready.draft_digest, corrected.draft_digest);
+  const readyPage = await pageReplay(readyBatch, corrected);
+  assert.equal(readyPage.status, 200);
+  assert.match(await readyPage.text(), /Draft eligible for cutover review/);
+  assert.equal((await replay({...readyBatch,source_results:[...readyBatch.source_results, incomplete.source_results[0]]}, corrected)).cutover_eligible, false);
+
+  const higherTarget = await replay({...readyBatch,required_consecutive_matches:21}, corrected);
+  assert.equal(higherTarget.required_consecutive_matches, 21);
+  assert.equal(higherTarget.cutover_eligible, false, '20 matches do not pass a higher target');
+  assert.equal((await replay({...batch,required_consecutive_matches:21}, corrected)).cutover_eligible, true);
+  for (const invalid of [0, 1.5, 101, '20', null]) {
+   assert.match((await replay({...readyBatch,required_consecutive_matches:invalid}, corrected, 422)).error, /whole number from 1 to 100/);
+  }
+  const customPage = await pageReplay(readyBatch, corrected, 21);
+  assert.equal(customPage.status, 200);
+  const customHtml = await customPage.text();
+  assert.match(customHtml, /Cutover blocked/);
+  assert.match(customHtml, /20 of 21 required consecutive matches/);
+  assert.match(customHtml, /&amp;matches=21#side-by-side/);
+  const revisePage = await local.send(`/app/import?replay=${listed.id}&matches=21`, undefined, local.owner);
+  assert.match(revisePage.text, /name="required_consecutive_matches" min="1" max="100" step="1" value="21"/);
+  assert.equal((await pageReplay(readyBatch, corrected, 'invalid')).status, 422);
+
+  const limited = await local.post(`${path}/draft`, {graph:{...graph,settings:{...graph.settings,max_steps:1}},draft_digest:corrected.draft_digest});
+  assert.match((await replay(readyBatch, limited, 422)).error, /per-run step limit/);
+  const limitedPage = await local.send(`/app/import?replay=${listed.id}`, undefined, local.owner);
+  assert.match(limitedPage.text, /per-run step limit/);
+  assert.doesNotMatch(limitedPage.text, /name="capture"/);
+
+  const http = graph.steps.at(-1);
+  http.input.headers = {'x-replay-note':{$ref:'trigger.body.header'}};
+  http.input.url.$literal += '#local-anchor';
+  const headerDraft = await local.post(`${path}/draft`, {graph,draft_digest:limited.draft_digest});
+  assert.equal((await replay(readyBatch, headerDraft)).cutover_eligible, true, 'URL fragments never reach the receiver');
+  const invalidHeader = structuredClone(readyBatch);
+  invalidHeader.events[0].trigger.body.header = 'broken\nline';
+  const invalidWrite = await replay(invalidHeader, headerDraft);
+  assert.equal(invalidWrite.cutover_eligible, false);
+  assert.deepEqual(invalidWrite.events[0], {event_id:'lead-1',status:'unpaired',reason:'Draft produced no comparable write (A mapped HTTP header name or value is invalid)'});
+
+  const example = await form('/app/import/replay-example', {});
+  assert.equal(example.status, 303);
+  const exampleLocation = new URL(example.headers.get('location'), local.origin);
+  const exampleDraft = await local.get(`workflows/${exampleLocation.searchParams.get('replay')}`);
+  const examplePage = await local.send(exampleLocation.pathname + exampleLocation.search, undefined, local.owner);
+  const exampleCapture = examplePage.text.match(/Capture JSON example<\/summary><pre>([^<]+)<\/pre>/)[1].replaceAll('&quot;', '"');
+  const sampleReport = await form('/app/import/replay', {workflow_id:exampleDraft.id,draft_digest:exampleDraft.draft_digest,capture:exampleCapture,required_consecutive_matches:'1'});
+  assert.equal(sampleReport.status, 200);
+  assert.match(await sampleReport.text(), /Draft eligible for cutover review/);
+  assert.equal(exampleDraft.status, 'draft');
+  assert.equal(exampleDraft.versions.length, 0);
+  assert.equal(exampleDraft.hooks.length, 0);
+
+  const current = await local.get(path);
+  assert.equal(current.status, 'draft');
+  assert.equal(current.versions.length, 0);
+  assert.equal(current.hooks.length, 0);
+  assert.deepEqual((await local.get(`workflow-runs?workflow=${listed.id}`)).runs, []);
+  assert.equal(network.requests.length, 0, 'replay must never reach the receiver or any other network destination');
+ } finally { await local.close(); }
+});
 
 test('Native n8n original code keeps reviewed sandbox identity through restart and schema refusal', originalCodeJourney);
 
