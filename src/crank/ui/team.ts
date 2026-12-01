@@ -10,7 +10,7 @@ const ROLES = [
   ['builder', 'Builder — prepare and publish selected workflows'],
   ['operator', 'Operator — start selected workflows'],
   ['approver', 'Approver — review selected workflow runs'],
-  ['viewer', 'Viewer — read selected workflows'],
+  ['viewer', 'Viewer — read status and timing for selected workflows'],
   ['auditor', 'Auditor — read value-free audit history'],
   ['billing', 'Billing admin — read aggregate usage'],
   ['none', 'No product access'],

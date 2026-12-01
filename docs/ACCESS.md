@@ -6,17 +6,37 @@ identity settings.
 
 ## Invite people
 
-Under **People**, enter a name and email, choose a role and select **Invite
-person**. Local development invitations arrive only in the development outbox.
+Under **People**, enter a name and email, select **Member — sign-in only**,
+and choose **Invite person**. The Base role establishes their identity. For
+workflow access, scroll to **Team access and ownership**, open **Manage access
+for …**, and choose a product role and the exact workflows and connections
+they need. Save access. Choose **Add another grant** if you intend to keep
+their existing grants.
 
-| Role | What they can do in Crank |
+| Product role | Starting scope |
 | --- | --- |
-| Owner | Prepare and read; activate or pause flows; approve, reject and replay runs; manage access, imports and data |
-| Admin | Prepare draft flows and runs; read flows, inputs, decisions and attempts |
-| Member | Read flows, inputs, decisions and attempts |
+| Viewer | Read status and timing for selected workflows. Run inputs, outputs and payload search are restricted. |
+| Operator | Start and replay eligible runs for selected published workflows. Include the connections they need. |
+| Builder | Draft, test and publish within the selected workflow and connection scopes. |
+| Approver | Review selected workflow runs with the required connection scopes. A starter needs a different reviewer. |
 
-Select **Deactivate** beside an active non-owner to remove their access. Reading
-includes event input, so invite people who should be able to see that data.
+Start with **Viewer** and one workflow to let someone track progress. Leave
+connections unchecked for a workflow that uses none. Keep the owner signed in
+in one browser profile and use a separate profile for the invited person.
+Check that the shared workflow appears, that another workflow is absent, and
+that the Viewer cannot see a run's data or act on its approvals.
+
+In a hosted installation with mail, the person follows the invitation in their
+mailbox. For local development, invite the exact address first and run
+`rer dev --as person@example.test` from the running checkout. Open the private
+`RER_OPEN` link in the second browser profile. The named persona uses that
+person's actual product grants. The generic `--as member` persona is a
+different identity.
+
+Select **Deactivate** beside an active non-owner to end access. After an
+in-place upgrade, check the existing person's access again. After an archive
+restore, invite them and recreate their grants in the destination.
+See [Native team access](TEAM-ACCESS.md) for grant combinations and migration.
 
 ## Create a credential
 

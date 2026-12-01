@@ -196,7 +196,7 @@
       "executable": false
     },
     "docs/ACCESS.md": {
-      "sha256": "a80fdc64c9599df2337a7ddaf252fb378ebf960458657524f7e45ea16353bd87",
+      "sha256": "449d989d2997f8f26f7710b33b4ead11936a3e06946c277d776d2fdd53188fc6",
       "executable": false
     },
     "docs/ACCESSIBILITY.md": {
@@ -4228,7 +4228,7 @@
       "executable": false
     },
     "src/crank/ui/settings.ts": {
-      "sha256": "8f83ff1b4774b7161c2225c682c6ace243cbc679d2e48be05daa8c0a75842faf",
+      "sha256": "5323b7fcb772b2f84215c0d2987a8dbafdf6d2c50286bb5d46871ac80bc4d217",
       "executable": false
     },
     "src/crank/ui/shell.ts": {
@@ -4240,7 +4240,7 @@
       "executable": false
     },
     "src/crank/ui/team.ts": {
-      "sha256": "df3262d2d64e374a7ad20f4bfcfb3b71203dbc084131a11cf671b81917e86c85",
+      "sha256": "9fe966b0efece28866c535641e3dbe8b13918345863672b56db885230871ea31",
       "executable": false
     },
     "src/crank/ui/usage.ts": {
