@@ -7144,7 +7144,7 @@
       "executable": false
     },
     "tests/completion-webhook-journey.mjs": {
-      "sha256": "52c7ca83ca3c34d01d98e07361b008f7e21db15d34d8a09d65fdd919ebd36c80",
+      "sha256": "2bd3141b2df5cea86e2e62672dce4f6eb0e0dcad91f65f01b1e279c69e750905",
       "executable": false
     },
     "tests/connections.test.mjs": {

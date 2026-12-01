@@ -173,6 +173,11 @@ export async function completionWebhookJourney() {
     assert.ok(!exported.includes(endpoint) && !exported.includes(extraEndpoint));
     const completionRows = text => inventory(text).filter(row => row.startsWith('{"table":"crank_completion_'));
     assert.equal(completionRows(exported).length, 4, 'Archive includes two subscriptions, one delivery and one attempt');
+    for (const { table, row } of completionRows(exported).map(record => JSON.parse(record))) {
+      if (table === 'crank_completion_subscriptions') {
+        assert.ok(row.endpoint === '' && row.secret_iv === null && row.secret_ciphertext === null);
+      }
+    }
     const revokedExtra = await submit(`${base}/${extra.id}/revoke`);
     assert.equal(revokedExtra.status, 303);
     assert.equal(revokedExtra.headers.get('location'), ui);
@@ -187,6 +192,13 @@ export async function completionWebhookJourney() {
     await restored.restart();
     await restored.tick(Date.parse(first.next_attempt_at) + 1_000);
     assert.equal(receiver.received.length, 1, 'Restore carries no delivery authority');
+    assert.deepEqual(completionRows(await archive(restored)), completionRows(exported));
+    const review = (await restored.get(`workflows/${workflow.id}`)).restore;
+    await restored.post(`workflows/${workflow.id}/publish`, { restore_snapshot: review.snapshot, restore_decisions: {} }, restored.owner, 201);
+    const adoptedRun = await startRun(restored, workflow, input);
+    assert.equal((await settled(restored, adoptedRun.id)).status, 'stopped_by_filter');
+    await restored.tick(Date.now() + 1_000);
+    assert.equal(receiver.received.length, 1, 'Adopting the workflow does not renew webhook consent');
     assert.deepEqual(completionRows(await archive(restored)), completionRows(exported));
 
     await h.restart();
@@ -218,6 +230,17 @@ export async function completionWebhookJourney() {
     await h.post(`workflows/${workflow.id}/pause`);
     await h.post('data/erase', { workflow_run_id: run.id, confirm: 'ERASE' });
     assert.deepEqual((await h.get(target + '/attempts')).attempts, []);
+
+    const approved = await restored.post(base, { endpoint, approved: true }, restored.owner, 201);
+    assert.notEqual(approved.id, subscription.id);
+    receiver.keys.push(approved.signing_secret);
+    const receivedRun = await startRun(restored, workflow, input);
+    assert.equal((await settled(restored, receivedRun.id)).status, 'stopped_by_filter');
+    await restored.tick(Date.now() + 1_000);
+    assert.equal(receiver.received.length, 3);
+    assert.deepEqual(receiver.received[2].matchingKeys, [3]);
+    assert.equal(JSON.parse(receiver.received[2].raw).run_id, receivedRun.id);
+    assert.equal(receiver.received[2].headers['webhook-destination'], approved.id);
   } finally {
     await Promise.all([restored?.close(), h?.close(), receiver.close()]);
   }
