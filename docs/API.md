@@ -385,6 +385,54 @@ can also report `ok:false` and an engine `category`. Never infer success from
 an unavailable response: inspect retained progress before repeating a write.
 Archive, import and authentication doors keep their existing URLs.
 
+### Signed run-completion webhooks
+
+Open **Completion webhooks** in the workflow editor, or use the versioned
+routes below. Each route requires a native owner session. Use the installation's
+exact Origin for POSTs. Paths are relative to
+`/api/crank/v1/workflows/:workflowId/completion-webhooks`.
+
+| Method and path | Behavior |
+| --- | --- |
+| GET the collection | List subscriptions. Use the returned `next` as `after` for the next page. |
+| POST the collection | Approve the exact receiver with `{"endpoint":"https://receiver.example/events","approved":true}`. Returns 201 with the subscription and its one-time `signing_secret`. |
+| GET `/:subscriptionId` | Read subscription metadata. |
+| POST `/:subscriptionId/rotate` | Send `{}` to replace the signing secret. The response shows the new secret once and increments `secret_version`. |
+| POST `/:subscriptionId/revoke` | Send `{}` to revoke approval, remove the signing secret and cancel queued deliveries. In-flight requests can complete. |
+| GET `/:subscriptionId/attempts` | Read attempt number, key version, timing, safe result, HTTP status, current delivery state and any retry time. Use `next` as `before` for older attempts. |
+
+Receivers must use public HTTPS on the standard port. Credentials, queries,
+fragments and redirects are refused. Receiver approval covers the exact URL.
+Crank validates URL and address literals with its Worker egress policy and
+relies on the hosting network for DNS and connection-time controls (SEC-002).
+Create a fresh subscription to change the URL. Creation starts with the next
+terminal transition. Draft tests and earlier events do not send. The terminal
+statuses are `succeeded`, `failed`, `cancelled`, `rejected`,
+`stopped_by_filter` and `stopped_by_search`. A resumed run can produce another
+terminal transition with a different event ID.
+
+The receiver gets a JSON POST with `event_id`, `type` (`run.completed`),
+`occurred_at` (ISO UTC), `workflow_id`, `run_id` and `status`. Validate the
+`Webhook-Tenant` (workflow ID), `Webhook-Destination` (subscription ID),
+`Webhook-Event` (`run.completed`) and `Webhook-Timestamp` (Unix seconds).
+Read the body as original UTF-8 bytes. Recompute the hex HMAC-SHA256 using the
+literal signing secret as a UTF-8 key and the UTF-8 serialization of
+`JSON.stringify(["integrations.webhook.v1", tenant, destination, event, id, timestamp, rawBody])`.
+Here `id` is `Webhook-Id` and `timestamp` is the original header string.
+Use a constant-time comparison against the hex value after `v1=` in
+`Webhook-Signature`. Allow at most five minutes of clock skew. Deduplicate
+successfully processed events by event ID within the subscription and safely
+acknowledge repeats.
+
+The per-minute scheduler accepts a small 2xx response, including an empty 204.
+HTTP 408, 429, 5xx and unconfirmed requests retry after 1, 5, 15 and 60 minutes,
+for at most five attempts. Other HTTP responses end delivery. A retry retains
+the same body and event ID and signs with the current key. An attempt claimed
+before rotation may still use the old key. Crank stores safe attempt metadata
+through the workflow run's local history retention or erasure. Subscriptions,
+secrets, pending deliveries and attempt records stay on the originating
+installation. Restoring an archive never resumes delivery.
+
 The dependency-free [JavaScript SDK](../sdk/README.md) supports native session
 cookies (Node), same-origin browser sessions, preparation bearer credentials
 and separate execution bearer credentials. It creates, saves, reads, validates

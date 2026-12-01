@@ -21,6 +21,7 @@ import { notify } from './notices'
 import { collectDeadlines } from './collect-deadlines'
 import { flushRunNotices } from './run-notices'
 import { flushLogStreams } from './log-stream'
+import { flushCompletionWebhooks } from '../platform/completion-webhooks'
 import { releaseRetryWaits } from '../connectors/retry-wait'
 import { retentionPass } from './retention'
 import { payloadPass } from './payload-pass'
@@ -63,6 +64,7 @@ async function runSchedulerPass(env: CrankEnv, time: number) {
   await flushRunNotices(env, time)
   await flushUsageNotices(env)
   await flushLogStreams(env, time)
+  await flushCompletionWebhooks(env, time)
   summary.sealed = await payloadPass(env, time)
   summary.expired = await retentionPass(env, () => portability(env), time)
   return summary

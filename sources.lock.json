@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "963430fe733bf4bf75b900c77b52c5d062c8b78b2394af427825b9a69a2936b9",
+      "sha256": "cbcf00cdb09c1b2ef6bc427b13e8c0d57d07b2ec27ad6b0059b0c83f8ee6231f",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9a6c7e17729df0ecbab37f6c9da7a57af3b96b70cfd8830ae3cf48f0a80069a5",
+      "sha256": "241ba60413e54ca87daa56b399f456c8ef7644846cc58b7842cbf174b721f288",
       "executable": false
     },
     "DEMO.md": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/API.md": {
-      "sha256": "0ebcd4a428b1c03e98148f124d2c3dbdda6e096e2fa97c89677fbf3d7ec2223a",
+      "sha256": "71d4f7984aaa3247ef668a8fd2dc33f8fea60ba48299593d1e4bbc83b0908e9a",
       "executable": false
     },
     "docs/APP-TRIGGERS.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e7cb35d4cf8e9c429e381f7e32707ea73559639855b5b2152f1bfc33be74a79f",
+      "sha256": "8233a3dd3130b07ea676e57c4670ebb98899108ed49194a383f113add76d315f",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -232,7 +232,7 @@
       "executable": false
     },
     "docs/DATA-FLOWS.md": {
-      "sha256": "b1b791a969555fd7ba71ec0b4b9da9297617dc963c5ce6d2db2f3fe9848fb96d",
+      "sha256": "a7405af1fb3677c5f9b384ec25e7ee4e0e5afb148fc5c4440b5e1e63b4e2da39",
       "executable": false
     },
     "docs/DIGESTS.md": {
@@ -1340,7 +1340,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "3840bdba5ed81dd2390f2d83ccadd2e6682ec9ffe92c83d2c7d5a31ceb0fd9a7",
+      "sha256": "454324bf2f10078fd871c744cdcce1519328652fab7513f875b0f3252be8ac0b",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1741,6 +1741,10 @@
     },
     "migrations/core/0097_owner_signin.sql": {
       "sha256": "98da904e768e35b43fb1be83d9dcc9c9b5d86ab3a795234ed5223c4fddc567d9",
+      "executable": false
+    },
+    "migrations/core/0098_completion_webhooks.sql": {
+      "sha256": "d442075392e60b7c9ede8d14cbf3c744a7930cfcc6ec4362fbb80927f1977e50",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3172,7 +3176,7 @@
       "executable": false
     },
     "src/crank/archive-policy.mjs": {
-      "sha256": "238ce6db4ab22fd0675fc015f5c82c7bc45bbb45239d19ae9d004fdbe1522c1b",
+      "sha256": "c61c47a39a5204414a3fc50f1c7ca12add550b3369b3bf668b31c5e0df3177ae",
       "executable": false
     },
     "src/crank/archive-replay.d.mts": {
@@ -3380,7 +3384,7 @@
       "executable": false
     },
     "src/crank/data-flows.ts": {
-      "sha256": "418b56f3bcfdb6fc89269c542def29bc3c8680fc0e756a0daca252eb8ee16747",
+      "sha256": "5a181552822243cd34eab68cadce1061242a234400c7e4879ead6be0d8f9289e",
       "executable": false
     },
     "src/crank/data.ts": {
@@ -3788,7 +3792,7 @@
       "executable": false
     },
     "src/crank/ops/scheduler.ts": {
-      "sha256": "4e94df522af4385895ab43926d808f8a1e22229193ef49b3b627f94c65755174",
+      "sha256": "8acb6606d11d2bd269fa198f4e710a0ca70d7717fee17d69e254dd91790453b5",
       "executable": false
     },
     "src/crank/ops/sensitive-data.ts": {
@@ -3827,8 +3831,12 @@
       "sha256": "aac02af9feae137fe8a01640b2a98d90a9356c6583fe5a4c76059f25d4a1d1d6",
       "executable": false
     },
+    "src/crank/platform/completion-webhooks.ts": {
+      "sha256": "391e481939c2efe3da531c2ab38e34045248dfad22f325568da1728cc1d1ab49",
+      "executable": false
+    },
     "src/crank/platform/versioned.ts": {
-      "sha256": "ee94dbee3c22b263dc77310677feba5f906fa533b6f680cd58c0b9b23ee0d02f",
+      "sha256": "61b1ce6d6ca3ace9ca2eb9c6b8aa1d292d0222b08ac9400332ac85189e5765ae",
       "executable": false
     },
     "src/crank/providers/gusto-reconciliation.ts": {
@@ -4067,6 +4075,10 @@
       "sha256": "7ec9dd025269d28bedc2dbb8e634abf79bd025f36c8d0e30eeb3a387f7b64965",
       "executable": false
     },
+    "src/crank/ui/completion-webhooks.ts": {
+      "sha256": "d9b51979e993f1d49be1a0a8d2468664e0745b226327b935d4942056a1e61547",
+      "executable": false
+    },
     "src/crank/ui/connections.ts": {
       "sha256": "07b01e50530dcb122d5ed613ed8526461c9951b2e7388e003e69d1f890228021",
       "executable": false
@@ -4100,7 +4112,7 @@
       "executable": false
     },
     "src/crank/ui/editor/index.ts": {
-      "sha256": "b3b7805d95346b6406189122a3ea8c4d31a5c1ea170af3eca699335859a08801",
+      "sha256": "f4bfa4708a8d870f41dac714dbfa501d96301e46548774283e49438968452d1a",
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
@@ -4160,7 +4172,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "c28fd52613186820116519b33fa952f8b28afaba4e71d890f13bdda7b2056c46",
+      "sha256": "9ecc34ae9bcdcda5b7c32e7053b51ac5f8226a2ec33a45c72e61fd91a4491329",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4260,7 +4272,7 @@
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
-      "sha256": "f521c961bf33e00be80f1d9c07b4301ce4e909e071eced9dd1e6f82b4946a8c7",
+      "sha256": "b77815c8d36529a664746142999589c4a9e79a27e23fc0d5a046f14c3b73ee6e",
       "executable": false
     },
     "src/crank/workflows/api.ts": {
@@ -7004,7 +7016,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "e75eae391f9e446a850a24c795146d01d7466f639d029d596efcf4db19774552",
+      "sha256": "05cf8bcefcfd00fa0ef1c62ac882fdab1707017f0dce5c2613d3f3dcf9d8baf3",
       "executable": false
     },
     "tests/accounting-poll-journey.mjs": {
@@ -7125,6 +7137,10 @@
     },
     "tests/commerce-poll-journey.mjs": {
       "sha256": "d540733faf24a7a3a6d875543d7005d05a9904e94e24f1279c91298f2f163dd8",
+      "executable": false
+    },
+    "tests/completion-webhook-journey.mjs": {
+      "sha256": "1485680105e0e7894295ceabf50f46373b6fa92bada89873ee30306932d233e6",
       "executable": false
     },
     "tests/connections.test.mjs": {
@@ -7532,7 +7548,7 @@
       "executable": false
     },
     "tests/platform.test.mjs": {
-      "sha256": "ad41ec098eb6112ca01e0efa0a36fa219c30db515dcb61256701484b1428a3ab",
+      "sha256": "e34951623bf50c980c3bd7d956e546ae92d7603aeacee4533f20941f9033a6e4",
       "executable": false
     },
     "tests/postgres-write-fixture.mjs": {
