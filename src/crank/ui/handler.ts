@@ -18,6 +18,8 @@ import { customApi } from '../custom/api'
 import { followupApi } from '../agents/followups/api'
 import { collectRequestPanel, followupsPanel, inboxPanel } from './followups'
 import { decisionEdits } from './decision-fields'
+import { isObject } from '../engine/values'
+import { RUN_CHOICE_PREFIX } from '../triggers/manual'
 import { teamApi } from '../team/api'
 import { teamPanel } from './team'
 import { completeGrant } from '../team/policy'
@@ -437,6 +439,14 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       if(/^\/api\/crank\/workflows\/[^/]+\/rollback$/.test(path)) input.version=Number(form.version)
       if(form.maxParts !== undefined) input.maxParts=Number(form.maxParts)
       if(form.input) { try {input.input=JSON.parse(form.input)} catch {return page('Invalid event','<p>Event input must be a JSON object.</p><a href="/app">Return to flows</a>',{},400)} }
+      if (/^\/api\/crank\/workflows\/[^/]+\/run$/.test(path)) {
+        const choices = Object.entries(form).filter(([key]) => key.startsWith(RUN_CHOICE_PREFIX) && /^[a-z][a-z0-9_]{0,39}$/.test(key.slice(RUN_CHOICE_PREFIX.length)))
+        if (choices.length) {
+          if (!isObject(input.input)) return page('Invalid event','<p>Additional input must be a JSON object.</p><a href="/app">Return to flows</a>',{},400)
+          for (const [key] of choices) delete input[key]
+          input.input = { ...input.input, ...Object.fromEntries(choices.map(([key, value]) => [key.slice(RUN_CHOICE_PREFIX.length), value])) }
+        }
+      }
       if(form.graph) { try {input.graph=JSON.parse(form.graph)} catch {return page('Invalid workflow','<p class="notice">The workflow graph must be JSON.</p><a href="/app">Return to flows</a>',{},400)} }
       if(form.restore_snapshot) {
         input.restore_decisions = Object.fromEntries(Object.entries(form).filter(([key]) => key.startsWith('restore_run_')).map(([key, value]) => [key.slice('restore_run_'.length), value]))

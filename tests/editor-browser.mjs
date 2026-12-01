@@ -1,7 +1,7 @@
 import {expectHoverTooltip} from './tooltip-browser.mjs';
 /** Native graph construction through the installed Worker and shipped assets. */
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium,expect} from '@playwright/test';
 import {customBrowserRuntime} from './custom-browser-runtime.mjs';
@@ -331,4 +331,24 @@ try {
   } finally {await receiving.close()}
   assert.equal(edge.requests.length,0,'payment formatting uses only local inputs');
   console.log('WORK-012 PASS: visual payment mapping, retained sample preview, and matching published output.');
+  const example = JSON.parse(await readFile(new URL('../examples/harbour-and-vine/stock-transfer.json', import.meta.url), 'utf8'));
+  const stock = await h.post('workflows', example, h.owner, 201);
+  await h.post('workflows/' + stock.id + '/publish', {}, h.owner, 201);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height:1000});
+    await page.goto(h.origin + '/app/workflows/' + stock.id);
+    await page.locator('.run-menu > summary').click();
+    const select = page.getByRole('combobox', {name:'Sending venue', exact:true});
+    assert.equal(await select.evaluate(field => field.validity.valueMissing), true);
+    const menu = await page.locator('.run-menu .menu-body').boundingBox();
+    assert.ok(menu && menu.x >= 0 && menu.x + menu.width <= width + 1, 'Run now menu fits ' + width);
+    await select.selectOption('fitzroy');
+    await page.getByLabel(/Additional input/).fill(JSON.stringify({wine:'House pinot noir', bottles:11}));
+    await page.getByRole('button', {name:'Start run', exact:true}).click();
+    await page.waitForURL(/\/app\/workflow-runs\//);
+    const run = await h.get('workflow-runs/' + new URL(page.url()).pathname.split('/').at(-1));
+    assert.equal(run.trigger.input.venue, 'fitzroy');
+    assert.equal(run.status, 'succeeded');
+  }
+  console.log('Native visual editor PASS: no-code construction, typed named mappings, field errors, stable graph, stale and revoked saves, deliberate publication, both exact branch outputs and manual choices; proof at 1440 and 390.');
 } finally {await browser?.close();await runtime.close()}

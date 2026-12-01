@@ -1,3 +1,4 @@
+import { manualChoicesError } from './triggers/manual-definition.mjs';
 import { validatePureRecipe } from './workflows/recipe-definition.mjs';
 import { validateSubflowDefinition } from './workflows/subflow-definition.mjs';
 import { intakeFieldError } from './tables/intake-definition.mjs';
@@ -234,12 +235,12 @@ export async function validateRestore({ read }) {
   for (const row of await rows('crank_app_pending_rows')) if (versions.get(row.version_id)?.workflow_id !== row.workflow_id) return false;
   for (const workflow of workflows.values()) {
     const graph = JSON.parse(workflow.draft_json);
-    if (!graph.trigger || !Array.isArray(graph.steps) || workflow.published_version_id && versions.get(workflow.published_version_id)?.workflow_id !== workflow.id) return false;
+    if (!graph.trigger || manualChoicesError(graph.trigger) || !Array.isArray(graph.steps) || workflow.published_version_id && versions.get(workflow.published_version_id)?.workflow_id !== workflow.id) return false;
     if (graph.trigger.type === 'intake_form' && intakeFieldError(graph.trigger.fields)) return false;
   }
   for (const version of versions.values()) {
     const graph = JSON.parse(version.graph_json);
-    if (!subflowRefs(graph.steps) || graph.trigger?.type === 'intake_form' && intakeFieldError(graph.trigger.fields)) return false;
+    if (!graph.trigger || manualChoicesError(graph.trigger) || !subflowRefs(graph.steps) || graph.trigger?.type === 'intake_form' && intakeFieldError(graph.trigger.fields)) return false;
     if (!workflows.has(version.workflow_id) || version.grant_source_version_id && versions.get(version.grant_source_version_id)?.workflow_id !== version.workflow_id) return false;
     const policy = JSON.parse(version.retry_policy_json);
     if (!policy || typeof policy !== 'object' || Array.isArray(policy) || Object.keys(policy).some(key => !['read_attempts','base_delay_ms','write_base_delay_ms','idempotent_write_attempts','elapsed_ms','jitter_ms','max_wait_ms','run_parked_ms'].includes(key) || !Number.isSafeInteger(policy[key]) || policy[key] < 0)) return false;
@@ -248,8 +249,10 @@ export async function validateRestore({ read }) {
     if (Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('') !== version.graph_digest) return false;
   }
   for (const draft of await rows('crank_workflow_drafts')) {
+    const graph = JSON.parse(draft.graph_json);
+    if (!graph.trigger || manualChoicesError(graph.trigger)) return false;
     if (!workflows.has(draft.workflow_id) || draft.base_version_id && versions.get(draft.base_version_id)?.workflow_id !== draft.workflow_id) return false;
-    const trigger = JSON.parse(draft.graph_json).trigger;
+    const trigger = graph.trigger;
     if (trigger?.type === 'intake_form' && intakeFieldError(trigger.fields)) return false;
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(draft.graph_json));
     if (Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('') !== draft.graph_digest) return false;

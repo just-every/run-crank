@@ -1,7 +1,9 @@
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { harness } from './harness.mjs';
 import { fakeEdge, jsonResponse, publish, startRun } from './kit.mjs';
+import { archive, inventory, rewritten } from './restore-journey.mjs';
 
 // The app's pages through their HTTP doors: the Flow editor reads a published
 // workflow's steps and runs, and an approval decided from the Approvals form
@@ -12,7 +14,7 @@ before(async () => { edge.routes.set('history.example', ({ body }) => { const in
 after(async () => { await h?.close() });
 
 const page = async path => { const r = await h.send(path, undefined, h.owner); assert.equal(r.status, 200, `${path}: ${r.text.slice(0, 200)}`); return r.text };
-const form = async (fields, path = '/app/action') => h.mf.dispatchFetch(h.origin + path, { method: 'POST', redirect: 'manual', headers: { host: new URL(h.origin).host, origin: h.origin, cookie: h.owner, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields).toString() });
+const form = async (fields, path = '/app/action', cookie = h.owner) => h.mf.dispatchFetch(h.origin + path, { method: 'POST', redirect: 'manual', headers: { host: new URL(h.origin).host, origin: h.origin, cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields).toString() });
 
 test('the flow editor shows the steps and runs; an approval decided from its form continues the run', async () => {
   assert.equal((await h.send('/app', undefined, h.owner)).headers.get('location'), '/setup', 'the owner finishes setup first');
@@ -181,4 +183,114 @@ test('Native visual drafting builds named branches, fences stale and unauthorize
   assert.equal(detail.steps.find(s=>s.step_id===fallback.id).output.body,'not qualified');
   assert.ok(!detail.steps.some(s=>s.step_id===qualified.id));
   assert.equal(version.number,published.version.number);
+});
+
+test('Harbour & Vine manual category survives entry, a rule revision and inactive restore', async () => {
+  const example = JSON.parse(await readFile(new URL('../examples/harbour-and-vine/stock-transfer.json', import.meta.url), 'utf8'));
+  const workflow = await h.post('workflows', example, h.owner, 201);
+  const path = `workflows/${workflow.id}`;
+  const editor = `/app/${path}`;
+  const input = (venue, bottles) => ({ venue, bottles, wine: 'House pinot noir' });
+  const search = `workflow-runs?workflow=${workflow.id}&q=carlton`;
+  const initial = await h.get(path);
+  const invalid = structuredClone(example.graph);
+  invalid.trigger.input_choices.venue.options.push(invalid.trigger.input_choices.venue.options[0]);
+  await h.post(`${path}/validate`, { graph: invalid }, h.owner, 422);
+
+  const preview = (venue, bottles) => h.post(`${path}/preview`, { sample: { input: input(venue, bottles) } });
+  assert.deepEqual((await preview('fitzroy', 11)).steps.find(step => step.path === 'transfer_size').matched, ['fallback']);
+  assert.deepEqual((await preview('carlton', 12)).steps.find(step => step.path === 'transfer_size').matched, ['case_review']);
+  assert.equal((await h.get(`workflow-runs?workflow=${workflow.id}`)).runs.length, 0);
+  const quoteAndPublish = async () => {
+    await h.post(`${path}/estimate`, { cost: { components: ['orchestration', 'connectors', 'models', 'executors'].map(kind => ({ kind, usd_per_run: '0', assumption: 'Local workflow rehearsal' })) } });
+    return h.post(`${path}/publish`, {}, h.owner, 201);
+  };
+  const original = await quoteAndPublish();
+  const email = 'carlton-lead@example.test';
+  assert.equal((await h.send('/auth/invite', { email, displayName: 'Carlton lead', role: 'member' }, h.owner)).status, 202);
+  const message = h.mail.findLast(message => message.to.includes(email));
+  const link = message.html.match(/href="([^"]*\/auth\/confirm\?token=[^"]+)"/)[1].replaceAll('&amp;', '&');
+  const confirmation = await h.send('/auth/confirm', { token: new URL(link, h.origin).searchParams.get('token') });
+  assert.equal(confirmation.status, 303);
+  const lead = (await h.send('/auth/operators', undefined, h.owner)).value.find(person => person.email === email);
+  await h.post(`team/${lead.id}`, { role: 'operator', workflow_ids: [workflow.id], connection_ids: [] });
+  const leadEditor = await h.send(editor, undefined, confirmation.cookie);
+  assert.equal(leadEditor.status, 200);
+  const originalEditor = leadEditor.text;
+  assert.ok(originalEditor.includes(`name="version_id" value="${original.version.id}"`));
+  assert.match(originalEditor, /<select name="run_choice_venue" required>.*value="fitzroy">Fitzroy.*value="carlton">Carlton/);
+  await h.post(`${path}/run`, { input: { bottles: 12 } }, h.owner, 422);
+  await h.post(`${path}/run`, { input: input('unknown', 12) }, h.owner, 422);
+  assert.equal((await h.get(`workflow-runs?workflow=${workflow.id}`)).runs.length, 0);
+  const routineForm = await form({ path: `/api/crank/${path}/run`, run_choice_venue: 'fitzroy', version_id: original.version.id, input: JSON.stringify(input('carlton', 11)) }, '/app/action', confirmation.cookie);
+  assert.equal(routineForm.status, 303);
+  const routineId = routineForm.headers.get('location').split('/').at(-1);
+  const routine = await h.get(`workflow-runs/${routineId}`);
+  assert.equal(routine.status, 'succeeded');
+  assert.equal(routine.trigger.input.venue, 'fitzroy');
+  const reviewForm = await form({ path: `/api/crank/${path}/run`, run_choice_venue: 'carlton', version_id: original.version.id, input: JSON.stringify({ wine: 'House pinot noir', bottles: 12 }) }, '/app/action', confirmation.cookie);
+  assert.equal(reviewForm.status, 303);
+  const reviewed = await h.get(reviewForm.headers.get('location').replace('/app/', ''));
+  assert.equal(reviewed.status, 'awaiting_approval');
+  const approvalPath = 'transfer_size/case_review/owner_review';
+  const decision = { path: approvalPath, digest: reviewed.waits[0].proposal_digest };
+  await h.post(`workflow-runs/${reviewed.id}/approve`, decision, confirmation.cookie, 403);
+  const approved = await h.post(`workflow-runs/${reviewed.id}/approve`, decision);
+  assert.equal(approved.status, 'succeeded');
+  assert.deepEqual((await h.get(search)).runs.map(run => run.id), [reviewed.id]);
+  assert.match(await page(`/app/runs?workflow=${workflow.id}&q=carlton`), /Sending venue[\s\S]+carlton/);
+
+  const waiting = await startRun(h, workflow, input('carlton', 12));
+  const revision = structuredClone(example.graph);
+  revision.steps[1].branches[0].when[0][0].value = 18;
+  revision.trigger.input_choices.venue.options[0].label = 'Fitzroy wine bar';
+  await h.post(`${path}/draft`, { graph: revision, draft_digest: initial.draft_digest });
+  assert.doesNotMatch(await page(editor), /<option value="fitzroy">Fitzroy wine bar/);
+  const comparison = await h.get(`${path}/compare?from=published&to=draft`);
+  assert.deepEqual(comparison.changes.find(change => change.before === 12), { path: '/steps/1/branches/0/when/0/0/value', kind: 'changed', before: 12, after: 18 });
+  assert.deepEqual((await preview('carlton', 12)).steps.find(step => step.path === 'transfer_size').matched, ['fallback']);
+  assert.deepEqual((await preview('carlton', 18)).steps.find(step => step.path === 'transfer_size').matched, ['case_review']);
+  assert.equal((await h.get(`workflow-runs/${waiting.id}`)).status, 'awaiting_approval');
+  await quoteAndPublish();
+  assert.match(await page(editor), /<option value="fitzroy">Fitzroy wine bar/);
+  assert.equal((await h.get(`workflow-runs/${waiting.id}`)).status, 'cancelled');
+  const stale = await form({ path: `/api/crank/${path}/run`, version_id: original.version.id, run_choice_venue: 'carlton', input: JSON.stringify(input('carlton', 12)) });
+  assert.equal(stale.status, 409);
+  assert.match(await stale.text(), /published workflow changed/);
+  assert.equal((await h.get(`workflow-runs?workflow=${workflow.id}`)).runs.length, 3);
+  assert.equal((await startRun(h, workflow, input('carlton', 12))).status, 'succeeded');
+  assert.equal((await startRun(h, workflow, input('carlton', 18))).status, 'awaiting_approval');
+  for (const invalid of [input('carlton', 11.5), { ...input('fitzroy', 12), wine: ' ' }]) {
+    const stopped = await startRun(h, workflow, invalid);
+    assert.equal(stopped.status, 'stopped_by_filter');
+    assert.equal(stopped.waits.length, 0);
+  }
+
+  const receiving = await harness('http://127.0.0.1:9');
+  try {
+    const exported = await archive(h);
+    const malformed = await rewritten(exported, (table, row) => {
+      if (table !== 'crank_workflows' || row.id !== workflow.id) return;
+      const graph = JSON.parse(row.draft_json);
+      graph.trigger.input_choices.venue.options = [];
+      row.draft_json = JSON.stringify(graph);
+    });
+    const refused = await receiving.post('data/restore', { archive: malformed, confirm: 'RESTORE' }, receiving.owner, 400);
+    assert.match(refused.error, /staged_validation/);
+    assert.deepEqual(await receiving.get('workflows'), []);
+    await receiving.post('data/restore', { archive: exported, confirm: 'RESTORE' });
+    assert.equal((await receiving.get(path)).status, 'paused');
+    assert.deepEqual((await receiving.get(`${path}/versions/1`)).graph.trigger.input_choices, example.graph.trigger.input_choices);
+    assert.deepEqual((await receiving.get(`${path}/versions/2`)).graph.trigger.input_choices, revision.trigger.input_choices);
+    const restored = (await receiving.get(search)).runs.find(run => run.id === reviewed.id);
+    assert.deepEqual(restored.trigger.input, input('carlton', 12));
+    const stockHistory = text => inventory(text).filter(record => {
+      const { table, row } = JSON.parse(record);
+      return row.workflow_id === workflow.id && ['crank_workflow_versions', 'crank_workflow_drafts', 'crank_wf_runs'].includes(table);
+    });
+    assert.deepEqual(stockHistory(await archive(receiving)), stockHistory(exported));
+    await receiving.post(`${path}/run`, { input: input('carlton', 12) }, receiving.owner, 409);
+  } finally {
+    await receiving.close();
+  }
 });

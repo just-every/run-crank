@@ -24,6 +24,10 @@ rer export --output exports/crank.rer
 chmod 600 exports/crank.rer
 ```
 
+Use `rer preview --stop` if the installation is running in preview. If the
+stop command reports an error, repeat it with `--json` and check that the
+managed server has stopped before retrying the transfer.
+
 The browser download supports archives up to 8 MiB; use the command when it asks
 you to. Keep archive files outside public or shared folders.
 
@@ -84,14 +88,20 @@ paste the archive text under **Restore into an empty installation**, type
 `RESTORE`, and select **Restore archive**. The form is for small archives only;
 use the command if it refuses the size.
 
-For a larger archive, use a separate empty checkout with the app stopped:
+For a larger archive, use a separate empty checkout with the app stopped. From
+the source checkout, set `CRANK_ARCHIVE` to the absolute path of the private
+archive. A relative `exports/` path would resolve in the receiving checkout.
 
 ```sh
-npx -y @runeditrun/rer install just-every/run-crank
-cd run-crank
-rer import --input exports/crank.rer --yes
-rer setup --owner-email you@example.com
-rer dev
+export CRANK_ARCHIVE="$PWD/exports/crank.rer"
+git worktree add --detach ../crank-restore HEAD
+(
+  cd ../crank-restore
+  rer install &&
+  rer import --input "$CRANK_ARCHIVE" --yes &&
+  rer setup --owner-email you@example.com &&
+  rer dev
+)
 ```
 
 Supply your own owner email. The archive must be a regular private file; use
@@ -103,6 +113,31 @@ again; restored history does not recreate their sign-in access.
 Review the restored flow destinations and run history before activating flows
 or deliberately replaying any eligible failed run. Restore preserves history;
 it does not undo an effect that already happened at a destination.
+
+## Upgrade a customized installation
+
+1. Stop the source app. Commit the edition's source changes, including branding,
+   graph templates and any added migrations, and record `git rev-parse HEAD`
+   with a fresh private `.rer` export. The archive carries saved workflow drafts,
+   published graph versions and retained runs. Git carries the edition source
+   and its defaults. Keep the matching source revision and archive together.
+   Retain private settings and any data-class key file separately.
+2. Integrate the new seed revision on a separate branch. Preserve the Crank
+   product, database and binding identifiers and all applied migration files.
+   Add new migrations at the end of the history. Inspect the merged branding,
+   pinned runtime and dependencies, and any changes to the archive policy.
+3. Rehearse recovery in an empty worktree at the upgrade revision using the
+   commands above, substituting that revision for `HEAD`. Keep the original
+   checkout and its state for recovery. If a restore reports `schema_mismatch`,
+   retry into a separate empty checkout at the recorded source revision and
+   test a supported forward migration from there. Preserve the original
+   archive and migration history while resolving the incompatibility.
+4. Check a known run and its custom column and search result, inspect draft and
+   published versions, and export again to a new path. Check that restored work
+   is inactive. Reapply installation settings and review pending work before
+   granting the receiving installation authority. Keep the old revision and
+   its pre-upgrade archive for rollback. A newer archive can require schema
+   changes the old revision does not have.
 
 ## Erase a run
 

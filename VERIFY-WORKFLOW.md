@@ -59,6 +59,11 @@ Unknown or malformed selections fail. Without `SEED_VERIFY_SHARD`, local
 `rer verify` retains the build and every command in both arrays. Stop managed
 servers before local verification as described in `RUN-LOCALLY.md`.
 
+Run `pnpm exec playwright install chromium` after installing the pinned
+dependencies, before local verification or standalone browser tests. Playwright
+uses the browser revision that matches this checkout's dependency. A system
+Chromium or a browser cached for an earlier revision does not satisfy it.
+
 ## Full, light and reused coverage
 
 `node scripts/verify-ci.mjs --plan` emits the coverage, tier, selected readers

@@ -128,7 +128,7 @@ main.crank { min-width: 0; padding: 28px 30px 24px; background: var(--app-sheet)
 .menu > summary::-webkit-details-marker { display: none; }
 .menu-body { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; display: grid; gap: 8px; width: 240px; padding: 12px; background: var(--surface); border: 1px solid var(--app-card-edge); border-radius: 12px; box-shadow: var(--shadow-lift); }
 .menu-body p { font-size: 13px; color: var(--body); }
-.run-menu .menu-body { width: 300px; }
+.run-menu .menu-body { left: auto; right: 0; width: 300px; max-height: min(70dvh, 34rem); overflow-y: auto; }
 
 /* Lists of rows. */
 .list > li + li { border-top: 1px solid var(--line); }
@@ -207,7 +207,9 @@ a.list-row:hover { background: var(--row); border-radius: 10px; }
   .top-bar::before { bottom: auto; height: 64px; }
   .lockup { font-size: 27px; } .lockup img { width: 36px; height: 36px; }
   .crumbs { order: 3; flex-basis: 100%; font-size: 14px; } .crumbs strong { font-size: 15px; }
-  .bar-actions { order: 4; flex-basis: 100%; }
+  .bar-actions { position: relative; order: 4; flex-basis: 100%; }
+  .run-menu { position: static; }
+  .run-menu .menu-body { left: 0; right: auto; width: min(300px, 100%); }
   .person { padding-right: 4px; } .person-name { display: none; }
   .app-frame { display: block; }
   .rail { padding: 8px 12px; background: var(--app-rail); border-right: 0; border-bottom: 1px solid var(--app-edge); }

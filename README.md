@@ -36,6 +36,11 @@ For an installation with your own owner email, run `npx -y @runeditrun/rer insta
 uses an ordinary email sign-in link from the gated development outbox instead
 of dev identity. `rer dev --as admin` and `--as member` open local role personas.
 
+Already on an adaptation branch? Run `rer dev` from that checkout. See
+[Adapt Crank for your business](docs/ADAPTING.md) for the workflow and upgrade
+rehearsal, and [local launch recovery](RUN-LOCALLY.md#recover-a-first-launch)
+if a pinned download fails.
+
 ## Do the first jobs
 
 In a second terminal in this checkout, start the included receiving application
@@ -108,17 +113,20 @@ Credentials are stored as hashes, revoked immediately, and excluded from archive
 
 ## Export and restore
 
+If you are adapting Crank, see [Adapt Crank for your business](docs/ADAPTING.md)
+and [upgrade a customized installation](docs/BACKUP-RESTORE.md#upgrade-a-customized-installation).
+Keep the source revision that matches each archive.
+
 With the app stopped, these commands support archives larger than the browser's
 small-archive interface:
 
 ```sh
+rer dev --stop
 rer export --output exports/crank.rer
-# In a separate, empty clone (npx -y @runeditrun/rer install just-every/run-crank):
-rer import --input exports/crank.rer --yes
-rer setup --owner-email you@example.com
-rer dev
 ```
 
+Restore into a [separate worktree](docs/BACKUP-RESTORE.md#restore-into-an-empty-installation)
+at the source revision or the intended upgrade revision.
 The archive must be a regular private file (`chmod 600 exports/crank.rer`).
 It includes workflow and move-in data, but no owners, sessions, tokens or private
 configuration. Set up your destination owner and credentials again. Restored

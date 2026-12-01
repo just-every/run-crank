@@ -1,0 +1,111 @@
+diff --git a/public/fonts/fonts.css b/public/fonts/fonts.css
+index 09dc4e0c..ed0ff2fd 100644
+--- a/public/fonts/fonts.css
++++ b/public/fonts/fonts.css
+@@ -21,7 +21,7 @@ button, input, select, textarea { font-family: inherit; }
+   --rer-wordmark-tracking: -.035em;
+
+   /* Ink and paper */
+-  --navy: #011646;
++  --navy: #702D46;
+   --ink: var(--rer-text);
+   --body: #4e5a73;
+   --soft: #6b7690;
+diff --git a/public/rer-theme.css b/public/rer-theme.css
+index bfb4bec3..be51d92e 100644
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -18,7 +18,7 @@
+   --rer-focus: #1667e0;
+   --rer-link: #061943;
+   --rer-radius: 16px;
+-  --rer-accent: #011646;
++  --rer-accent: #702D46;
+   --rer-accent-text: #ffffff;
+   --rer-logo: url('/brand/mark.svg');
+ }
+diff --git a/public/ui/shell.css b/public/ui/shell.css
+index b25044f5..8ce3bece 100644
+--- a/public/ui/shell.css
++++ b/public/ui/shell.css
+@@ -5,7 +5,7 @@ body.crank-app { --app-field-edge: #8290a8; --app-control-edge: #8290a8; --soft:
+ .crank-app :where(h1, h2, h3, h4, p, dl, dd, pre, ol, ul) { margin: 0; }
+ .crank-app :where(ol, ul) { padding: 0; list-style: none; }
+ .crank-app a { color: inherit; }
+-.crank-app :focus-visible { outline: 3px solid #011646; outline-offset: 3px; border-radius: 6px; scroll-margin-block: 16px; }
++.crank-app :focus-visible { outline: 3px solid #702D46; outline-offset: 3px; border-radius: 6px; scroll-margin-block: 16px; }
+ .crank-app code, .crank-app pre, .crank-app .mono { font-family: var(--font-mono); font-size: 13px; }
+ .crank-app code { overflow-wrap: anywhere; }
+ .crank-app pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-field); background: var(--row); line-height: 1.6; max-width: 100%; }
+@@ -70,7 +70,7 @@ main.crank { min-width: 0; padding: 28px 30px 24px; background: var(--app-sheet)
+ .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 17px; border: 1px solid var(--app-control-edge); border-radius: 11px; background: rgba(255, 255, 255, .92); color: var(--ink); font: 600 14px/1.2 var(--font-body); text-decoration: none; white-space: nowrap; cursor: pointer; }
+ .btn:hover { background: #f1f7ff; }
+ .btn-primary { background: var(--navy); border-color: var(--navy); color: #fff; box-shadow: 0 10px 20px -14px rgba(1, 22, 70, .8); }
+-.btn-primary:hover { background: #0d2766; }
++.btn-primary:hover { background: #582135; }
+ .btn-danger { color: #b3263e; border-color: #ebbcc5; }
+ .btn-small { min-height: 34px; padding: 6px 13px; font-size: 13px; }
+ .btn[disabled] { opacity: .55; cursor: default; }
+@@ -250,7 +250,7 @@ a.list-row:hover { background: var(--row); border-radius: 10px; }
+ }
+
+ /* Keyboard focus stays distinct from both the control and its surrounding sheet. */
+-.crank-app :is(input, select, textarea):focus-visible { outline: 3px solid #011646; outline-offset: 3px; box-shadow: none; }
++.crank-app :is(input, select, textarea):focus-visible { outline: 3px solid #702D46; outline-offset: 3px; box-shadow: none; }
+ .skip-link { position: absolute; z-index: 200; left: 12px; top: 12px; padding: 10px 16px; background: white; color: var(--ink); border: 1px solid var(--navy); border-radius: 8px; transform: translateY(-160%); }
+ .skip-link:focus { transform: none; }
+ .crank-app :is(h1, h2, h3, h4, p, summary) { overflow-wrap: anywhere; }
+diff --git a/src/branding.json b/src/branding.json
+index 2b6de162..8b3b85fa 100644
+--- a/src/branding.json
++++ b/src/branding.json
+@@ -1,4 +1,4 @@
+ {
+-  "name": "Crank",
+-  "primaryColor": "#011646"
++  "name": "Harbour & Vine",
++  "primaryColor": "#702D46"
+ }
+diff --git a/src/crank/ui/document.ts b/src/crank/ui/document.ts
+index 5606011a..105435c5 100644
+--- a/src/crank/ui/document.ts
++++ b/src/crank/ui/document.ts
+@@ -32,5 +32,5 @@ export const plural = (count:number, one:string, many=one+'s') => `${count.toLoc
+ export async function document(title:string,content:string,actor?:any,status=200,page:Page={}) {
+   // Existing view alerts already announce their own errors; keep one announcement.
+   const feedback = status >= 400 && !/\srole\s*=\s*["']alert["']/i.test(content) ? `<div role="alert">${content}</div>` : content
+-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Crank</title><link rel="icon" href="/brand/mark.svg">${fontHead}<link rel="stylesheet" href="/rer-theme.css"><link rel="stylesheet" href="/ui/shell.css"><link rel="stylesheet" href="/ui/pages.css"><link rel="stylesheet" href="/ui/tooltips.css">${page.editor?'<link rel="stylesheet" href="/ui/editor.css">':''}<script src="/crank.js" defer></script><script src="/decision.js" defer></script></head><body class="crank-app">${shell(title,feedback,actor,page)}</body></html>`,{status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'strict-origin','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}})
++  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Harbour &amp; Vine</title><link rel="icon" href="/brand/mark.svg">${fontHead}<link rel="stylesheet" href="/rer-theme.css"><link rel="stylesheet" href="/ui/shell.css"><link rel="stylesheet" href="/ui/pages.css"><link rel="stylesheet" href="/ui/tooltips.css">${page.editor?'<link rel="stylesheet" href="/ui/editor.css">':''}<script src="/crank.js" defer></script><script src="/decision.js" defer></script></head><body class="crank-app">${shell(title,feedback,actor,page)}</body></html>`,{status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'strict-origin','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}})
+ }
+diff --git a/src/crank/ui/shell.ts b/src/crank/ui/shell.ts
+index 082882fd..3228f270 100644
+--- a/src/crank/ui/shell.ts
++++ b/src/crank/ui/shell.ts
+@@ -26,10 +26,10 @@ const shortName = (name: string) => { const [first, last] = name.split(/\s+/); r
+ function topBar(title: string, actor: any, page: Page) {
+   const crumbs = page.crumbs?.length ? `<nav class="crumbs" aria-label="Breadcrumb">${page.crumbs.map(([label, href]) => `<a href="${esc(href)}">${esc(label)}</a><span aria-hidden="true">/</span>`).join('')}<strong aria-current="page">${esc(title)}</strong></nav>` : ''
+   const person = actor ? `<a class="search control-tooltip" href="/app/runs#run-search" aria-label="Search runs" aria-describedby="search-tooltip"><span class="control-tooltip-label" role="tooltip" id="search-tooltip">Search runs</span>${icon('search')}</a><a class="person control-tooltip" href="/app/account" aria-describedby="account-tooltip" aria-label="${esc(actor.name)} · ${esc(actor.team?.role ?? actor.product_role ?? actor.role)}"><span class="control-tooltip-label" role="tooltip" id="account-tooltip">Your account</span><span class="avatar" aria-hidden="true">${esc(initials(actor.name ?? ''))}</span><span class="person-name">${esc(shortName(actor.name ?? ''))}<small>${esc(actor.team?.role ?? actor.product_role ?? actor.role)}</small></span></a>` : ''
+-  return `<header class="top-bar${page.bar ? ' has-bar' : ''}"><a class="lockup" href="/app" aria-label="Crank flows"><img src="/brand/mark.svg" alt="" width="44" height="44"><span data-rer-name>Crank</span></a>${crumbs}${page.bar ? `<div class="bar-actions">${page.bar}</div>` : ''}<div class="top-person">${person}</div></header>`
++  return `<header class="top-bar${page.bar ? ' has-bar' : ''}"><a class="lockup" href="/app" aria-label="Harbour &amp; Vine workflows"><img src="/brand/mark.svg" alt="" width="44" height="44"><span data-rer-name>Harbour &amp; Vine</span></a>${crumbs}${page.bar ? `<div class="bar-actions">${page.bar}</div>` : ''}<div class="top-person">${person}</div></header>`
+ }
+
+ export function shell(title: string, content: string, actor: any, page: Page) {
+   const heading = page.editor ? '' : `<div class="page-head"><div><h1>${esc(title)}</h1>${page.intro ? `<p class="page-intro">${page.intro}</p>` : ''}</div>${page.tools ? `<div class="page-tools">${page.tools}</div>` : ''}</div>`
+-  return `<a class="skip-link" href="#main">Skip to main content</a>${topBar(title, actor, page)}<div class="app-frame${page.editor ? ' is-editor' : ''}">${actor ? navigation(title, actor.role === 'owner', page.approvals ?? 0, page.section) : ''}<main class="crank" id="main" tabindex="-1"><div class="notice" data-decision-status role="status" aria-live="polite" aria-atomic="true" tabindex="-1" hidden></div>${heading}${content}<footer class="app-footer">Crank · Published workflows run unattended; approval steps are optional</footer></main></div>`
++  return `<a class="skip-link" href="#main">Skip to main content</a>${topBar(title, actor, page)}<div class="app-frame${page.editor ? ' is-editor' : ''}">${actor ? navigation(title, actor.role === 'owner', page.approvals ?? 0, page.section) : ''}<main class="crank" id="main" tabindex="-1"><div class="notice" data-decision-status role="status" aria-live="polite" aria-atomic="true" tabindex="-1" hidden></div>${heading}${content}<footer class="app-footer">Harbour &amp; Vine · Venue stock transfers and approvals</footer></main></div>`
+ }
+diff --git a/src/identity.ts b/src/identity.ts
+index 33c1f1a1..38f24ad7 100644
+--- a/src/identity.ts
++++ b/src/identity.ts
+@@ -8,8 +8,8 @@ import site from '../deploy-site.json'
+ export const identity: EditionIdentity = {
+   product: branding.name,
+   deployment: branding.name,
+-  purpose: '{deployment} connects incoming events to approved actions, with every run visible.',
+-  tagline: 'The busywork runs itself. Crank connects your apps and runs every step on schedule: a 100% free, open source alternative to Zapier, Make and Workato.',
++  purpose: '{deployment} keeps stock transfers and venue approvals in one place.',
++  tagline: 'Stock transfers and approvals for our Melbourne venues.',
+   signInPath: '/signin',
+   // The run site `rer deploy --site` publishes (deploy-site.json).
+   runSite: `https://${site.domain}`,

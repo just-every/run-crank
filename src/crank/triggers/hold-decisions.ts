@@ -7,7 +7,9 @@ import type { RunRow } from '../engine/types'
 import { CrankError, id, now, requireValue, stmt, type Actor, type CrankEnv } from '../model'
 import { auditStatement } from '../ops/audit'
 import { requireHoldCost } from '../ops/hold-cost'
+import { openText } from '../ops/payload-seal'
 import { getHold } from './admission'
+import { manualInputChoices, requireManualChoices } from './manual'
 
 /** A reviewed batch snapshot, its decision, and every queued run commit together.
  * Dispatch happens afterwards, so executor loss cannot lose a released event. */
@@ -24,6 +26,15 @@ export async function decideHold(env: CrankEnv, actor: Actor, holdId: string, de
   if (decision === 'release') {
     reviewed = await requireHoldCost(env, holdId, keys)
     requireValue(input.estimate_fingerprint === reviewed.fingerprint, 'Review the current cost estimate and supply its estimate_fingerprint', 409)
+    const version = await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE id=? AND workflow_id=?', reviewed.version_id, reviewed.workflow_id).first<{ graph_json: string }>()
+    requireValue(version, 'The published workflow changed; review the current held batch', 409)
+    const { trigger } = JSON.parse(version.graph_json)
+    if (manualInputChoices(trigger).length) {
+      for (const item of reviewed.items) {
+        const payload = JSON.parse((await openText(env, reviewed.workflow_id, item.payload_json))!)
+        requireManualChoices(trigger, payload?.input)
+      }
+    }
   }
   const at = now(), guard = id(), selected = (reviewed?.items ?? items).map(item => ({ key: item.item_key, run: id() })), encoded = JSON.stringify(selected)
   const statements: D1PreparedStatement[] = []

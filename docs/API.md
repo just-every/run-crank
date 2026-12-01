@@ -78,13 +78,25 @@ only that branch and ends the run when it finishes. The run detail records
 the deadline and timeout outcome. A decision submitted on or after the
 deadline returns HTTP 409.
 
+A manual trigger can declare `input_choices` with up to 12 required fields.
+Each field has a `label` and `options` with 1 to 30 unique `{value,label}`
+entries. Field names are lowercase letters, digits or underscores, start with
+a letter and have at most 40 characters. Option values are lowercase slugs of
+up to 60 characters with letters, digits, hyphens or underscores, starting with
+a letter or digit. Labels must be nonblank and have at most 80 characters. `POST /workflows/:id/run`
+checks the published choices and returns 422 for missing or unknown values.
+Callers may include `version_id` from the workflow's `published_version_id` to
+require that exact version. A stale version returns 409.
+See [Adapt Crank](ADAPTING.md#add-a-category-to-manual-runs) for the form,
+run columns, search and restore behavior.
+
 | Method and path | Role | Meaning |
 | --- | --- | --- |
 | GET/POST `/workflows` | Person or agent / owner, admin, agent | List (`q`, `folder`) or create a draft `{name,graph,description?,folder?}` |
 | GET `/workflows/:id` | Person or agent | Draft, versions with their recorded authority, webhook URLs (no secrets) |
 | POST `/workflows/:id/draft`, `/validate`, `/duplicate` | Owner, admin, agent | Edit or check a draft; validation names the step |
 | POST `/workflows/:id/publish`, `/pause`, `/resume` | Native/dev owner | Publish a new immutable version; pausing holds new events |
-| POST `/workflows/:id/run` | Owner, admin, agent | On-demand run `{input}` of the published version |
+| POST `/workflows/:id/run` | Owner or scoped admin/operator session | On-demand run `{input,business_key?,version_id?}` of the published version |
 | GET `/workflow-runs/:id/replay` | Native/dev owner | Digest-bound failed-step preview, retained input and prior effects; `linked_repair` mode for succeeded continue-on-error items |
 | POST `/workflow-runs/:id/replay` | Native/dev owner | Selected `paths` (1–100), preview `digest`, optional input `corrections` keyed by path; returns resumed run or linked repair |
 | GET `/workflows/:id/compare` | Signed-in reader | Exact graphs and JSON Pointer changes; `from`/`to` select `published`, `draft`, or a retained version number |
