@@ -14,9 +14,11 @@ after(async () => { await h?.close() });
 const MINUTE = 60000;
 const form = (body, headers = {}) => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers }, body });
 
-test('Inbound email admits forwarded fields and files once and refuses sender, authentication and alias authority failures',()=>inboundEmailJourney());
-test('Inbound email bounds raw streams and MIME and fences in-flight revocation and stale owner authority',()=>inboundEmailBoundsJourney());
-test('Inbound email restores complete inactive custody and erases files without replay or archive resurrection',()=>inboundEmailCustodyJourney());
+test('Inbound email authenticates admission, bounds MIME and preserves inactive custody and erasure', async () => {
+  await inboundEmailJourney();
+  await inboundEmailBoundsJourney();
+  await inboundEmailCustodyJourney();
+});
 
 test('TRIG-001: a secret URL admits form posts once per dedup window, verifies Stripe signatures and rotates', async () => {
   const w = await publish(h, 'Quote requests', { trigger: { type: 'webhook', dedup: { window_minutes: 5 } }, steps: [{ id: 'lead', type: 'map', input: { customer: '{{trigger.body.customer}}', amount: '{{trigger.body.amount}}' } }] });
@@ -73,7 +75,13 @@ test('TRIG-001: raw GET and multipart files are mappable, and a synchronous resp
   assert.equal(answer.status, 201); assert.deepEqual(answer.value, { greeting: 'ADA' });
 });
 
-test('Twilio-signed webhooks authenticate the delivered body, so a reused signature cannot carry other content', async () => {
+test('TRIG-001: webhooks authenticate Twilio bodies and partner headers, and sandbox workflow HTML', async () => {
+  await checkTwilioSignature();
+  await checkWebhookHeaderCustody();
+  await checkWebhookHtmlSandbox();
+});
+
+async function checkTwilioSignature() {
   const secret = fakeSecret('twilio-auth');
   const signing = await connection(h, { app: 'webhook', label: 'Twilio auth token', auth_kind: 'signing_secret', secret: { secret } });
   const w = await publish(h, 'Inbound texts', { trigger: { type: 'webhook', signature: { preset: 'twilio' }, signing_connection_id: signing.id }, steps: [{ id: 'text', type: 'map', input: { body: '{{trigger.body.Body}}' } }] });
@@ -93,9 +101,9 @@ test('Twilio-signed webhooks authenticate the delivered body, so a reused signat
     assert.equal(forged.status, 401, forged.text);
   }
   assert.equal((await runs(h, w)).length, accepted, 'an unsigned body starts no run');
-});
+}
 
-test('A webhook header credential admits deliveries but is never kept in run history', async () => {
+async function checkWebhookHeaderCustody() {
   const secret = fakeSecret('hook-header');
   const signing = await connection(h, { app: 'webhook', label: 'Partner header secret', auth_kind: 'signing_secret', secret: { secret } });
   const w = await publish(h, 'Partner orders', { trigger: { type: 'webhook', header_auth: { header: 'X-Hook-Secret', connection_id: signing.id } }, steps: [{ id: 'order', type: 'map', input: { ref: '{{trigger.body.ref}}', partner: '{{trigger.headers.x-partner}}' } }] });
@@ -107,9 +115,9 @@ test('A webhook header credential admits deliveries but is never kept in run his
   assert.deepEqual(stepOf(run, 'order').output, { ref: 'A1', partner: 'Northline' }, 'other delivery headers stay mappable');
   assert.ok(!JSON.stringify(run).includes(secret), 'the run keeps no copy of the header credential');
   assert.ok(!JSON.stringify(await runs(h, w)).includes(secret));
-});
+}
 
-test('Webhook responses with workflow-chosen content render sandboxed, without script or app-origin authority', async () => {
+async function checkWebhookHtmlSandbox() {
   const markup = '<p>Order delayed</p><script>globalThis.crankInjected=1</script>';
   const status = await publish(h, 'Order status page', { trigger: { type: 'webhook', methods: ['GET'], response: { mode: 'sync', timeout_ms: 5000 } }, steps: [
     { id: 'reply', type: 'respond', input: { headers: { 'content-type': 'text/html', 'content-security-policy': "script-src 'unsafe-inline'" }, body: '{{trigger.query.message}}' } }] });
@@ -121,11 +129,13 @@ test('Webhook responses with workflow-chosen content render sandboxed, without s
     assert.match(policy, /(^|;)\s*sandbox\s*(;|$)/); assert.doesNotMatch(policy, /allow-|unsafe-inline/);
     assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
   }
-});
+}
 
 const rss = items => `<?xml version="1.0"?><rss version="2.0"><channel><title>Harbour news</title>${items.map(i => `<item><guid>${i.guid}</guid><title>${i.title}</title><link>https://news.example/${i.guid}</link><pubDate>Fri, 16 Oct 2026 12:00:00 GMT</pubDate></item>`).join('')}</channel></rss>`;
-test('WORK-014: feed samples preserve source and mappings without consuming the next production poll', feedSampleJourney);
-test('WORK-014: feed sample migration restores retained samples from earlier archives', feedSampleUpgradeJourney);
+test('WORK-014: feed samples preserve source and mappings across capture and archive migration', async () => {
+  await feedSampleJourney();
+  await feedSampleUpgradeJourney();
+});
 test('BASE-003: interrupted poll admission retries unseen items after restart and closes the abandoned attempt without duplicate work', async () => {
   const edge = fakeEdge();
   edge.routes.set('poll-recovery.example', () => jsonResponse([{ id: 'first' }, { id: 'second' }]));
@@ -607,21 +617,44 @@ test('TRIG-001: envelope identity, transactional admission and revocation preser
 });
 
 import {crmPollJourney,subscriptionPollJourney,comparisonPollJourney,transitionTimezoneJourney} from './app-poll-journey.mjs';
-test('Native CRM polls seed watched properties and recover complete overlapping pages without duplicate effects', async()=>{await crmPollJourney();await comparisonPollJourney();const {appHistoryJourney}=await import('./app-history-journey.mjs');await appHistoryJourney();await transitionTimezoneJourney()});
-test('Sheet changes wait for complete stable rows and preserve per-record identities across restart and restore', async()=>{const {sheetPollJourney}=await import('./sheet-poll-journey.mjs');await sheetPollJourney();await sheetPollJourney({provider:'microsoft_excel'});await sheetPollJourney({provider:'microsoft_excel',table:true});const {interruptedAppAdmission}=await import('./app-poll-interruption.mjs');await interruptedAppAdmission()});
-test('Airtable updates compare named fields after complete pagination and retain both change identities', async()=>{const {airtablePollJourney}=await import('./airtable-poll-journey.mjs');await airtablePollJourney()});
+test('Native CRM, commerce and accounting polls recover complete pages and admit watched changes once', async () => {
+  const { appHistoryJourney } = await import('./app-history-journey.mjs');
+  const { commercePollJourney } = await import('./commerce-poll-journey.mjs');
+  const { accountingPollJourney } = await import('./accounting-poll-journey.mjs');
+  await crmPollJourney();
+  await comparisonPollJourney();
+  await appHistoryJourney();
+  await transitionTimezoneJourney();
+  await commercePollJourney();
+  await accountingPollJourney();
+});
+
+test('Sheet, Airtable and list polls compare complete authorized snapshots and retain stable identities', async () => {
+  const { sheetPollJourney } = await import('./sheet-poll-journey.mjs');
+  const { interruptedAppAdmission } = await import('./app-poll-interruption.mjs');
+  const { airtablePollJourney } = await import('./airtable-poll-journey.mjs');
+  const { listPollJourney } = await import('./list-poll-journey.mjs');
+  await sheetPollJourney();
+  await sheetPollJourney({ provider: 'microsoft_excel' });
+  await sheetPollJourney({ provider: 'microsoft_excel', table: true });
+  await interruptedAppAdmission();
+  await airtablePollJourney();
+  await listPollJourney();
+});
+
 test('Mailbox polling retains records through visible subscription expiry and restarted renewal', subscriptionPollJourney);
 
-test('SharePoint and custom JSON lists compare only complete current records under live account authority', async()=>{const {listPollJourney}=await import('./list-poll-journey.mjs');await listPollJourney()});
+test('Configured connector and native table polls preserve request boundaries and revision custody', async () => {
+  const { customPollJourney } = await import('./custom-poll-journey.mjs');
+  const { tablePollJourney } = await import('./table-poll-journey.mjs');
+  await customPollJourney();
+  await tablePollJourney();
+});
 
-test('Subject erasure removes unadmitted app observations and permanently fences source replay', async()=>{const {appSubjectJourney,appSubjectConcurrencyJourney}=await import('./app-subject-journey.mjs');await appSubjectJourney();await appSubjectConcurrencyJourney()});
-
-test('Snapshot retention expires only old inactive payloads and preserves comparison identities', async()=>{const {appRetentionJourney}=await import('./app-retention-journey.mjs');await appRetentionJourney()});
-
-test('Pipedrive, Shopify and Zendesk snapshots admit only watched changes from complete authorized pages', async()=>{const {commercePollJourney}=await import('./commerce-poll-journey.mjs');await commercePollJourney()});
-
-test('Pinned custom polling retains reviewed request boundaries and current consent across pages and admissions', async()=>{const {customPollJourney}=await import('./custom-poll-journey.mjs');await customPollJourney()});
-
-test('Operational table changes preserve native custody and revision identities without synthetic credentials', async()=>{const {tablePollJourney}=await import('./table-poll-journey.mjs');await tablePollJourney()});
-
-test('Accounting snapshots preserve watched changes and tenant boundaries through complete reads', async()=>{const {accountingPollJourney}=await import('./accounting-poll-journey.mjs');await accountingPollJourney()});
+test('App snapshot erasure fences subject replay and retention preserves comparison identities', async () => {
+  const { appSubjectJourney, appSubjectConcurrencyJourney } = await import('./app-subject-journey.mjs');
+  const { appRetentionJourney } = await import('./app-retention-journey.mjs');
+  await appSubjectJourney();
+  await appSubjectConcurrencyJourney();
+  await appRetentionJourney();
+});

@@ -1,7 +1,9 @@
 import { aiClassificationJourney, aiAuthorityJourney, aiCustodyJourney, aiSummarizeJourney } from './ai-steps-journey.mjs';
-test('AI classification validates text and output, meters known and unknown costs and stops downstream writes', aiClassificationJourney);
-test('AI classification retries only rejected requests and fences parked budgets and current dispatch authority', aiAuthorityJourney);
-test('AI classification retains uncertain billed identities without replay and restores complete inactive custody', aiCustodyJourney);
+test('AI classification validates output and costs, fences retries and preserves uncertain billed requests', async () => {
+  await aiClassificationJourney();
+  await aiAuthorityJourney();
+  await aiCustodyJourney();
+});
 test('AI Summarize maps local model text downstream and stops on invalid output', aiSummarizeJourney);
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -440,13 +442,17 @@ test('WORK-008: draft edits are listed with author, time and change; one-action 
 
 test('EXEC-003: run notices retain channel outcomes and safely recover definite non-delivery', async () => { await runNoticesJourney(); });
 
-test('WORK-009: typed native questions survive restart, answer once and preserve calendar, timeout and inactive custody', async () => { await collectJourney(); });
-test('WORK-009: owners assign a typed inbox request to one active member who answers once after restart', assignedCollectJourney);
+test('WORK-009: native questions and assigned inbox requests answer once across restart and preserve custody', async () => {
+  await collectJourney();
+  await assignedCollectJourney();
+});
 test('TEAM-005: approval deadlines skip weekends and holidays, route once across restart and refuse late decisions', approvalDeadlineJourney);
 
 test('WORK-006: callers pin typed pure and native graph children, independently upgrade, roll back and restore inactive', async () => { await subflowsJourney(); });
 
 test('WORK-007: owner-only operational tables serialize ten runs and list pops with receipts and inactive erasure-safe restore', async () => { await tableStateJourney(); });
-test('WORK-007: named intake validates and maps one run per key, restores inactive and erases the submission', intakeFormsJourney);
-test('WORK-007: a receiving owner can resume one restored intake run while the form stays inactive', intakeRestoreContinuation);
-test('WORK-007: subject erasure removes intake repairs and their source and keeps the key fenced', intakeSubjectErasure);
+test('WORK-007: named intake maps one run per key and preserves authority during inactive restore, continuation and erasure', async () => {
+  await intakeFormsJourney();
+  await intakeRestoreContinuation();
+  await intakeSubjectErasure();
+});

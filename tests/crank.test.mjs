@@ -501,16 +501,17 @@ test('MIG-006 Move in compares captured writes by event ID and gates cutover wit
  } finally { await local.close(); }
 });
 
-test('Native n8n original code keeps reviewed sandbox identity through restart and schema refusal', originalCodeJourney);
+test('Native n8n code and account binding preserve reviewed authority through restart, refusal and revocation', async () => {
+  await originalCodeJourney();
+  await n8nBindingJourney();
+});
 
-test('Native n8n stream transforms process the complete bounded stream before receiver writes', transformStreamJourney);
-
-test('Native n8n fresh account binding keeps source references inactive and enforces revocation', n8nBindingJourney);
-
-test('Native n8n condition operators preserve source types and short circuit receiver dispatch', n8nConditionsJourney);
-test('Native n8n date arithmetic preserves calendar results and retained JSON through reviewed migration', n8nDateTimeJourney);
-
-test('Native n8n multi-item batches retain node barriers and replay only failed receiver work', batchLoopJourney);
+test('Native n8n streams, conditions, dates and batches preserve source semantics and receiver boundaries', async () => {
+  await transformStreamJourney();
+  await n8nConditionsJourney();
+  await n8nDateTimeJourney();
+  await batchLoopJourney();
+});
 
 test('MIG-001 native graph review, exact apply, restart, branch outcomes and protected undo',async()=>{
  await conversionJourney();

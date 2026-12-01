@@ -6,7 +6,11 @@ import { driftCost, driftFixture } from './drift-fixture.mjs';
 import { driftRepairJourney } from './drift-journey.mjs';
 import { connection, fakeEdge, fakeSecret, jsonResponse, publish, startRun } from './kit.mjs';
 
-test('Changelog-drafted drift repair tests twenty retained cases, refuses scopes and stale approval, preserves effects and resumes held runs once', driftRepairJourney);
+test('Provider changelog drift repairs retain replay evidence, owner review and inactive custody', async t => {
+  await driftRepairJourney();
+  await checkChangelogChoices(t);
+  await checkRestoredAndErasedEvidence();
+});
 
 const rename = { from: 'amount', to: 'amount_total', type: 'number' };
 
@@ -82,7 +86,7 @@ async function checkRepeatedChangelog(t) {
   return { workflowId: workflow.id, draftId: draft.id };
 }
 
-test('Provider drift links one draft for repeated changelog evidence and requires owner choice for conflicts', async t => {
+async function checkChangelogChoices(t) {
   const foreign = await checkRepeatedChangelog(t);
   const nested = 'lines[0].due';
   const { h, workflow, form, path, list, productionWrites } = await runChangelog(t, [rename, { ...rename, to: nested }]);
@@ -109,9 +113,9 @@ test('Provider drift links one draft for repeated changelog evidence and require
   assert.equal(choice.drafted_from_changelog, false);
   assert.equal((await h.get('workflow-runs/' + run.id)).status, 'paused');
   assert.equal(productionWrites(), 0);
-});
+}
 
-test('Drift repairs restore inactive and erased retained evidence cannot authorize deployment', async () => {
+async function checkRestoredAndErasedEvidence() {
   const { h, fake, proposal, bindings, workflow } = await driftFixture();
   try {
     const tested = await h.post(`drift/${proposal.proposal.id}/test`, { digest: proposal.digest, bindings });
@@ -140,4 +144,4 @@ test('Drift repairs restore inactive and erased retained evidence cannot authori
     await h.post(`drift/${proposal.proposal.id}/approve`, { digest: erased.digest, business_meaning_confirmed: true, cost: driftCost }, h.owner, 409);
     assert.equal((await h.get('workflows/' + workflow.id)).published_version_id, proposal.proposal.version_id);
   } finally { await h.close(); }
-});
+}

@@ -96,7 +96,13 @@ async function mailOffJourney() {
   } finally { await h.close(); }
 }
 
-test('EXEC-007: published Send Email survives restart and only sends the exact approved recipient list', async t => {
+test('EXEC-007: Send Email preserves recipient, approval and delivery uncertainty boundaries across restart', async t => {
+  await checkPublishedEmail(t);
+  await checkDraftEmailApproval(t);
+  await checkSmtpFailures(t);
+});
+
+async function checkPublishedEmail(t) {
   const inbox = await smtpInbox();
   t.after(() => inbox.close());
   const h = await harness('https://receiver.example.test', { bindings: inbox.bindings });
@@ -211,9 +217,9 @@ test('EXEC-007: published Send Email survives restart and only sends the exact a
     assert.deepEqual(imported.waits, exported.waits, 'exact approval and rejection records survive restore');
   }
   assert.equal(inbox.attempts, 2, 'restoration retains no dispatch authority even with a receiving relay');
-});
+}
 
-test('EXEC-007: a draft live send names the owner relay and requires an independent approval', async t => {
+async function checkDraftEmailApproval(t) {
   const inbox = await smtpInbox();
   t.after(() => inbox.close());
   const h = await harness('https://receiver.example.test', { bindings: inbox.bindings });
@@ -239,9 +245,9 @@ test('EXEC-007: a draft live send names the owner relay and requires an independ
   const approved = await h.post(approval, decision, await h.independentStarter());
   assert.equal(approved.status, 'succeeded', JSON.stringify(approved.error));
   assert.deepEqual(inbox.messages.map(message => message.recipients), [input.recipients]);
-});
+}
 
-test('EXEC-007: invalid input and SMTP refusal send nothing, and lost DATA confirmation stays uncertain', async t => {
+async function checkSmtpFailures(t) {
   const inbox = await smtpInbox();
   t.after(() => inbox.close());
   const h = await harness('https://receiver.example.test', { bindings: inbox.bindings });
@@ -272,4 +278,4 @@ test('EXEC-007: invalid input and SMTP refusal send nothing, and lost DATA confi
   await h.tick(Date.now() + 60_000);
   assert.equal(inbox.messages.length, 1, 'an interrupted confirmation cannot cause a blind resend');
   assert.equal(inbox.attempts, 2);
-});
+}

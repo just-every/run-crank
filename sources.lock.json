@@ -7164,7 +7164,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "e4f94d1881322009c38e6de4fbc70405b50c87a920e2a21eb4d7549433e2e71e",
+      "sha256": "473ca34bd03e7f77d5ea3d7b1b1843da3ee6a1e20f01003f59deec57e4fec6bd",
       "executable": false
     },
     "tests/accounting-poll-journey.mjs": {
@@ -7280,7 +7280,7 @@
       "executable": false
     },
     "tests/batch.test.mjs": {
-      "sha256": "b4ee52364d261152ac26c14574a12485be79378538ec52b5db2932c1468f58d5",
+      "sha256": "564abe10f6e44bbb65f9e9778422a68d5a544b611135ed5c3976ba1baa2ee179",
       "executable": false
     },
     "tests/collect-journey.mjs": {
@@ -7300,7 +7300,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "67fb70ce863ae3667e0b82875096311dfe56b68aaf7dce197f164c2d61f3b6e9",
+      "sha256": "beb71a403288e9600f5ac6da8028b4af2c23d4aa2dabacaa4b684d6463e713f8",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {
@@ -7352,7 +7352,7 @@
       "executable": false
     },
     "tests/deployment.test.mjs": {
-      "sha256": "106abb357a370a9fb3cd25f08cf317ed67572049dd5451222e51ecfdd7fc100b",
+      "sha256": "82811d120d2cfa8e251d9c93eb6a4cb0f09de3127534fc0c4e9e7a5c8e15182f",
       "executable": false
     },
     "tests/digest-browser.mjs": {
@@ -7392,7 +7392,7 @@
       "executable": false
     },
     "tests/drift.test.mjs": {
-      "sha256": "5c7c21a7dd1b8201ed18444c36a88d843b44e990565d47d38c91edf2607f687d",
+      "sha256": "ad9b7ecc1fc9e22ab31b65ff48f024de0653b91a7f900148b29b6515421a833b",
       "executable": false
     },
     "tests/editor-browser.mjs": {
@@ -7572,7 +7572,7 @@
       "executable": false
     },
     "tests/hosted-mail.test.mjs": {
-      "sha256": "da5885078721fbc020c45137d0ee4db71ad8ec586f79ea608cd90314de27783b",
+      "sha256": "0dbf5426adf8195ea2b5065e580085258652d4d46cd9cafe9e91ae877c128d7f",
       "executable": false
     },
     "tests/hubspot-search-browser.mjs": {
@@ -7616,7 +7616,7 @@
       "executable": false
     },
     "tests/logic.test.mjs": {
-      "sha256": "93e377a6c70825a8b3f66c035125a74b7f5503d2d6a29538b4ac02bc1a1f7f03",
+      "sha256": "521cf0089209406726e67c6158514d31e9aefe4cd8792bda980e7ecef24c6fa5",
       "executable": false
     },
     "tests/make-blueprint-browser-journey.mjs": {
@@ -7936,7 +7936,7 @@
       "executable": false
     },
     "tests/triggers.test.mjs": {
-      "sha256": "1756c929ddf1e652a63159399ca640bcd7929707510c82cb3e529c513f712580",
+      "sha256": "e31e76d2f66e71da8eb8ca021016dc50a0bca50228b96ee500d6d671f677f814",
       "executable": false
     },
     "tests/typeform-search-browser.mjs": {
