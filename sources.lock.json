@@ -7220,7 +7220,7 @@
       "executable": false
     },
     "tests/agent-policy-journey.mjs": {
-      "sha256": "00eca75fa179412382a2fd2afb57b4ab07f69d40640958544fd2681bbc7bcfc1",
+      "sha256": "306f2bebf9f3dfbc594588d376a2461b246b7b8eb2d83e0e48c98273dd50b359",
       "executable": false
     },
     "tests/ai-steps-browser.mjs": {

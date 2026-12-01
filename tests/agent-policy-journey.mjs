@@ -65,9 +65,17 @@ export async function classificationPolicyJourney({onScreen}={}){
     const retainedBefore=new Set(sorted(before.all)),retainedAfter=new Set(sorted(after.all));
     const removed=before.all.filter(row=>!retainedAfter.has(JSON.stringify(row))),added=after.all.filter(row=>!retainedBefore.has(JSON.stringify(row)));
     assert.ok(removed.every(r=>r.table==='crank_usage_spend'),'only accumulated usage can change an existing portable row');
-    const receipts=new Set(['crank_audit','crank_notice_attempts','crank_notice_deliveries','crank_notices','crank_step_admissions','crank_usage_observations','crank_usage_reservations','crank_usage_spend','crank_wf_attempts','crank_wf_runs','crank_wf_steps']);
-    assert.ok(added.every(r=>receipts.has(r.table)),'a refusal can add only its native run, failure notice and accounting receipts');
+    const receipts=new Set(['agent_door_events','crank_audit','crank_notice_attempts','crank_notice_deliveries','crank_notices','crank_step_admissions','crank_usage_observations','crank_usage_reservations','crank_usage_spend','crank_wf_attempts','crank_wf_runs','crank_wf_steps']);
+    assert.deepEqual(added.filter(r=>!receipts.has(r.table)).map(r=>r.table),[],'a refusal can add only its native run, failure notice, accounting and completion receipts');
     assert.ok(added.every(r=>!r.row.run_id||r.row.run_id===run.id),'new run-linked receipts belong only to the refused run');
+    const completion=added.filter(r=>r.table==='agent_door_events').map(r=>r.row);
+    assert.equal(completion.length,1,'the settled refusal emits exactly one completion receipt');
+    const retainedRun=added.find(r=>r.table==='crank_wf_runs'&&r.row.id===run.id)?.row;
+    assert.ok(retainedRun,'the archive retains the refused run');
+    const [{id,uri,event}]=completion;
+    assert.equal(uri,h.origin+'/api/crank/workflow-runs/'+run.id);
+    assert.deepEqual(JSON.parse(event),{id,uri,at:run.finished_at,type:'run.completed',workflow_id:w.id,version_id:run.version_id,
+      run_id:run.id,status:retainedRun.status,actor:{kind:'person',person:{id:retainedRun.created_by,name:'Person'}}},'the completion receipt carries no model input or output');
     console.log('SEC-002 classification archive delta',JSON.stringify({from,name,removed_tables:[...new Set(removed.map(r=>r.table))],added_tables:[...new Set(added.map(r=>r.table))]}));
     for(const table of protectedTables)assert.deepEqual(sorted(after.all.filter(r=>r.table===table)),sorted(before.all.filter(r=>r.table===table)),name+' '+table);
     assert.equal(after.counts.crank_wf_runs,before.counts.crank_wf_runs+1);
