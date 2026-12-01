@@ -6,7 +6,6 @@ import type { Json } from '../modules/import-kit/src/types.ts'
 import { validateImportTargetUrl, type ImportTargetEnv } from './import-target.ts'
 
 export const N8N_MAPPING_VERSION = 'crank-n8n-body-forward-v1'
-export const N8N_MAX_BYTES = 128 * 1024
 export const N8N_MAX_WORKFLOWS = 20
 const BODY_FORWARD = '={{ $json.body }}'
 type ObjectValue = Record<string, Json>

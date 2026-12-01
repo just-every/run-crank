@@ -15,6 +15,7 @@ import {readFile} from 'node:fs/promises';
 import {harness,freePort} from './harness.mjs';
 import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled} from './kit.mjs';
 import {restoreJourney} from './restore-journey.mjs';
+import {zapierImportJourney} from './zapier-import-journey.mjs';
 
 // Fake only the external receiver/network edge. Workerd, D1, auth and imports
 // run the application's real code, through HTTP requests.
@@ -206,6 +207,7 @@ test('MIG-001 door refuses expressions and credential exports without echoing th
  const undone=await door(h,'undo',{planId:plan.planId});assert.ok(undone.status>=400 || undone.value.job?.state!=='undone',undone.text);assert.ok((await h.get()).flows.some(x=>x.id===flow.id),'a used import is never removed');
 });
 
+test('MIG-002 Zapier workflow export becomes reviewed, isolated and reproducible drafts', zapierImportJourney);
 test('Native n8n original code keeps reviewed sandbox identity through restart and schema refusal', originalCodeJourney);
 
 test('Native n8n stream transforms process the complete bounded stream before receiver writes', transformStreamJourney);

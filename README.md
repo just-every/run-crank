@@ -67,7 +67,8 @@ replacement for your business apps.
 5. Open **Move in**, download its example, paste the JSON, and select **Dry run
    import**. Review the draft and **Approve import**. The journal records the
    approver and result. **Undo unused import** removes its draft. Activation,
-   edits or runs prevent undo. See [the n8n shape and limits](docs/IMPORTING.md).
+   edits or runs prevent undo. To upload from Zapier, choose **Move from
+   Zapier** on the same page. See [the supported export formats](docs/IMPORTING.md).
 6. Open **Data** to download an archive. Restore only into an empty installation.
    To erase a run, pause its flow, open the completed run, and select **Erase run
    and its data**. The receiving app retains its existing effect.
