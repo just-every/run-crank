@@ -31,9 +31,8 @@ async function preview(h, text = fixture) {
 
 function review(html) {
   const field = key => html.match(new RegExp(`name="${key}" value="([^"]+)"`))?.[1];
-  assert.equal(field('importSource'), 'make');
   assert.ok(field('planId'));
-  return { importSource: 'make', planId: field('planId'), reviewedFingerprint: field('reviewedFingerprint') };
+  return { planId: field('planId'), reviewedFingerprint: field('reviewedFingerprint') };
 }
 
 test('MIG-003 Make blueprint review, draft import, repeat upload, refusals and company isolation', async t => {
@@ -55,7 +54,8 @@ test('MIG-003 Make blueprint review, draft import, repeat upload, refusals and c
   assert.match(planned.text, /Make enables redirects/);
   assert.deepEqual(await h.get('workflows'), []);
   const action = review(planned.text);
-  const applied = await form(h, '/app/import/apply', new URLSearchParams(action));
+  await h.restart();
+  const applied = await form(h, '/app/import/make/apply', new URLSearchParams(action));
   assert.equal(applied.status, 200, applied.text);
   assert.match(applied.text, /1 native drafts verified/);
   const [workflow] = await h.get('workflows');
@@ -90,7 +90,7 @@ test('MIG-003 Make blueprint review, draft import, repeat upload, refusals and c
     const again = await preview(h, input);
     assert.equal(again.status, 200, again.text);
     assert.match(again.text, /0 new, 0 replaced, 1 unchanged/);
-    const repeated = await form(h, '/app/import/apply', new URLSearchParams(review(again.text)));
+    const repeated = await form(h, '/app/import/make/apply', new URLSearchParams(review(again.text)));
     assert.equal(repeated.status, 200, repeated.text);
     assert.deepEqual((await h.get('workflows')).map(row => row.id), [workflow.id]);
   }
@@ -98,7 +98,7 @@ test('MIG-003 Make blueprint review, draft import, repeat upload, refusals and c
   const history = await h.get('imports');
   assert.ok(history.every(row => row.namespace === 'make' && row.state === 'completed'));
   for (const entry of history) {
-    const undone = await form(h, '/app/import/undo', new URLSearchParams({ planId: entry.planId, importSource: 'make' }));
+    const undone = await form(h, '/app/import/make/undo', new URLSearchParams({ planId: entry.planId }));
     assert.equal(undone.status, 303, undone.text);
   }
   assert.deepEqual(await h.get('workflows'), []);
@@ -116,13 +116,30 @@ test('MIG-003 Make blueprint review, draft import, repeat upload, refusals and c
   assert.deepEqual(receiver.requests.map(r => [r.method, r.url.href, r.headers['content-type'], r.body]), blueprint.flow.slice(1).map(module => [
     'POST', module.mapper.url, 'application/json', module.mapper.jsonStringBodyContent ?? module.mapper.data,
   ]));
+  const [usedPlan] = (await h.get('imports')).filter(entry => entry.state === 'completed');
+  const protectedUndo = await ask(h, 'undo', { planId: usedPlan.planId });
+  assert.notEqual(protectedUndo.value.job?.state, 'undone');
+  assert.equal((await h.get(`workflows/${imported.id}`)).status, 'published');
+
+  const changed = JSON.parse(fixture);
+  changed.name = 'Harbour revision';
+  changed.metadata.notes = 'a'.repeat(64 * 1024);
+  const revision = await preview(h, JSON.stringify(changed));
+  assert.equal(revision.status, 200, revision.text);
+  assert.match(revision.text, /1 workflows in the upload: 1 new, 0 replaced, 0 unchanged/);
+  assert.match(revision.text, /1 earlier Make workflows remain in Crank/);
+  const update = review(revision.text);
+  assert.equal((await form(h, '/app/import/make/apply', new URLSearchParams(update))).status, 200);
+  assert.equal((await h.get('workflows')).length, 2);
+  assert.equal((await form(h, '/app/import/make/undo', new URLSearchParams({ planId: update.planId }))).status, 303);
+  assert.deepEqual((await h.get('workflows')).map(workflow => workflow.id), [imported.id]);
 });
 
 async function checkManualConversions(h) {
   const cases = [
     [flow => { flow[4].id = flow[3].id; }, /Module 5 needs a unique positive Make module ID/],
-    [flow => { flow[4].filter = { name: 'Orders over $100', conditions: [] }; }, /Module 5 has additional settings that need manual conversion/],
-    [flow => { flow[4].module = 'builtin:BasicRouter'; }, /Module 5 must be HTTP/],
+    [flow => { flow[4].filter = { name: 'Orders over $100', conditions: [] }; }, /Module 5 has a filter/],
+    [flow => { flow[4].module = 'builtin:BasicRouter'; flow[4].routes = [{ flow: [flow[5]] }]; }, /Module 5, route 1, module 1/],
     [flow => { flow[4].mapper.jsonStringBodyContent = '{"name":"{{upper(1.name)}}"}'; }, /Module 5 uses a Make expression/],
     [flow => { flow[4].mapper.url = 'https://127.0.0.1/'; }, /Module 5 needs a literal public HTTPS destination URL/],
     [flow => { flow[1].mapper.data = '{{1.data}}'; flow[4].module = 'builtin:BasicRouter'; }, /Module 2 uses a Make expression\.[\s\S]*Module 5 must be HTTP/],
@@ -134,7 +151,7 @@ async function checkManualConversions(h) {
     assert.equal(planned.status, 200, planned.text);
     assert.match(planned.text, message);
     assert.doesNotMatch(planned.text, /Approve this plan/);
-    const cancelled = await form(h, '/app/import/undo', new URLSearchParams(review(planned.text)));
+    const cancelled = await form(h, '/app/import/make/undo', new URLSearchParams(review(planned.text)));
     assert.equal(cancelled.status, 303, cancelled.text);
   }
   const credentials = [
@@ -143,6 +160,9 @@ async function checkManualConversions(h) {
     source => { source.flow[2].mapper.headers = [{ name: 'Authorization', value: 'synthetic-credential-fixture' }]; },
     source => { source.metadata.notes = 'https://hook.eu1.make.com/synthetic-credential-fixture'; },
   ];
+  const db = await h.mf.getD1Database('DB');
+  const uploads = async () => (await db.prepare('SELECT COUNT(*) AS count FROM ik_door_uploads').first()).count;
+  const beforeCredentials = await uploads();
   for (const addCredential of credentials) {
     const source = JSON.parse(fixture);
     addCredential(source);
@@ -151,6 +171,7 @@ async function checkManualConversions(h) {
     assert.match(refused.text, /source_credential/);
     assert.doesNotMatch(refused.text, /synthetic-credential-fixture/);
   }
+  assert.equal(await uploads(), beforeCredentials, 'credential-bearing files never reach upload custody');
   assert.deepEqual(await h.get('workflows'), []);
 }
 

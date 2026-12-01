@@ -10,6 +10,7 @@ import {looseObjectExport} from './n8n-conditions-journey.mjs';
 import {arithmeticExport,formattingExport} from './n8n-datetime-journey.mjs';
 import {fakeSecret} from './kit.mjs';
 import {embeddedWaitExport} from './n8n-conversion-journey.mjs';
+import {makeBlueprintBrowserJourney} from './make-blueprint-browser-journey.mjs';
 const canonical=value=>value===null||typeof value!=='object'?JSON.stringify(value):Array.isArray(value)?'['+value.map(canonical).join(',')+']':'{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonical(value[key])).join(',')+'}';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const evidence=process.env.CRANK_EVIDENCE;
@@ -37,6 +38,7 @@ try {
  const send=async(path,body,status=200)=>{const r=await context.request.fetch(origin+'/api/crank/'+path,{method:body===undefined?'GET':'POST',headers:{origin},...(body===undefined?{}:{data:body})});const v=await r.json();assert.equal(r.status(),status,path+': '+(v.error??'unexpected status'));return v};
  const importDoor=async(action,body)=>{const response=await context.request.post(origin+'/api/operator/import/'+action,{headers:{origin,'X-Import-Source':'n8n'},data:body});const value=await response.json();assert.equal(response.status(),200,action+': '+(value.error??'unexpected import status'));return value};
  const shot=async(width,state)=>{await page.screenshot({path:join(evidence,`${width}-${state}.png`),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${width} ${state} overflow`)};
+ await makeBlueprintBrowserJourney({page,origin,send,shot});
  const {loopExport,streamLoopEnvelope,switchExport,dateExport,conversionExport,isolatedCodeChoice,graphExport,originalCodeExport,originalCodeChoice,expressionSwitchExport}=await import('./n8n-graph-fixture.mjs');
  const {transformStreamExport,filterStreamExport,looseObjectFilterStreamExport}=await import('./n8n-stream-journey.mjs');
  const fresh=await send('connections',{app:'http',label:'Synthetic reviewed migration account',auth_kind:'bearer',domains:['receiver.example'],secret:{token:'synthetic-crank-600'}},201);

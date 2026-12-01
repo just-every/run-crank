@@ -33,6 +33,19 @@ function empty(value: Json | undefined) {
   return value === undefined || value === '' || (Array.isArray(value) && value.length === 0)
 }
 
+function routeNotes(value: Json | undefined, field: string, notes: Note[]) {
+  if (!Array.isArray(value)) return
+  value.forEach((child, index) => {
+    const childField = `${field}, module ${index + 1}`
+    notes.push({ field: childField, reason: 'Rebuild this nested module with its route settings in Crank.' })
+    if (!child || typeof child !== 'object' || Array.isArray(child)) return
+    routeNotes(child.onerror, `${childField} error route`, notes)
+    if (Array.isArray(child.routes)) child.routes.forEach((route, routeIndex) => {
+      if (route && typeof route === 'object' && !Array.isArray(route)) routeNotes(route.flow, `${childField}, route ${routeIndex + 1}`, notes)
+    })
+  })
+}
+
 function inspectCredentials(value: Json): void {
   if (removeCredentials(value).removed.some(withholdsOriginal)) {
     throw new CredentialError('CREDENTIAL_IN_DURABLE_DATA', { kind: 'field', name: 'Make connection or request' })
@@ -194,7 +207,18 @@ function compile(value: Json) {
   const ids = new Set<number>()
   function moduleFields(value: Json, where: string) {
     const module = object(value, where)
-    fields(module, ['id', 'module', 'version', 'parameters', 'mapper', 'metadata'], where)
+    const topology = ['filter', 'routes', 'onerror']
+    fields(module, ['id', 'module', 'version', 'parameters', 'mapper', 'metadata', ...topology], where)
+    for (const field of topology) {
+      if (!Object.hasOwn(module, field)) continue
+      blocked = true
+      const label = field === 'onerror' ? 'error route' : field === 'routes' ? 'router' : 'filter'
+      notes.push({ field: where, reason: `${where} has a ${label}. The ${label} needs manual conversion.` })
+    }
+    routeNotes(module.onerror, `${where} error route`, notes)
+    if (Array.isArray(module.routes)) module.routes.forEach((route, index) => {
+      if (route && typeof route === 'object' && !Array.isArray(route)) routeNotes(route.flow, `${where}, route ${index + 1}`, notes)
+    })
     if (typeof module.id !== 'number' || !Number.isSafeInteger(module.id) || module.id <= 0 || ids.has(module.id)) {
       throw new ManualConversion(`${where} needs a unique positive Make module ID.`)
     }

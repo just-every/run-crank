@@ -12,6 +12,16 @@ function value(row:TargetRow) {
 function native(row:Record<string,any>):TargetRow {
   return {destination:'crank-flows',targetKind:'workflow',targetId:row.id,revision:row.kit_revision,value:{name:row.name,created_by:row.created_by,status:row.status,graph:JSON.parse(row.draft_json)}}
 }
+
+// An inventory read can observe already-published or edited workflows. The
+// separate write and undo guard still requires a pristine, inactive draft.
+export function observedImportWorkflow(row: TargetRow): D1Sql {
+  const v = row.value as { name: string; graph: unknown; created_by: string; status: string }
+  return sql(`EXISTS(SELECT 1 FROM crank_workflows w JOIN crank_import_workflow_state s ON s.workflow_id=w.id
+    WHERE w.id=? AND s.kit_revision=? AND w.name=? AND w.draft_json=? AND w.created_by=? AND w.status=?)`,
+    row.targetId, row.revision, v.name, canonicalJson(v.graph), v.created_by, v.status)
+}
+
 /** Native drafts only: no published version, connection binding, webhook or execution authority. */
 export const importWorkflowTargets:D1TargetAdapter={
   async read(db,destination,kind,id){

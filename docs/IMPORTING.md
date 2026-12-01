@@ -547,11 +547,12 @@ number precision, and uses its native HTTP execution policy. It reports
 differences in webhook setup, annotations and layout, response settings and
 redirect behavior. Source workflow layout and settings remain in the retained
 original. Remove any credentials and private Make webhook URLs before uploading.
-The preview lists flagged modules. Filters, routers, other apps, authenticated
-requests and expressions such as `{{1.data}}` require manual conversion.
-Rebuild any flagged steps before cutover. [Make Webhooks](https://apps.make.com/gateway) · [Make HTTP](https://apps.make.com/http)
+The preview lists flagged modules and items in nested routes. Filters, routers,
+error routes, other apps, authenticated requests and expressions such as
+`{{1.data}}` require manual conversion. Rebuild any flagged steps before
+cutover. [Make Webhooks](https://apps.make.com/gateway) · [Make HTTP](https://apps.make.com/http)
 
 Make editor exports omit the scenario ID. Uploading the same blueprint
 again keeps the existing draft. A changed blueprint is a new snapshot and
-creates a separate draft. **Import history** records each approval and
+creates a separate draft. **Make import history** records each approval and
 offers **Undo unused import**.

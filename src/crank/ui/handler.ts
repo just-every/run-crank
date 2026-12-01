@@ -28,9 +28,7 @@ import { crankApi } from '../api'
 import { workflowApi } from '../workflows/api'
 import { versionedApi } from '../platform/versioned'
 import { importApi } from '../import-api'
-import { importDoor, screenedMakeImport } from '../import-door'
-import { MAKE_BLUEPRINT_NAME } from '../make-blueprint'
-import { DoorError } from '../../modules/import-kit/src/door/protocol'
+import { importDoor } from '../import-door'
 import { dataApi } from '../data'
 import { encryptionPanel, retentionPanels, retentionPreview, sensitivePanel } from './retention-view'
 import { authorize, requireOwner, requireWriteOrigin } from '../access'
@@ -43,7 +41,6 @@ import { accessView, accountView, dataView, restoreSummary } from './settings'
 import { appliedView, importView, previewView, refusalView } from './move-in-view'
 import { erasurePanels, subjectPreview } from './erasure-view'
 import { applyReviewed, DoorRefusal, undoPlan, uploadAndPlan } from './move-in'
-import { makeMoveInView, readMakeBlueprint } from './make-move-in'
 import { connectionsView } from './connections'
 import { providerConsentView } from './provider-consent'
 import { dataFlowsPanel } from './data-flows'
@@ -54,6 +51,7 @@ import { skillsView, skillView } from './skills'
 import { recurringApi } from '../agents/recurring-api'
 import { recurringPanel, recurringTaskView } from './recurring'
 import { authoringCreateView, authoringInput, authoringPath, authoringView } from './authoring'
+import { makeMoveInAction, makeMoveInView } from './make-move-in'
 
 const redirect = (location:string) => new Response(null,{status:303,headers:{location,'cache-control':'no-store'}})
 // A form may name where to return after its action: a path inside the app, nothing else.
@@ -74,9 +72,9 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
   try {
     actor = await authorize(request,env)
     if (actor.kind==='agent'||actor.kind==='trigger') return document('Use the API','<p>Machine credentials use the documented JSON API.</p>',undefined,403)
-    const call = async (path:string,input?:unknown,importSource='n8n') => {
+    const call = async (path:string,input?:unknown) => {
       const headers = new Headers(request.headers); headers.delete('content-length'); headers.set('content-type','application/json')
-      if (path.startsWith('/api/operator/import/')) headers.set('X-Import-Source',importSource)
+      if (path.startsWith('/api/operator/import/')) headers.set('X-Import-Source','n8n')
       const forwarded = new Request(url.origin+path,{method:input===undefined?'GET':'POST',headers,...(input===undefined?{}:{body:JSON.stringify(input)})})
       return (path.startsWith('/auth/') ? await authResponse(forwarded,env) : await productApi(forwarded,env,true))!
     }
@@ -110,25 +108,19 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       const view = editorView({...data,preview,editFeedback,customPicker,tokens:state.tokens ?? [],people:state.people ?? [],approvals:state.runs.filter((r:any)=>r.state==='pending').length+waiting.runs.length})
       return document(data.workflow.name,view.content,actor,status,view.page)
     }
+    if (request.method === 'POST' && url.pathname.startsWith('/app/import/make/')) {
+      requireOwner(actor)
+      requireWriteOrigin(request, env, actor)
+      const result = await makeMoveInAction(request, env, formValues)
+      if (result instanceof Response) return result
+      return page(result.title, result.content, {}, result.status)
+    }
     if (request.method === 'POST') {
       requireWriteOrigin(request,env,actor)
       if (url.pathname === '/app/signout') {
         const response = await call('/auth/signout',{}), cookie = response.headers.get('set-cookie')
         if(!response.ok) return page('Sign out refused','<p class="notice">Sign out could not be confirmed. Close this browser window to end the session.</p><a href="/app/account">Return to account</a>',{},response.status)
         return new Response(null,{status:303,headers:{location:'/signin','cache-control':'no-store',...(cookie?{'set-cookie':cookie}:{})}})
-      }
-      if (url.pathname === '/app/import/make/preview') {
-        requireOwner(actor)
-        try {
-          const bytes = await readMakeBlueprint(request)
-          const screenedCall = await screenedMakeImport(request, env, bytes)
-          const plan = await uploadAndPlan(screenedCall, bytes, MAKE_BLUEPRINT_NAME, true)
-          return page('Import preview',previewView(plan,'make'))
-        } catch (error) {
-          if (!(error instanceof DoorRefusal || error instanceof DoorError)) throw error
-          const body = error instanceof DoorRefusal ? error.body : { error: error.code, details: error.details }
-          return page('Import refused',refusalView(body),{},error.status)
-        }
       }
       const form = await formValues(request)
       if (url.pathname === '/app/workflows/create') {
@@ -198,9 +190,8 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         requireOwner(actor)
         try {
           if (url.pathname === '/app/import/preview') return page('Import preview',previewView(await uploadAndPlan(call,form.source ?? '')))
-          const importCall = (path:string,input:unknown) => call(path,input,form.importSource || 'n8n')
-          if (url.pathname === '/app/import/apply') { const done = await applyReviewed(importCall,form.planId ?? '',form.reviewedFingerprint ?? ''); return page('Import applied',appliedView(done.report)) }
-          if (url.pathname === '/app/import/undo') { await undoPlan(importCall,form.planId ?? ''); return redirect('/app/import') }
+          if (url.pathname === '/app/import/apply') { const done = await applyReviewed(call,form.planId ?? '',form.reviewedFingerprint ?? ''); return page('Import applied',appliedView(done.report)) }
+          if (url.pathname === '/app/import/undo') { await undoPlan(call,form.planId ?? ''); return redirect('/app/import') }
           if (url.pathname === '/app/import/settings') { const r = await call('/api/operator/import-settings',{enabled:form.enabled==='true'}); if(!r.ok) throw new DoorRefusal(r.status,await r.json()); return redirect('/app/import') }
         } catch (error) {
           if (!(error instanceof DoorRefusal)) throw error
@@ -463,7 +454,13 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
     if (heldPath) return page('Held work', usageHoldView(await read('/api/crank/holds/' + encodeURIComponent(heldPath[1]))), {state})
     if(url.pathname==='/app/access') {const response=await call('/auth/operators'), people=response.ok?await response.json():[]; return page('Access','<section class="panel"><h2>AI clients</h2><a href="/app/settings/mcp">Manage client tool servers</a></section>'+accessView({...state,people,scopeGrants:actor.role==='owner'?(await read('/api/crank/agent-access')).grants:[]})+teamPanel(await read('/api/crank/team'),people as any[],await read('/api/crank/workflows'),[...await read('/api/crank/connections'),...(actor.role==='owner'?(await read('/api/crank/gateways')).gateways.filter((g:any)=>g.status==='active').map((g:any)=>({...g,id:gatewayScopeId(g.id)})):[])])+grantsPanel(await read('/api/crank/grants'),await read('/api/crank/workflows'),people as any[]),{state,intro:'Credentials for agents and sending apps, and the people who can sign in.'})}
     if(url.pathname==='/app/data') { const [retention,workflows,flows] = await Promise.all([read('/api/crank/data/retention'),read('/api/crank/workflows'),read('/api/crank/data/flows')]); return page('Data',dataFlowsPanel(flows)+dataView()+retentionPanels(retention,workflows)+sensitivePanel(retention.sensitive,workflows)+encryptionPanel(retention.sensitive)+erasurePanels((people=>Array.isArray(people)?people:people.operators??[])(await read('/auth/operators'))),{state,intro:'Export, restore and erase. Your data stays on this installation.'}) }
-    if(url.pathname==='/app/import') { const jobs=await call('/api/crank/imports'); if(!jobs.ok) throw new Error('Import journal unavailable'); return page('Move in',makeMoveInView+importView(await jobs.json() as any[],await read('/api/operator/import-settings')),{state,intro:'Bring workflows from another tool as drafts you review first.'}) }
+    if(url.pathname==='/app/import') {
+      const jobs=await call('/api/crank/imports')
+      if(!jobs.ok) throw new Error('Import journal unavailable')
+      const entries = await jobs.json() as any[]
+      const isMake = (entry:any) => entry.authority === 'door' && entry.namespace === 'make'
+      return page('Move in',makeMoveInView(entries.filter(isMake))+importView(entries.filter(entry=>!isMake(entry)),await read('/api/operator/import-settings')),{state,intro:'Bring workflows from another tool as drafts you review first.'})
+    }
     return page('Not found','<a href="/app">Return to flows</a>',{state},404)
   } catch(error:any) {
     if(error.status===401) return redirect('/signin?returnTo='+encodeURIComponent(url.pathname))

@@ -28,15 +28,15 @@ const runtime = (env: CrankEnv, ownerPrincipalId: string) => ({ database: env.DB
 const owner = (env: CrankEnv) => stmt(env, "SELECT id,email FROM oa_operators WHERE role='owner' AND status='active' ORDER BY id LIMIT 1").first<{ id: string; email: string }>()
 const predicate = (actor: Actor): D1Sql => { const fence = authority(actor, 'owner'); return { sql: fence.sql, params: fence.args } }
 
-export async function screenedMakeImport(request: Request, env: CrankEnv, bytes: Uint8Array) {
-  screenMakeBlueprint(bytes)
+export function makeImportCall(request: Request, env: CrankEnv, bytes?: Uint8Array) {
+  if (bytes) screenMakeBlueprint(bytes)
   const headers = new Headers(request.headers)
   headers.delete('content-length')
   headers.set('content-type', 'application/json')
   headers.set('X-Import-Source', 'make')
   return async (path: string, input: unknown) => {
     const forwarded = new Request(new URL(path, request.url), { method: 'POST', headers, body: JSON.stringify(input) })
-    return (await handleImportDoor(forwarded, env, true))!
+    return (await handleImportDoor(forwarded, env, bytes !== undefined))!
   }
 }
 
