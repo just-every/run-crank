@@ -10,6 +10,7 @@ import { N8N_MAX_WORKFLOWS, n8nSource } from './n8n.ts'
 import { screenZapierUpload } from './zapier-classic'
 import { previewZapierDrafts, ZAPIER_NAMESPACE, zapierSource } from './zapier'
 import { makeSource, screenMakeBlueprint } from './make-blueprint'
+import { makeSource as makeRouterSource } from './make'
 import { workatoSource } from './workato'
 import { stmt, type Actor, type CrankEnv } from './model'
 import { auditStatement, auditStatementWhen } from './ops/audit'
@@ -21,6 +22,7 @@ const OPERATOR = '/api/operator/import/'
 const sources: Record<string, (env: CrankEnv, ownerId: string) => ImportDoorSource> = {
   n8n: n8nSource,
   make: makeSource,
+  'make-router': makeRouterSource,
   workato: workatoSource,
   zapier: zapierSource,
 }

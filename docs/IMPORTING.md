@@ -39,6 +39,29 @@ The importer has been exercised with a synthetic classic-format export. Live
 Zapier exports and side-by-side source execution still need verification.
 
 ## n8n
+## Make blueprints
+
+Export the scenario as JSON in Make. In Crank, sign in as an owner, open
+**Move in**, select **Make**, paste the blueprint, and select **Upload and plan**.
+The adapter accepts an instant custom webhook, one router with ordered routes
+and a fallback, and unauthenticated v3 or v4 HTTP actions using JSON text bodies.
+HTTP URLs must be on the installation's configured public HTTPS import origin
+(`CRANK_TARGET_ORIGIN`). Body mappings can reference fields on the incoming
+webhook directly. Crank validates the rendered JSON before sending it.
+
+The preview lists supported fields, source differences, and manual conversions.
+Make editor metadata stays with the import provenance. Crank applies its own
+execution and HTTP transport policies. A plan with an unsupported setting or
+module requires a new upload before approval. Blueprints without a source ID
+are identified by their content, so different exports with the same name create
+separate drafts.
+
+Approve the plan and open the draft in **Flows**. Preview the router with a
+matching sample and a fallback sample, then publish when ready. Create a new
+Crank webhook URL and configure the sender to use it. **Import history** lets
+you undo an unused import.
+
+## n8n workflows
 
 Crank supports a deliberately narrow n8n JSON export: a POST Webhook connected
 directly to one HTTP Request that forwards the complete incoming JSON body.
@@ -48,8 +71,8 @@ activate a Crank flow. Importing never executes a workflow or sends an HTTP requ
 
 ## Review and move in
 
-1. Sign in as an owner and open **Move in** (`/app/import`). Select
-   **Download the documented-shape example** if you want to inspect the accepted
+1. Sign in as an owner, open **Move in** (`/app/import`), and select **n8n**.
+   Select **Download the n8n example** if you want to inspect the accepted
    format first. The example targets the local Operations inbox; it is not a
    customer export.
 2. Paste your export into **Workflow export JSON** and select **Upload and

@@ -6,7 +6,7 @@
         { "slug": "getting-started", "source": "docs/GETTING-STARTED.md", "title": "Get started with Crank", "description": "Open your workspace, prepare your first event and approve its delivery." },
         { "slug": "flows-and-runs", "source": "docs/FLOWS-AND-RUNS.md", "title": "Flows and runs", "description": "Create flows, review exact inputs, and replay a failed delivery once." },
         { "slug": "access", "source": "docs/ACCESS.md", "title": "People, agents and trigger keys", "description": "Invite people and connect agents or source apps with scoped credentials." },
-        { "slug": "importing", "source": "docs/IMPORTING.md", "title": "Move workflows into Crank", "description": "Preview a Zapier or n8n export and import inactive drafts for review." },
+        { "slug": "importing", "source": "docs/IMPORTING.md", "title": "Move workflows into Crank", "description": "Preview and review supported Zapier, Make, Workato and n8n workflows before importing." },
         { "slug": "backup-restore", "source": "docs/BACKUP-RESTORE.md", "title": "Backup, restore and erasure", "description": "Keep private archives, restore an empty installation and preserve erasures." }
       ]
     },

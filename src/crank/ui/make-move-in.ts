@@ -23,6 +23,11 @@ export function makeMoveInView(entries: HistoryEntry[]) {
     <form method="post" action="${path}/preview" enctype="multipart/form-data">
       <label>Make blueprint JSON<input type="file" name="blueprint" accept=".json,application/json" required></label>
       <button class="btn btn-primary">Upload and plan Make import</button>
+    </form>
+    <form method="post" action="/app/import/preview">
+      <label>Blueprint format<select name="importSource"><option value="make-router">Make</option></select></label>
+      <label>Make blueprint JSON with route filters<textarea name="source" required rows="6" spellcheck="false"></textarea></label>
+      <button class="btn btn-secondary">Preview Make routes</button>
     </form>${history.length ? `<h3>Make import history</h3><ul class="list">${history.join('')}</ul>` : ''}</section>`
 }
 

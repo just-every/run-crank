@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "12dd33645e9e18b1d5b72b6d4178258514b2922610df19249fe4d7adafbf6237",
+      "sha256": "37cf36c6e4c072ab0ec7cd59879518e26ef35f4563a1e1db509ae61dc78ff7ca",
       "executable": false
     },
     "agent-surface.json": {
@@ -160,7 +160,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "77be595e705fcf2e04de193bf26c21af6651652a7aace98a28c0bac4c081ef90",
+      "sha256": "1fbdc56d193fa98bd0af80dfbe4cd4db8d8f7a253c781ba55d18883b3bdba637",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4769350c99a92bfd3717451bee6487062b01d7df9b6299b58793f415ff5c4b3c",
+      "sha256": "90e5aeb84aa9e14a486b8e21c60bfd7f7a9ffe51162daa7133f32155477ee6bf",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f4838c89e29be24c5d1ff76c18e34ca8ebd5043378389abedd3141f0465e8557",
+      "sha256": "940edd30600225b2d96ade8240225a260dbfda73e08504e82affd3f5b064dca6",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "e41708ebe4d95686bf8da19cc3553abe4d40cf834462e4f442dd7cb369e453cf",
+      "sha256": "845fdb6595f3eef26fff5a2116484f65dc6989cf3a22ee0e9c2b59b2255532d7",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -268,7 +268,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "9889bf8b3ea86cfa24cd54c67df778937772005cc576489d01dd46128fd378ae",
+      "sha256": "685dea5cdcc988ad9d33c6af6ea16b4d268f0e71212d0fce1a772c10ffa1a848",
       "executable": false
     },
     "docs/SOURCES.md": {
@@ -3524,7 +3524,11 @@
       "executable": false
     },
     "src/crank/engine/transforms/index.ts": {
-      "sha256": "5fdcda43f52a5cd7d33d95923d01ddf35afbe363b2ff7c3db8edaeb205f164ee",
+      "sha256": "4349896642477fd3d747d21979af4d51c4e7c1caecb06928430d587409ed9f46",
+      "executable": false
+    },
+    "src/crank/engine/transforms/make-json-text.ts": {
+      "sha256": "6c4f90132a2c095de1fe9bbed04bc3b69cbbb61de74a461bd40557a4be59a692",
       "executable": false
     },
     "src/crank/engine/transforms/n8n-condition-values.ts": {
@@ -3632,7 +3636,7 @@
       "executable": false
     },
     "src/crank/import-door.ts": {
-      "sha256": "e016f2bab122abdecf66b02cd408baa3dc5bbc19814ccedca8cee2f7034c7926",
+      "sha256": "18bd84bb1fba996983aac921f6823c13210779f04a9b62c625771c1b1fbc6dce",
       "executable": false
     },
     "src/crank/import-target.ts": {
@@ -3653,6 +3657,10 @@
     },
     "src/crank/make-blueprint.ts": {
       "sha256": "557301ffb37bc9fddc69b71e76397a50ea9078031abb65aa5d01abcd5c01868e",
+      "executable": false
+    },
+    "src/crank/make.ts": {
+      "sha256": "a14087303635d36d53e57077ca35eb21aebd374093f32f0a45f60d36c548d084",
       "executable": false
     },
     "src/crank/mcp/call-history.ts": {
@@ -4168,7 +4176,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "11e541fdf13e514363e0e1872ee0ce5efe2b239d79a17ea0549b720516124644",
+      "sha256": "024087011d138407a4e513e2e228ad41eaf7bf07e15d0599ec791a86748580d5",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4180,7 +4188,7 @@
       "executable": false
     },
     "src/crank/ui/make-move-in.ts": {
-      "sha256": "42992d11c21895e4cc6b6f065a354c9d11d045c2f787c48ac2e54bbe7c0da35c",
+      "sha256": "e288fe04f9fd9905c1b467da7549a3729956b9ec5786c337fc353a2ae8b99e0b",
       "executable": false
     },
     "src/crank/ui/mcp-clients.ts": {
@@ -4188,11 +4196,11 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "ca3842030a239e51d39a009b4b383f59aaefc82cb239b78ab1cfcd131065f65c",
+      "sha256": "2559ae5c4c1cdbe31ce6fe2b9ea612f746b60ff91b63e2b6665981eba809d35c",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
-      "sha256": "66d1f9c985d9cab1183f281a1fc74a2b4875ca944177e1840086140819696d32",
+      "sha256": "19b318a7328026da01a75f687993548d00b9df8efd97ba474903f15f98f94dc1",
       "executable": false
     },
     "src/crank/ui/navigation.ts": {
@@ -5776,7 +5784,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/admission.ts": {
-      "sha256": "a1c03f4f84ecd9f2ac88e91368e445810e28d3da01cd4528d71b23b0b835eccb",
+      "sha256": "3534f2a619d9cf4db16efb35e7d8e207be7f3cf4dcd419f5b613f5a2ba6326a8",
       "executable": false
     },
     "src/modules/import-kit/src/door/ADOPTING.md": {
@@ -5836,7 +5844,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/jobs.ts": {
-      "sha256": "88cb36dda21d7688cf582967734c2154c1929eea90445d2ff49c377b97d5357e",
+      "sha256": "107fd645d453bb450716f5c6bbef30451ae12fca54c902100ebca2b5fb1673aa",
       "executable": false
     },
     "src/modules/import-kit/src/door/limits.ts": {
@@ -5876,7 +5884,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/types.ts": {
-      "sha256": "4b7dc7ce7b3fe55e0b76278c4f6efe6b5f574d3baeed0713f6d2c726e01fe895",
+      "sha256": "e982ae9487cd30d269a3664a98d63712e69063e3e11bdcaab39d6db6c1eca28e",
       "executable": false
     },
     "src/modules/import-kit/src/door/uploads.ts": {
@@ -7160,7 +7168,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "86e859dad215219745c7266758628e70fe95bc3b135296c97e04a1b01f978982",
+      "sha256": "3e933e0a0f081216d516faacaa0035ea8c15074e4725e187803788d103a3ab58",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {
@@ -7473,6 +7481,10 @@
     },
     "tests/make-blueprint.test.mjs": {
       "sha256": "51adbbef49017e9f8092685154f157684c526dc7ac632bb15634286b5cfb82f1",
+      "executable": false
+    },
+    "tests/make-journey.mjs": {
+      "sha256": "16c78b54624fd12d0631d4f33bc98d5d36721a8b2bc60984ba8e9272d5014741",
       "executable": false
     },
     "tests/mcp-browser-runtime.mjs": {

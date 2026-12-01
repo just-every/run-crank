@@ -4,7 +4,7 @@ import { IMPORT_MAX_BYTES } from '../import-door'
  * session: upload original bytes, plan, apply the reviewed fingerprint in
  * bounded calls, reconcile, and undo. It never mints an import grant. */
 type Call = (path: string, input: unknown) => Promise<Response>
-export type ImportProvider = 'n8n' | 'zapier' | 'workato'
+export type ImportProvider = 'n8n' | 'zapier' | 'workato' | 'make-router'
 const CHUNK = 65536
 const hex = async (bytes: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))), b => b.toString(16).padStart(2, '0')).join('')
 const base64 = (bytes: Uint8Array) => { let text = ''; for (const byte of bytes) text += String.fromCharCode(byte); return btoa(text) }

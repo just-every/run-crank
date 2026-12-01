@@ -55,6 +55,8 @@ export async function apply(request: DoorRequest, input: Record<string,unknown>)
   const snapshot = await loadSnapshot(request,row), context = kitContext(request,snapshot);
   if (request.options.requireCompleteMapping && snapshot.plan.counts.rejected)
     throw new DoorError('manual_conversion_required',422,{reason:'Resolve all manual conversions before approving this plan.'});
+  if (request.options.blockRejectedPlans && snapshot.plan.counts.rejected)
+    throw new DoorError('rejected_import_records',409,{reason:'Resolve every manual conversion before approving this plan.'});
   // The kit asserts the snapshot is still held at both ends of every batch.
   const result = await fenced(request,row.id,snapshotHeld(row.id),async()=>{
     await reserveApply(request,snapshot);

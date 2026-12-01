@@ -18,6 +18,8 @@ export interface ImportDoorSource {
   /** An entire reviewed plan must be importable before any of its effects can be applied. */
   requireCompleteMapping?: boolean;
   parse(value: Json, index: number): ParsedRecord | ParsedRecord[];
+  /** Refuse approval before creating a job if the plan has rejected records. */
+  blockRejectedPlans?: boolean;
   ownerPrincipalId?: string;
   format?: 'json' | 'ndjson';
   /** Project declared fields before the first persistent byte. Shared by both mounts. */

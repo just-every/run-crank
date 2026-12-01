@@ -1,3 +1,4 @@
+import {makeJourney} from './make-journey.mjs';
 import {originalCodeJourney} from './n8n-code-journey.mjs';
 import {n8nBindingJourney} from './n8n-binding-journey.mjs';
 import {transformStreamJourney} from './n8n-stream-journey.mjs';
@@ -340,6 +341,8 @@ test('MIG-001 door refuses expressions and credential exports without echoing th
 });
 
 test('MIG-002 Zapier workflow export becomes reviewed, isolated and reproducible drafts', zapierImportJourney);
+test('MIG-003 Move in imports Make route filters and fallback and blocks unsupported modules', makeJourney);
+
 test('Native n8n original code keeps reviewed sandbox identity through restart and schema refusal', originalCodeJourney);
 
 test('Native n8n stream transforms process the complete bounded stream before receiver writes', transformStreamJourney);

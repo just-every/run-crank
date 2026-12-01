@@ -21,7 +21,7 @@ function zapierDraftView(draft:ReturnType<typeof previewZapierDrafts>[number]) {
 }
 
 const undoAction = (provider: string) => provider === 'workato' ? '/app/import/workato/undo' : '/app/import/undo'
-const providerField = (provider: string) => provider === 'zapier' ? hidden('importProvider', provider) : ''
+const providerField = (provider: string) => provider === 'zapier' ? hidden('importProvider', provider) : provider === 'make-router' ? hidden('importSource', provider) : ''
 
 /** Move in: one door for every import, plus history from either authority. */
 export function importView(entries:any[], settings:{enabled:boolean;revokedKids:string[];businessKeys:boolean}) {
@@ -94,6 +94,22 @@ export function zapierSamplePreviewView(plan:any, source:string, drafts:ReturnTy
   ${d.additions.length?`<h3>New drafts</h3>${list(d.additions.map((id:string)=>`<li class="mono">${esc(id)}</li>`))}`:''}
   <p class="notice">${zapier?'Approval saves inactive drafts. Review the destination in Flows and explicitly publish before setting up a new Crank webhook.':'All imports remain inactive drafts. Review native workflow steps and explicitly publish them; two-node flows require activation and human approval. The original n8n webhook URL is not retained as a live endpoint.'}</p>
   ${rejected.length?`<p class="notice">Cancel this plan, resolve the manual conversions and upload the complete graph again.</p><form method="post" action="/app/import/undo">${fields}<button class="btn btn-secondary">Cancel plan</button></form></section>`:`<form method="post" action="/app/import/apply">${fields}${hidden('reviewedFingerprint',plan.fingerprint)}<p class="mono flow-id">Plan ${esc(plan.fingerprint)}</p><div class="actions"><button class="btn btn-primary">Approve this plan</button><button class="btn btn-secondary" formaction="/app/import/undo" formnovalidate>Cancel plan</button></div></form></section>`}`
+}
+
+export function makeRouterPreviewView(plan:any, importSource:string) {
+  const s = plan.summary, d = plan.differences
+  const rejected = plan.rejected.map((r:any)=>`<li>${esc(r.sourceId)}: ${esc(r.reason)}</li>`)
+  const supported = plan.diagnostics.filter((n:any)=>String(n.message ?? '').startsWith('Supported '))
+  const sourceDifference = 'Source difference: '
+  const differences = plan.diagnostics.filter((n:any)=>String(n.message ?? '').startsWith(sourceDifference))
+  const notes = plan.diagnostics.filter((n:any)=>!supported.includes(n) && !differences.includes(n)).map((n:any)=>`<li><span class="mono">${esc(n.code)}</span> ${esc(n.sourceId ?? '')} ${esc(n.field ?? n.location?.pointer ?? '')} ${esc(n.message ?? '')}</li>`)
+  const changed = differences.map((n:any)=>`<li>${esc(n.field ?? '')}: ${esc(n.message.slice(sourceDifference.length))}</li>`)
+  const mapped = supported.map((n:any)=>`<li>${esc(n.field ?? '')}: ${esc(n.message)}</li>`)
+  return `<section class="panel import-review"><h2>Review before importing</h2><p>${esc(s.sourceRecords)} workflows in the upload: ${esc(s.created)} new, ${esc(s.updated)} replaced, ${esc(s.unchanged)} unchanged, ${esc(s.gone)} gone from the source.</p>
+  ${rejected.length?`<h3>Rejected</h3>${list(rejected)}`:''}${notes.length?`<h3>Manual conversions</h3>${list(notes)}`:''}${changed.length?`<h3>Source differences</h3>${list(changed)}`:''}${mapped.length?`<details><summary>Supported fields (${esc(mapped.length)})</summary>${list(mapped)}</details>`:''}
+  ${d.additions.length?`<h3>New drafts</h3>${list(d.additions.map((id:string)=>`<li class="mono">${esc(id)}</li>`))}`:''}
+  <p class="notice">${importSource === 'make-router' ? 'Make imports remain inactive drafts. Review and publish the workflow, then create a new Crank webhook URL.' : 'All imports remain inactive drafts. Review native workflow steps and explicitly publish them. Two-node flows require activation and human approval. Create a new Crank webhook URL.'}</p>
+  ${rejected.length?`<p class="notice">Resolve every manual conversion and upload the complete graph again.</p><form method="post" action="/app/import/undo">${hidden('planId',plan.planId)}${hidden('importSource',importSource)}<button class="btn btn-secondary">Cancel plan</button></form></section>`:`<form method="post" action="/app/import/apply">${hidden('planId',plan.planId)}${hidden('importSource',importSource)}${hidden('reviewedFingerprint',plan.fingerprint)}<p class="mono flow-id">Plan ${esc(plan.fingerprint)}</p><div class="actions"><button class="btn btn-primary">Approve this plan</button><button class="btn btn-secondary" formaction="/app/import/undo" formnovalidate>Cancel plan</button></div></form></section>`}`
 }
 
 export function appliedView(report:any, source = 'n8n') {
