@@ -47,12 +47,12 @@ export default async function narrowingJourney({request,origin,cookie,restart,re
  assert.deepEqual(await grant(foreign),foreignBefore,'Forged targets cannot modify another agent');
  assert.deepEqual(await person('/agents/api/state'),policyBefore,'Forged policy and Pause arguments change no company control');
  assert.deepEqual(await person('/auth/operators'),peopleBefore,'Forged role and sponsor arguments change no person');
- let after='', own;
+ let auditCursor='', own;
  do {
-  const audit=await person('/agents/api/audit'+(after?'?after='+encodeURIComponent(after):''));
+  const audit=await person('/agents/api/audit'+(auditCursor?'?after='+encodeURIComponent(auditCursor):''));
   own=audit.rows.find(row=>row.tool==='crank.agents.narrow'&&row.agent.id===issued.agent_access.agent_id&&row.outcome==='done');
-  if(own || !audit.cursor || audit.cursor===after) break;
-  after=audit.cursor;
+  if(own || !audit.cursor || audit.cursor===auditCursor) break;
+  auditCursor=audit.cursor;
  } while(!own);
  assert.ok(own);assert.deepEqual(own.classes.map(item=>({class:item.class,direction:item.facts.direction})),[{class:'access',direction:'narrows'}]);
  const witness=await person('/api/crank/workflows');

@@ -7056,7 +7056,7 @@
       "executable": false
     },
     "tests/agent-door/narrowing-journey.mjs": {
-      "sha256": "c4bb2aa8ea30ed56eb0853290828a1e7d30aec04c582b61b4409acb45a35d077",
+      "sha256": "a813b2622f53249e78717dbf5b1f0d36ea419c058396ab6ec2cd2845beb1573b",
       "executable": false
     },
     "tests/agent-door/prompts-journey.mjs": {
