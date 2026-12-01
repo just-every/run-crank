@@ -1,5 +1,5 @@
 import { canonicalJson, sha256 } from '../modules/import-kit/src/provenance/identity.ts'
-import { liveCredentialRemoved, removeCredentials } from '../modules/import-kit/src/provenance/credentials.ts'
+import { removeCredentials } from '../modules/import-kit/src/provenance/credentials.ts'
 import type { ImportDoorSource } from '../modules/import-kit/src/door/types.ts'
 import type { Json, PlanEntry } from '../modules/import-kit/src/types.ts'
 import { evaluate, type Groups, type Rule } from './engine/conditions'
@@ -57,7 +57,7 @@ function parse(value: Json) {
     if (!sourceId) throw new Error('A Zap must have a stable export ID')
     // The reader removes these values before staging the record. A flag keeps
     // their removal from turning an authenticated action into a different one.
-    const removedAuthority = removeCredentials(value).removed.some(liveCredentialRemoved)
+    const removedAuthority = removeCredentials(value).removed.length > 0
     return { kind: KIND, sourceId, pointer: '/zaps/' + index, payload: { zap: value, exportFields, metadataFields, removedAuthority } }
   })
 }

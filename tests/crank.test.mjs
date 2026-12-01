@@ -258,6 +258,11 @@ test('MIG-002 Move in previews Zapier filter outcomes, blocks unsupported steps,
  assert.ok(!needsConnection.text.includes(syntheticCredential),'the credential stays out of the preview');
  assert.doesNotMatch(needsConnection.text,/Approve this plan/);
  assert.equal((await undo(needsConnection)).location,'/app/import');
+ authenticated.zaps[0].nodes[3].params.url=target.replace('://','://removed@')+'/events';
+ const needsRebinding=await preview(JSON.stringify(authenticated),matching);
+ assert.match(needsRebinding.text,/Source credentials were removed/);
+ assert.doesNotMatch(needsRebinding.text,/Approve this plan/);
+ assert.equal((await undo(needsRebinding)).location,'/app/import');
 
  const configured=JSON.parse(source);
  configured.metadata.timestamp='2026-10-01T00:00:00Z';

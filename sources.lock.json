@@ -4348,7 +4348,7 @@
       "executable": false
     },
     "src/crank/zapier.ts": {
-      "sha256": "81bb9e831bb97b484ec7a5ec6bf7c9c8bd3c308d79540eb3f204aafc38a57004",
+      "sha256": "0667f6ad0515ad3e62d770962319924fae751cf4e69f0bf475a671a0a2651711",
       "executable": false
     },
     "src/demo-usage.ts": {
@@ -7140,7 +7140,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "051730b29b0eb36c404e983d325d17022c9b14eb0a33fe5494ff455fc621a1ab",
+      "sha256": "f4ae28ca69fdee24b8ca39cb671f0014866ce07211836065d6a2718760fdde66",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {
