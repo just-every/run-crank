@@ -13,7 +13,8 @@ import {tablePollJourney} from './table-poll-journey.mjs';
 import {commercePollJourney} from './commerce-poll-journey.mjs';
 import {accountingPollJourney} from './accounting-poll-journey.mjs';
 import {harness} from './harness.mjs';
-import {fakeEdge,jsonResponse,runs,settled,until} from './kit.mjs';
+import {archive} from './restore-journey.mjs';
+import {connection,fakeEdge,fakeSecret,jsonResponse,publish,runs,settled,until} from './kit.mjs';
 const evidence=process.env.CRANK_EVIDENCE;
 assert.ok(evidence,'Set CRANK_EVIDENCE');await mkdir(evidence,{recursive:true});
 const browser=await chromium.launch({headless:true,...(process.env.CRANK_CHROMIUM?{executablePath:process.env.CRANK_CHROMIUM}:{}),args:['--use-mock-keychain','--password-store=basic',...(process.env.CRANK_CHROMIUM?['--no-sandbox']:[])]});
@@ -75,6 +76,7 @@ async function jsonPollScreens(width, backfill) {
   const label = name => inspector.getByLabel(name, {exact: true});
   const save = inspector.getByRole('button', {name: 'Save JSON polling'});
   await inspector.getByText('Set up JSON polling', {exact: true}).click();
+  await expect(label('Deduplication field')).toHaveValue('id');
   await expect(label('Polling interval')).toHaveValue('15');
   await expect(label('Initial records')).toHaveValue('from_now');
   await label('Endpoint URL').fill('invalid endpoint');
@@ -162,6 +164,43 @@ async function jsonPollScreens(width, backfill) {
  } finally { await h.close(); }
 }
 
+async function restoredJsonPollSettings() {
+ const edge = fakeEdge(), target = 'http://127.0.0.1:9';
+ const source = await harness(target, {edge: edge.edge});
+ try {
+  const account = await connection(source, {app: 'http', label: 'Supplier', auth_kind: 'bearer', domains: ['supplier.example'], secret: {token: fakeSecret('supplier')}});
+  const graph = {
+   trigger: {
+    type: 'url_poll', name: 'New orders', url: 'https://supplier.example/orders',
+    items_path: ' records ', dedup: 'order.id ', connection_id: account.id,
+    headers: {'X-Version': '2'}, query: {since: '{{poll.since}}'},
+    pagination: {kind: 'cursor', cursor_path: 'next'},
+   },
+   steps: [{id: 'order', type: 'map', input: {record: {$ref: 'trigger'}}}],
+  };
+  const workflow = await publish(source, 'Supplier archive', graph);
+  const path = `workflows/${workflow.id}`;
+  const receiving = await harness(target, {edge: edge.edge});
+  try {
+   await receiving.post('data/restore', {archive: await archive(source), confirm: 'RESTORE'});
+   const restored = await receiving.get(path);
+   assert.equal(restored.status, 'paused');
+   assert.deepEqual(restored.draft, graph);
+   await attach(receiving, 1440);
+   await page.goto(receiving.origin + '/app/' + path + '?step=trigger');
+   await page.getByLabel('Polling interval', {exact: true}).selectOption('1440');
+   await page.getByRole('button', {name: 'Save JSON polling', exact: true}).click();
+   await expect(page.getByLabel('Polling interval', {exact: true})).toHaveValue('1440');
+   const saved = await receiving.get(path);
+   assert.deepEqual(saved.draft, {...graph, trigger: {...graph.trigger, interval_minutes: 1440}});
+   assert.equal(saved.status, 'paused');
+   await receiving.tick();
+   assert.equal(edge.requests.length, 0);
+   assert.deepEqual((await source.get(path)).draft, graph);
+  } finally { await receiving.close(); }
+ } finally { await source.close(); }
+}
+
 async function rateScreens(width) {
  const edge=fakeEdge();let limited=false;
  edge.routes.set('api.github.com',({url})=>url.pathname.startsWith('/repos/')?new Response(null,{status:301,headers:{location:'/repositories/123/issues'}}):limited?jsonResponse({error:'slow down'},429):jsonResponse([]));
@@ -188,7 +227,7 @@ async function rateScreens(width) {
   await page.reload();
   if(width===1440) {
    await expect(page.getByRole('alert')).toHaveCount(0);
-   await expect(page.getByText('Polling interval',{exact:true}).locator('..')).toContainText('5 min');
+   await expect(page.getByLabel('Polling interval',{exact:true})).toHaveValue('5');
    assert.equal((await h.get('workflows/'+w.id)).published_version_id,null);
   }
   await shot(width,'supported-interval-before-publish');
@@ -204,6 +243,7 @@ async function rateScreens(width) {
  } finally {await h.close()}
 }
 try {
+ await restoredJsonPollSettings();
  await jsonPollScreens(1440, 'from_now');
  await jsonPollScreens(390, 'existing');
  for(const width of [1440,390]) await rateScreens(width);

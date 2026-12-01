@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7fe7fefe1e8ee9643ec2cffbc05deb53c9d14f66c0c62ae539f2a2f9dbd4532a",
+      "sha256": "a32e37aa60098c95ce769fe488cb65bcb92318c566a04396e244cdbe71c8e0d0",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2125d3b1376fdb79c1d76681f10cef71ced0d70829f61bdcc1bf7159db60ddbd",
+      "sha256": "f5073108f3b6fd0afb3373ca22a0e4b9b62cd10e90ccb8d23f47e46230eb9af6",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "01612da159c17158128da8913f81f7d4f7f24732c25b851fb078e5f7fa7c63a0",
+      "sha256": "0dc5f3c3aef04214ce4888a320888cb10817bcf0d8e25aea951a9b4bf9759d2f",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -3964,7 +3964,7 @@
       "executable": false
     },
     "src/crank/triggers/definition.ts": {
-      "sha256": "5b046d26ccd8baa11f34c45338f1bbbdcaf7e0063fca8a9524768ae8088e65fd",
+      "sha256": "85a11e03fac3a540eac2392e0ff79c26af5e6f61fceb87edbb6145320a89ba33",
       "executable": false
     },
     "src/crank/triggers/email-mime.ts": {
@@ -4112,11 +4112,11 @@
       "executable": false
     },
     "src/crank/ui/editor/native-view.ts": {
-      "sha256": "258aad11c4960a2e2792184c5c04fe369c1f8027ee6aaa6d9dd0f36bd52276df",
+      "sha256": "65f572f6f4f11b31f7021b73cb51550ee5814b795749da3ac4b3b6ff3fb2ef9a",
       "executable": false
     },
     "src/crank/ui/editor/native.ts": {
-      "sha256": "1fc5a5e431813682bd22b045e5f38e0d164d2c16a571cf39088f0f1d72751793",
+      "sha256": "decadcb0dcd891208c01620709e9f3347006347665dfa2cb0c2680280397c454",
       "executable": false
     },
     "src/crank/ui/editor/restore.ts": {
@@ -4320,7 +4320,7 @@
       "executable": false
     },
     "src/crank/workflows/store.ts": {
-      "sha256": "9fec326308b44b767ee3e62447597aa9da519c553c286cc715f8ef2ea2b91c8c",
+      "sha256": "76a2e0c1799dffc9eb1932d448ee7cad43fd4c8692388d5003e4f63c8b7a8aeb",
       "executable": false
     },
     "src/crank/workflows/subflow-calls.ts": {
@@ -7080,7 +7080,7 @@
       "executable": false
     },
     "tests/app-poll-browser.mjs": {
-      "sha256": "bffa82fa324d5714acdcedc60468897d40ae24aaf0abbd9aa8637f18fe702395",
+      "sha256": "3345cbae87c467702d1353da067ac87666fd89de2f1b89f7e7477d9c89bd9b21",
       "executable": false
     },
     "tests/app-poll-interruption.mjs": {
@@ -7724,7 +7724,7 @@
       "executable": false
     },
     "tests/triggers.test.mjs": {
-      "sha256": "e726b292dbcf8998937cb7d1d9c4abbf3a91ae351a4f5c58f29c30c0dd51645c",
+      "sha256": "b3b5bf1e64a3ce0a2f21e85ae606d985b49bddf34dc96834daf8db3c42ecb10f",
       "executable": false
     },
     "tests/typeform-search-browser.mjs": {

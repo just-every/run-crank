@@ -2,7 +2,8 @@ import { esc, hidden } from '../document'
 import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
-import { canEditJsonPoll, destinations, EDIT_OPERATORS, JSON_POLL_INTERVALS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
+import { POLL_INTERVALS } from '../../triggers/definition'
+import { canEditJsonPoll, destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
 
 export interface EditFeedback { form: Record<string,string>; field: string; message: string }
 export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback }
@@ -32,7 +33,7 @@ export function jsonPollSettings(ctx: NativeContext) {
   if (!canEditJsonPoll(trigger)) return ''
   const b = builder(ctx, 'json-poll')
   const open = trigger.type === 'url_poll' || ctx.feedback?.form.operation === 'json-poll'
-  const intervals = JSON_POLL_INTERVALS.map(minutes => ({value: String(minutes), label: `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`}))
+  const intervals = POLL_INTERVALS.map(minutes => ({value: String(minutes), label: `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`}))
   return `<details class="inspector-block native-settings" id="native-settings"${open ? ' open' : ''}><summary>${trigger.type === 'manual' ? 'Set up JSON polling' : 'JSON polling settings'}</summary>${b.form(
     b.input('url', 'Endpoint URL', trigger.url ?? '', 'type="url" required') +
     b.input('items_path', 'Record list path', trigger.items_path ?? '', 'placeholder="data.records"') +
@@ -41,7 +42,7 @@ export function jsonPollSettings(ctx: NativeContext) {
     '<p class="inspector-note">Choose a stable field such as <code>data.ref</code>, or enter <code>$digest</code> to use the whole record.</p>' +
     b.select('interval_minutes', 'Polling interval', trigger.interval_minutes ?? 15, intervals) +
     b.select('backfill', 'Initial records', trigger.backfill ?? 'from_now', options({from_now:'Start from now',existing:'Process existing records'})),
-    'Save JSON polling') }</details>`
+    'Save JSON polling') }<p class="inspector-note">Publish to activate draft changes. This workflow keeps its record history across edits. To start with a fresh history for a different source, choose Duplicate workflow in Workflow settings.</p></details>`
 }
 
 function valueControls(b: ReturnType<typeof builder>, value: unknown, fields: NamedField[]) {

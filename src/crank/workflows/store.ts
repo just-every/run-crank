@@ -21,7 +21,6 @@ import { auditStatement, auditStatementWhen, preparationAttribution } from '../o
 import { attestedGuard, requireAttested } from '../ops/sensitive-data'
 import type { WorkflowRow } from '../triggers/admission'
 import { listHooks } from '../triggers/webhook'
-import { nextBoundary } from '../triggers/poll'
 import { nextOccurrence } from '../triggers/schedule'
 import { pollRate } from '../triggers/definition'
 import { claimCommand, freezeCommand, commandCondition, commandReceipt, committedReceipt, receiptMetadata, workflowCommand, type WorkflowCommand, type WorkflowReceipt } from './idempotency'
@@ -266,12 +265,11 @@ async function publishVersion(env: CrankEnv, actor: Actor, workflowId: string, i
     stmt(env, 'UPDATE crank_workflow_versions SET retired_at=? WHERE workflow_id=? AND retired_at IS NULL', at, workflowId),
     stmt(env, 'INSERT INTO crank_workflow_versions(id,workflow_id,number,graph_json,graph_digest,declared_json,published_by,published_at,retry_policy_json) VALUES(?,?,?,?,?,?,?,?,?)', versionId, workflowId, number, graphJson, await digest(graphJson), JSON.stringify(authority), actor.id, at, canonical(rollback?.retryPolicy ?? RETRY_POLICY)),
     stmt(env, "UPDATE crank_workflows SET status='published',published_version_id=? WHERE id=?", versionId, workflowId),
-    stmt(env, 'DELETE FROM crank_polls WHERE workflow_id=?', workflowId),
     stmt(env, 'DELETE FROM crank_schedules WHERE workflow_id=?', workflowId),
     auditStatement(env, actor.id, 'workflow.publish', 'workflow', workflowId, authority, versionId),
   ]
   statements.push(...await publishUsageStatements(env, workflowId, versionId, graphJson, rollback?.estimateVersionId))
-  statements.push(...await triggerSetup(env, workflowId, versionId, graph))
+  statements.push(...triggerSetup(env, workflowId, versionId, graph))
   statements.push(...adoption)
   if (tableGuard) statements.push(stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT ?,CASE WHEN ${tableGuard.sql} THEN 1 ELSE 0 END`, 'table-publish:'+versionId, ...tableGuard.params), stmt(env, 'DELETE FROM crank_authority_guards WHERE id=?', 'table-publish:'+versionId))
   if (!pendingRestore(current) && current.published_version_id && await waitingPolicy(env, current.published_version_id) === 'cancel_on_new_version') statements.push(...await cancellations(env, actor, workflowId, current.published_version_id, 'A new version was published'))
@@ -281,19 +279,25 @@ async function publishVersion(env: CrankEnv, actor: Actor, workflowId: string, i
   return { workflow: await presentWorkflow(env, await getWorkflow(env, workflowId)), version: { id: versionId, number, authority }, warnings,
     ...(command ? { idempotency: { replayed: false, workflow_id: workflowId, version_id: versionId } } : {}) }
 }
-async function triggerSetup(env: CrankEnv, workflowId: string, versionId: string, graph: Graph) {
+function triggerSetup(env: CrankEnv, workflowId: string, versionId: string, graph: Graph) {
   const trigger = graph.trigger as Record<string, any>, time = Date.now()
   if (trigger.type === 'feed' || trigger.type === 'url_poll' || trigger.type === 'app_poll') {
-    const seen = await stmt(env, 'SELECT 1 FROM crank_seen_items WHERE workflow_id=? LIMIT 1', workflowId).first()
-    const interval = trigger.interval_minutes ?? 15
-    // The first poll runs on the next pass; later polls sit on interval boundaries.
-    return [stmt(env, 'INSERT INTO crank_polls(workflow_id,version_id,interval_minutes,next_due_at,seeded) VALUES(?,?,?,?,?)', workflowId, versionId, interval, new Date(Math.min(time, nextBoundary(time, interval))).toISOString(), trigger.type === 'app_poll' ? 0 : seen ? 1 : 0)]
+    // Read the previous checkpoint in the publication transaction. A successful
+    // first poll can have zero items and therefore no deduplication receipts.
+    // App polls compare snapshots against each newly published version.
+    return [stmt(env, `INSERT OR REPLACE INTO crank_polls(workflow_id,version_id,interval_minutes,next_due_at,seeded)
+      VALUES(?1,?2,?3,?4,CASE WHEN ?5='app_poll' THEN 0 ELSE
+        EXISTS(SELECT 1 FROM crank_seen_items WHERE workflow_id=?1) OR
+        EXISTS(SELECT 1 FROM crank_polls p JOIN crank_workflow_versions v ON v.id=p.version_id
+          WHERE p.workflow_id=?1 AND p.seeded=1 AND json_extract(v.graph_json,'$.trigger.type')=?5) END)`,
+      workflowId, versionId, trigger.interval_minutes ?? 15, new Date(time).toISOString(), trigger.type)]
   }
+  const clearPoll = stmt(env, 'DELETE FROM crank_polls WHERE workflow_id=?', workflowId)
   if (trigger.type === 'schedule') {
     const next = nextOccurrence(trigger, time)
-    return [stmt(env, 'INSERT INTO crank_schedules(workflow_id,version_id,next_due_at) VALUES(?,?,?)', workflowId, versionId, next ? new Date(next.at).toISOString() : '9999-12-31T00:00:00.000Z')]
+    return [clearPoll, stmt(env, 'INSERT INTO crank_schedules(workflow_id,version_id,next_due_at) VALUES(?,?,?)', workflowId, versionId, next ? new Date(next.at).toISOString() : '9999-12-31T00:00:00.000Z')]
   }
-  return []
+  return [clearPoll]
 }
 
 /** WORK-004 cancellation policy, set per version in `settings.waiting_runs`: waiting runs

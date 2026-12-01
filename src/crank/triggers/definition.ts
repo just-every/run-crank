@@ -12,7 +12,7 @@ import { validateEmailTrigger } from './email'
 /** TRIG-007: what a URL poll's header and query values may map. */
 export const POLL_FIELDS = ['poll.since', 'poll.now', 'poll.interval_minutes']
 /** TRIG-004: 1, 2, 5, 15, 30 and 60 minutes, or whole hours up to a day; no plan gate. */
-export const POLL_INTERVALS = [1, 2, 5, 15, 30, 60]
+export const POLL_INTERVALS = [1, 2, 5, 15, 30, ...Array.from({ length: 24 }, (_, i) => (i + 1) * 60)]
 /** URL polls budget every permitted redirect in addition to each page request. */
 export const URL_POLL_MAX_REDIRECTS = 3
 /** Conservative published baselines, not a discovery of the connected account's quota.
@@ -53,7 +53,7 @@ const fail = (message: string): never => { throw new StepError('validation', `Tr
 
 function interval(trigger: Record<string, unknown>) {
   const minutes = trigger.interval_minutes ?? 15
-  if (!Number.isInteger(minutes) || !(POLL_INTERVALS.includes(minutes as number) || ((minutes as number) % 60 === 0 && (minutes as number) <= 1440))) fail('interval_minutes must be 1, 2, 5, 15, 30, 60 or whole hours up to 1440')
+  if (typeof minutes !== 'number' || !POLL_INTERVALS.includes(minutes)) fail('interval_minutes must be 1, 2, 5, 15, 30, 60 or whole hours up to 1440')
 }
 function backfill(trigger: Record<string, unknown>) {
   if (trigger.backfill !== undefined && !['from_now', 'existing'].includes(trigger.backfill as string)) fail('backfill must be from_now or existing')

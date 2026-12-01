@@ -26,7 +26,6 @@ export function locations(graph: Graph): Location[] {
 }
 const jsonPoll = (trigger: Graph['trigger']) => trigger.type === 'url_poll' && trigger.xpath === undefined
 export const canEditJsonPoll = (trigger: Graph['trigger']) => trigger.type === 'manual' || jsonPoll(trigger)
-export const JSON_POLL_INTERVALS = [...POLL_INTERVALS, ...Array.from({length: 23}, (_, i) => (i + 2) * 60)]
 export const nativeGraph = (graph: Graph) => canEditJsonPoll(graph.trigger) && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
 
 type Kind = 'text' | 'number' | 'boolean' | 'null' | 'object' | 'list'
@@ -157,17 +156,21 @@ const defaultRule = () => [[{field:'run.id',op:'exists'}]]
 function editJsonPoll(source: Graph, form: Record<string,string>): Graph {
   if (!canEditJsonPoll(source.trigger)) return fail('operation', 'Choose a manual or JSON polling trigger.')
   const interval = Number(form.interval_minutes)
-  if (!JSON_POLL_INTERVALS.includes(interval)) return fail('interval_minutes', 'Choose a polling interval.')
+  if (!POLL_INTERVALS.includes(interval)) return fail('interval_minutes', 'Choose a polling interval.')
   if (form.backfill !== 'from_now' && form.backfill !== 'existing') return fail('backfill', 'Choose how to handle existing records.')
-  const trigger = {
-    ...(jsonPoll(source.trigger) ? source.trigger : {}),
+  const previous = jsonPoll(source.trigger) ? source.trigger : undefined
+  const trigger: Graph['trigger'] = {
+    ...previous,
     type: 'url_poll',
     url: form.url?.trim() ?? '',
-    items_path: form.items_path?.trim() ?? '',
-    dedup: form.dedup?.trim() || 'id',
-    interval_minutes: interval,
-    backfill: form.backfill,
+    items_path: form.items_path ?? '',
   }
+  // A saved JSON path can name a property with leading or trailing spaces.
+  // Keep implicit defaults implicit when editing an existing graph.
+  if (!previous || form.dedup !== (previous.dedup ?? 'id')) trigger.dedup = form.dedup || 'id'
+  if (!previous || interval !== (previous.interval_minutes ?? 15)) trigger.interval_minutes = interval
+  if (!previous || form.backfill !== (previous.backfill ?? 'from_now')) trigger.backfill = form.backfill
+  if (!previous && source.trigger.name && source.trigger.name !== 'Started by hand') trigger.name = source.trigger.name
   try { validateTrigger(trigger) }
   catch (error) {
     if (!(error instanceof Error)) throw error

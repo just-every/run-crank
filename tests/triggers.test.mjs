@@ -285,6 +285,10 @@ test('TRIG-007/TRIG-004: polling preserves interval choices, warns before public
   const bounded = await h.post(`workflows/${draft.id}/draft`, { graph: { trigger: { ...source, pagination: { kind: 'link' } }, steps: [] } });
   assert.equal(bounded.poll_rate.requests_per_poll, 40);
   assert.equal(bounded.poll_rate.safe_interval_minutes, 60, 'the ten-page bound includes redirects and rounds up to an available interval');
+  for (const minutes of [0, -60, 90, 1500]) {
+    const refused = await h.post(`workflows/${draft.id}/draft`, { graph: { trigger: { ...source, interval_minutes: minutes }, steps: [] } }, h.owner, 422);
+    assert.match(refused.error, /interval_minutes/);
+  }
   for (const minutes of [1, 2, 5, 15, 30, 60, 120, 1440]) {
     const saved = await h.post(`workflows/${draft.id}/draft`, { graph: { trigger: { ...source, interval_minutes: minutes }, steps: [] } });
     assert.equal(saved.draft.trigger.interval_minutes, minutes);
@@ -369,6 +373,27 @@ test('TRIG-007/TRIG-004: polling preserves interval choices, warns before public
   assert.ok(feeds.includes('https://news.example/atom.xml') && feeds.includes('https://news.example/feed.json'));
   const report = (await h.get('reports/latency?workflow=' + w.id)).workflows[0];
   assert.equal(report.poll.interval_minutes, 1); assert.ok(report.poll.lag.count >= 4); assert.ok(report.trigger_to_start.p95_ms !== null);
+});
+
+test('TRIG-007: editing the interval after an empty first poll keeps the backfill checkpoint', async () => {
+  let records = [];
+  fake.routes.set('new-orders.example', () => jsonResponse(records));
+  const trigger = { type: 'url_poll', url: 'https://new-orders.example/orders', items_path: '', backfill: 'from_now' };
+  const workflow = await publish(h, 'First order', { trigger, steps: [] });
+  const path = `workflows/${workflow.id}`;
+  const tickDue = async () => h.tick(Date.parse((await h.get(path + '/trigger')).poll.next_due_at));
+  await tickDue();
+  assert.equal((await h.get(path + '/trigger')).poll.last_status, 'ok');
+  assert.equal((await runs(h, workflow)).length, 0);
+
+  await h.post(path + '/draft', { graph: { trigger: {...trigger, interval_minutes: 2}, steps: [] } });
+  await h.post(path + '/publish', {}, h.owner, 201);
+  records = [{id: 'first'}];
+  await tickDue();
+  await tickDue();
+  const started = await runs(h, workflow);
+  assert.equal(started.length, 1, 'the first arrival after activation is new across both polls');
+  assert.deepEqual((await settled(h, started[0].id)).trigger, records[0]);
 });
 
 test('TRIG-007: URL polls follow cursor pages with a bearer connection, dedup on a chosen key, read XPath, and surface refusals', async () => {
