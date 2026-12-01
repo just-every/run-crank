@@ -99,5 +99,8 @@
       ]
     }
   ],
-  "nightly": []
+  "nightly": [],
+  "readers": {
+    "tests/starter-recipes-browser.mjs": []
+  }
 }
