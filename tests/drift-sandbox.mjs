@@ -64,8 +64,11 @@ try {
     const run = await startRun(h, workflow, { key: 'synthetic-crank-' + index });
     assert.equal(run.status, 'paused'); held.push(run);
   }
-  const incident = (await h.get('drift')).incidents.find(row => row.kind === 'schema');
-  let proposal = await h.post('drift', { incident_id: incident.id, source_after: 'amount_total' }, h.owner, 201);
+  const { proposals } = await h.get('drift?workflow_id=' + workflow.id);
+  const mapping = proposals.filter(row => row.kind === 'mapping');
+  assert.equal(mapping.length, 1);
+  assert.equal(mapping[0].drafted_from_changelog, true);
+  let proposal = await h.get('drift/' + mapping[0].id);
   const bindings = { [production.http.id]: sandbox.http.id, [production.qbo.id]: sandbox.qbo.id };
   const before = source.counts.production.notify;
   proposal = await h.post(`drift/${proposal.proposal.id}/test`, { digest: proposal.digest, bindings });

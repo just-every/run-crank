@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "12347e8f7473e9ba73aafb0f5a452656b766047bc375425ec10f2b209498d8b0",
+      "sha256": "d99b4bdc28f0219b0fff61cdb05fb51edb975706a44d72258611781daf622852",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "57a5e996a7a4bd4866b96dd8fe3013c1323444262f02d74cb902f82afe9b297b",
+      "sha256": "3a67f819b865c26691fc0ff7b6e2ce01b1cba7530a56f85bd3c5da22c3172a2f",
       "executable": false
     },
     "DEMO.md": {
@@ -3092,7 +3092,7 @@
       "executable": false
     },
     "src/crank/agents/drift-draft.ts": {
-      "sha256": "1bb67ef99b47012a4183fbc4a6c048f6053db1cd3ead1a937bc978bd3ac9d9fe",
+      "sha256": "ffb5e6fbc79a26714e43f3c4a3c81b08c967c8b3c7f222dfe69526c56b9d14ba",
       "executable": false
     },
     "src/crank/agents/drift-permission.ts": {
@@ -3100,11 +3100,11 @@
       "executable": false
     },
     "src/crank/agents/drift-step.ts": {
-      "sha256": "c9d51dec349d6a03d9022685d9acefa1339235f59002a643bfa97db2d6d8180a",
+      "sha256": "292b55ed8786263798ca45600fe574e15eccca62d20c8545b4575f60c49b64c3",
       "executable": false
     },
     "src/crank/agents/drift-store.ts": {
-      "sha256": "de6990552cfa5c66e38ccc52a91826b1597ba5a85701293f3563e759783c77eb",
+      "sha256": "0233063e892e52cdaeb396c72de4ad1fc7768eacae3d301f8be076c4bc07d672",
       "executable": false
     },
     "src/crank/agents/drift-testing.ts": {
@@ -4096,7 +4096,7 @@
       "executable": false
     },
     "src/crank/ui/drift.ts": {
-      "sha256": "6653bb19263b8aac2349b69c798a768bafccf130da9b50b5fda1574fd13e99f9",
+      "sha256": "d326a8b4b0252a7d6ef036318ce763b4a464adc5f1921cbc2c72d48eb9b24478",
       "executable": false
     },
     "src/crank/ui/editor/canvas.ts": {
@@ -7204,7 +7204,7 @@
       "executable": false
     },
     "tests/drift-browser.mjs": {
-      "sha256": "325bd06853608644c9407d51430dd22d5f8fc7e3e6de071dc0747c78ab220c9f",
+      "sha256": "73a39135105f425fc84b6ec882fe2a5977dc85661a7112e3657fe9ed65084809",
       "executable": false
     },
     "tests/drift-fixture.mjs": {
@@ -7224,11 +7224,11 @@
       "executable": false
     },
     "tests/drift-sandbox.mjs": {
-      "sha256": "985cc8bc1faf1cbb48199bae942014f03d62138032629bebcdefc8a66ceac5bb",
+      "sha256": "dfa3ee27ccabede243cbb9877fee99e349ea012f6cdeb5c8f8538ddefc8b00a2",
       "executable": false
     },
     "tests/drift.test.mjs": {
-      "sha256": "989d714bd1d147021fe458a8b1b306776abc415bf837a62ba32a574492c20370",
+      "sha256": "f7719c816fc7b2d24aa29303d23c89b3fdd36fb79ae391358c85e9c652a0a167",
       "executable": false
     },
     "tests/editor-browser.mjs": {

@@ -17,10 +17,11 @@ export function driftListView(workflow:{id:string;name:string},data:Awaited<Retu
    const draft=proposals.find(p=>p.drafted_from_changelog && p.version_id===i.version_id && p.step_id===i.path
      && p.source_before===i.field && ['proposed','testing','tested','approving'].includes(p.status))
    const evidence=labels.length?`<details open><summary>Provider changelog</summary><ul>${labels.map(label=>`<li>${label}</li>`).join('')}</ul></details>`:''
-   if(draft&&labels.length<=1) controls=`${evidence}<p><a href="${esc(reviewLink(draft.id))}">Review the changelog draft</a></p>`
+   if(draft&&draft.source_after===i.changelog_replacement) controls=`${evidence}<p><a href="${esc(reviewLink(draft.id))}">Review the changelog draft</a></p>`
    else {
     const options=Object.entries(JSON.parse(i.schema_json)).filter(([field,type])=>field!==i.field&&type===i.expected_type)
-    controls=`${evidence}${labels.length>1?'<p>The changelog gives conflicting replacements. Choose the field with equivalent business meaning.</p>':''}
+    const conflict=labels.length>1?'The changelog gives conflicting replacements.':draft&&i.changelog_replacement?'This changelog names a different replacement from the existing draft.':''
+    controls=`${evidence}${conflict?`<p>${conflict} Choose the field with equivalent business meaning.</p>`:''}
       ${start('/api/crank/drift',back)}${hidden('incident_id',i.id)}<label>Equivalent replacement field<select name="source_after" required><option value="">Choose a field with the same business meaning</option>
       ${options.map(([field])=>`<option value="${esc(field)}">${esc(field)}</option>`).join('')}</select></label><button class="btn btn-secondary">Propose mapping repair</button></form>`
    }

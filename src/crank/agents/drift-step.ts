@@ -21,6 +21,15 @@ export function isDriftSchema(value: unknown): value is Record<string, DriftFiel
   return isObject(value) && Object.keys(value).length <= 200 && Object.entries(value).every(([key, type]) =>
     safeField(key) && typeof type === 'string' && types.includes(type))
 }
+export function changelogReplacement(input: Record<string, unknown>, source: string, expectedType: string): DriftRename | undefined {
+  if (!isDriftChangelog(input.changelog)) return
+  const changes = input.changelog.filter(change => change.from === source), rename = changes[0]
+  if (!rename || rename.to === source || rename.type !== expectedType
+    || changes.some(change => change.to !== rename.to || change.type !== rename.type)) return
+  const replacement = lookup(input.record, rename.to)
+  if (replacement.found && valueType(replacement.value) === rename.type
+    && (input.provider_schema === undefined || isDriftSchema(input.provider_schema) && input.provider_schema[rename.to] === rename.type)) return rename
+}
 export function driftFields(step: Step): Record<string, DriftField> {
   if (!isObject(step.fields) || !Object.keys(step.fields).length || Object.keys(step.fields).length > 40)
     throw new StepError('validation', 'Drift mapping needs 1 to 40 named typed fields')
@@ -86,7 +95,16 @@ export const driftMap: StepType = {
       const found = lookup(ctx.input.record, field.source)
       if (!found.found || valueType(found.value) !== field.type || isObject(providerSchema) && providerSchema[field.source] !== field.type) {
         mismatches.push(field.source)
-        if (ctx.run.mode !== 'test') await recordDriftIncident(ctx.env, ctx.run.id, ctx.path, 'schema', field.source, field.type, schemaOf(ctx.input.record))
+        if (ctx.run.mode !== 'test') {
+          const observed = schemaOf(ctx.input.record)
+          // Renames can point into arrays, which the general schema summary does not traverse.
+          for (const change of changelog ?? []) {
+            if (change.from !== field.source) continue
+            const candidate = lookup(ctx.input.record, change.to)
+            if (candidate.found) observed[change.to] = valueType(candidate.value)
+          }
+          await recordDriftIncident(ctx.env, ctx.run.id, ctx.path, 'schema', field.source, field.type, observed)
+        }
       } else output[name] = found.value
     }
     if (mismatches.length) throw new StepError(ctx.run.mode === 'test' ? 'validation' : 'authority',

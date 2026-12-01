@@ -1,25 +1,22 @@
 import { StepError } from '../engine/errors'
 import { validateGraph, type Graph } from '../engine/graph'
-import { isObject, lookup } from '../engine/values'
 import { canonical, digest, id, now, stmt, type CrankEnv } from '../model'
 import { auditStatementWhen } from '../ops/audit'
-import { driftFields, isDriftChangelog, valueType } from './drift-step'
+import { changelogReplacement, driftFields } from './drift-step'
 
 export const DRIFT_AGENT = 'system:drift'
 export const supportsMappingRepair = (graph: Graph) => !graph.steps.some(step => ['loop', 'paths', 'subflow'].includes(step.type))
 
 /** The executor calls this after checkpointing the authorized mapper input. */
 export async function draftDriftFromChangelog(env: CrankEnv, runId: string, lease: string, source: Graph, path: string, before: string, input: Record<string, unknown>) {
-  if (!isDriftChangelog(input.changelog) || !supportsMappingRepair(source)) return
-  const changes = input.changelog.filter(change => change.from === before), rename = changes[0]
-  if (!rename || rename.to === before || changes.some(change => change.to !== rename.to || change.type !== rename.type)) return
+  if (!supportsMappingRepair(source)) return
   const graph = structuredClone(source), step = graph.steps.find(step => step.id === path && step.type === 'drift.map')
   if (!step) return
   const mapped = Object.entries(driftFields(step)).filter(([, field]) => field.source === before)
-  if (mapped.length !== 1 || mapped[0][1].type !== rename.type) return
-  const replacement = lookup(input.record, rename.to), schema = input.provider_schema
-  if (!replacement.found || valueType(replacement.value) !== rename.type || (isObject(schema) && schema[rename.to] !== rename.type)) return
+  if (mapped.length !== 1) return
   const [field, mapping] = mapped[0]
+  const rename = changelogReplacement(input, before, mapping.type)
+  if (!rename) return
   mapping.source = rename.to
   try { validateGraph(graph) } catch (error) {
     if (error instanceof StepError) return
