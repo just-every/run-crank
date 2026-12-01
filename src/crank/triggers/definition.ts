@@ -49,6 +49,8 @@ export function pollRate(trigger: Record<string, unknown>) {
   return { ...rate, requests_per_poll: requests, limiting_rate: limiting, selected_interval_minutes: selected, safe_interval_minutes: safe, warning }
 }
 export const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+export const WEBHOOK_METHODS = ['POST', 'PUT', 'GET']
+export const WEBHOOK_DEDUP_PATH = /^(body|header|query)(\.[^.]+)+$/
 const fail = (message: string): never => { throw new StepError('validation', `Trigger: ${message}`) }
 
 function interval(trigger: Record<string, unknown>) {
@@ -64,7 +66,7 @@ export function validateTrigger(trigger: Record<string, unknown>) {
     case 'manual': return
     case 'email': validateEmailTrigger(trigger); return
     case 'webhook': {
-      if (trigger.methods !== undefined && (!Array.isArray(trigger.methods) || !trigger.methods.length || trigger.methods.some(m => !['POST', 'PUT', 'GET'].includes(m as string)))) fail('methods may be POST, PUT and GET')
+      if (trigger.methods !== undefined && (!Array.isArray(trigger.methods) || !trigger.methods.length || trigger.methods.some(m => !WEBHOOK_METHODS.includes(m as string)))) fail('methods may be POST, PUT and GET')
       if (trigger.signature !== undefined) {
         if (!isObject(trigger.signature) || !SIGNATURE_PRESETS.includes(trigger.signature.preset as string)) fail(`signature.preset must be one of ${SIGNATURE_PRESETS.join(', ')}`)
         if (typeof trigger.signing_connection_id !== 'string') fail('signature verification needs signing_connection_id (a webhook signing secret connection)')
@@ -76,7 +78,7 @@ export function validateTrigger(trigger: Record<string, unknown>) {
       if (trigger.dedup !== undefined) {
         if (!isObject(trigger.dedup)) fail('dedup must be an object')
         const dedup = trigger.dedup as Record<string, unknown>
-        if (dedup.key !== undefined && (typeof dedup.key !== 'string' || !/^(body|header|query)(\.[^.]+)+$/.test(dedup.key))) fail('dedup.key must be a body., header. or query. path')
+        if (dedup.key !== undefined && (typeof dedup.key !== 'string' || !WEBHOOK_DEDUP_PATH.test(dedup.key))) fail('dedup.key must be a body., header. or query. path')
         if (dedup.window_minutes !== undefined && (!Number.isInteger(dedup.window_minutes) || (dedup.window_minutes as number) < 1 || (dedup.window_minutes as number) > 43200)) fail('dedup.window_minutes must be 1 minute to 30 days')
       }
       if (trigger.response !== undefined) {

@@ -11,6 +11,7 @@ import { CrankError, canonical, digest, id, now, requireValue, stmt, type Actor,
 import { auditStatement } from '../ops/audit'
 import { burstThreshold, type WorkflowRow } from './admission'
 import { admitWebhook } from './webhook-admission'
+import { WEBHOOK_METHODS } from './definition'
 import { bodyDigest, parseInbound, rawBody } from './inbound'
 import { verifySignature } from './signatures'
 
@@ -58,7 +59,7 @@ export async function receiveHook(request: Request, env: CrankEnv, secret: strin
   const version = await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE id=?', workflow.published_version_id).first<{ graph_json: string }>()
   const graph = JSON.parse(version!.graph_json) as Graph, trigger = graph.trigger as Record<string, any>
   if (trigger.type !== 'webhook') return json({ error: 'This workflow does not accept webhooks' }, 404)
-  const methods: string[] = trigger.methods ?? ['POST', 'PUT', 'GET']
+  const methods: string[] = trigger.methods ?? WEBHOOK_METHODS
   if (!methods.includes(request.method)) return json({ error: 'Method not allowed' }, 405, { allow: methods.join(', ') })
   try {
     const custom = await customTrigger(env,trigger,workflow.published_version_id!)

@@ -235,6 +235,8 @@
 .native-form { display: grid; gap: 6px; margin: 12px 0; min-width: 0; }
 .native-form :is(input, select) { width: 100%; min-width: 0; max-width: 100%; font-size: 14px; }
 .native-form label { font-size: 13px; font-weight: 600; }
+.webhook-methods { display: flex; flex-wrap: wrap; gap: 12px; min-width: 0; }
+.native-form .webhook-methods input { width: auto; }
 .native-form .btn { justify-self: start; white-space: normal; text-align: left; }
 .native-settings :is(p, summary, legend), .native-add p { font-size: 13px; overflow-wrap: anywhere; }
 .native-settings details { margin: 10px 0; }

@@ -20,3 +20,18 @@ function localizeTimes() {
 }
 localizeTimes();
 document.addEventListener('crank:page', localizeTimes);
+
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-copy-input]');
+  if (!button) return;
+  const input = document.getElementById(button.dataset.copyInput);
+  const status = button.nextElementSibling;
+  try {
+    await navigator.clipboard.writeText(input.value);
+    status.textContent = 'URL copied.';
+  } catch {
+    input.focus();
+    input.select();
+    status.textContent = 'URL selected. Copy it using your device’s copy command.';
+  }
+});

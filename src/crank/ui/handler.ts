@@ -1,6 +1,6 @@
 import { preparationScopes, narrowingScope, agentAccessApi } from '../agent-door/scope-grants'
 import { editNative, EditError } from './editor/native'
-import type { EditFeedback } from './editor/native-view'
+import { webhookUrlView, type EditFeedback } from './editor/native-view'
 import { watchedFieldsPanel } from './watched-fields'
 import { emailHistory, emailSettings } from './email'
 import { unitsUsd } from '../ops/usage-money'
@@ -321,6 +321,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       const result:any = await response.json()
       if(response.status===403 && result.error==='step_up_required')return page('Confirm by email',gatewayConfirmation(),{},403)
       if(!response.ok) return page('Action refused',`<p class="notice">${esc(result.error)}</p><p>No success was reported. Review the latest state before retrying.</p><a href="${back ?? (path.includes('/imports')?'/app/import':'/app')}">Return to workspace</a>`,{},response.status)
+      if (result.url && /^\/api\/crank\/workflows\/[^/]+\/hooks$/.test(path)) return page('Webhook URL created', webhookUrlView(result.url, result.workflow_id))
       if(result.url && /\/samples\/listen$/.test(path)) return page('Waiting for webhook',`<section class="panel"><h2>Waiting for one sample</h2><p>Send a POST to this draft URL before ${esc(result.expires_at)}. The URL is shown once and never starts a production run.</p><label>Draft sample URL<input readonly value="${esc(result.url)}"></label><a class="btn btn-secondary" href="${esc(back ?? '/app')}">Refresh captured samples</a></section>`)
       if(result.code && path==='/api/crank/gateways')return page('Gateway enrollment',`<section class="panel"><h2>Enroll your gateway</h2><p>This code is shown once and expires ${esc(result.expires_at)}. Its authority is bound to environment ${esc(result.gateway.environment)}. Use the customer gateway CLI and save its state in a private file.</p><label>Single-use enrollment code<input type="text" autocomplete="off" readonly aria-label="Enrollment code" value="${esc(result.code)}"></label><p>Private database and storage credentials stay in the gateway manifest.</p><a href="/app/connections">Return to connections</a></section>`)
       if(result.address && /\/email-aliases$/.test(path)) return page('Inbound address created',`<section class="panel"><h2>Save this address</h2><label>Inbound address<input readonly autocomplete="off" value="${esc(result.address)}"></label><p>${esc(result.routing)}</p><a href="/app/settings/email">Return to email settings</a></section>`)

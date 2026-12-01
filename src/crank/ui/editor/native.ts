@@ -2,6 +2,7 @@ import { branchesOf, validateGraph, type Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
+import { WEBHOOK_DEDUP_PATH, WEBHOOK_METHODS } from '../../triggers/definition'
 
 export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', respond: 'Respond' } as const
 type NativeType = keyof typeof NATIVE_TYPES
@@ -23,7 +24,7 @@ export function locations(graph: Graph): Location[] {
   ])
   return walk(graph.steps)
 }
-export const nativeGraph = (graph: Graph) => graph.trigger.type === 'manual' && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
+export const nativeGraph = (graph: Graph) => ['manual', 'webhook'].includes(graph.trigger.type) && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
 
 type Kind = 'text' | 'number' | 'boolean' | 'null' | 'object' | 'list'
 export interface NamedField { ref: string; label: string; kind: Kind }
@@ -150,8 +151,32 @@ const defaultRule = () => [[{field:'run.id',op:'exists'}]]
 
 /** Edits build a new graph only. The caller saves via the authorized draft API. */
 export function editNative(source: Graph, form: Record<string,string>): {graph: Graph; selected: string} {
-  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows with native map, filter, paths, delay and respond steps.')
   const graph = structuredClone(source), operation = form.operation
+  if (operation === 'trigger') {
+    const trigger = graph.trigger
+    if (trigger.type === 'manual' && form.trigger_type === 'manual') return {graph, selected:'trigger'}
+    if (trigger.type !== 'manual' || form.trigger_type !== 'webhook') return fail('trigger_type', 'Choose Webhook for a manual trigger.')
+    graph.trigger = {type:'webhook', methods:['POST']}
+    return {graph, selected:'trigger'}
+  }
+  if (operation === 'webhook-settings') {
+    const trigger = graph.trigger
+    if (trigger.type !== 'webhook') return fail('operation', 'Select a Webhook trigger first.')
+    const methods = WEBHOOK_METHODS.filter(method => form['method_' + method] === 'on')
+    if (!methods.length) return fail('methods', 'Choose at least one request method.')
+    trigger.methods = methods
+    if (trigger.envelope !== true) {
+      const key = form.dedup_key?.trim()
+      if (key && !WEBHOOK_DEDUP_PATH.test(key)) return fail('dedup_key', 'Use a path starting with body., header. or query.')
+      const dedup = isObject(trigger.dedup) ? trigger.dedup : {}
+      if (key) dedup.key = key
+      else delete dedup.key
+      if (Object.keys(dedup).length) trigger.dedup = dedup
+      else delete trigger.dedup
+    }
+    return {graph, selected:'trigger'}
+  }
+  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual and webhook workflows with native map, filter, paths, delay and respond steps.')
   const location = locations(graph).find(l => l.step.id === form.step)
   let selected = form.step ?? 'trigger'
   if (operation === 'add') {

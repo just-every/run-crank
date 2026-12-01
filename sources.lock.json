@@ -1804,7 +1804,7 @@
       "executable": false
     },
     "public/crank.js": {
-      "sha256": "7123dc6b17ceb0e6c6a2c4135500da0cb704a8e05cdc9da076172874af773159",
+      "sha256": "428da3e2adf3f785624d02c48c38f7e90abfb3f86443153cc4c9da486ad7d69e",
       "executable": false
     },
     "public/decision.js": {
@@ -2020,7 +2020,7 @@
       "executable": false
     },
     "public/ui/editor.css": {
-      "sha256": "c6152e97917728d19b13e65e68ed9675c593774ad38230eedb768c13303df6c3",
+      "sha256": "6a84b597bd60d84fc5d6b07a068ab9ba2e871325f975792f9513ebbcadfbfaa5",
       "executable": false
     },
     "public/ui/haze-rail.webp": {
@@ -3964,7 +3964,7 @@
       "executable": false
     },
     "src/crank/triggers/definition.ts": {
-      "sha256": "5b046d26ccd8baa11f34c45338f1bbbdcaf7e0063fca8a9524768ae8088e65fd",
+      "sha256": "3c831110a90223b256d2b230bd8a748f3e3f581b4f10a483e05d81b7e3af9d67",
       "executable": false
     },
     "src/crank/triggers/email-mime.ts": {
@@ -4056,7 +4056,7 @@
       "executable": false
     },
     "src/crank/triggers/webhook.ts": {
-      "sha256": "0d25893e451bd973ff06c03dd66aedcec23596f6971a171b4db1629e932b9fdb",
+      "sha256": "4e32a6772eeeffdd9cd732eadf904af56f91d77cabefa7186e3f27a26cf178da",
       "executable": false
     },
     "src/crank/triggers/xml.ts": {
@@ -4100,11 +4100,11 @@
       "executable": false
     },
     "src/crank/ui/editor/index.ts": {
-      "sha256": "b3b7805d95346b6406189122a3ea8c4d31a5c1ea170af3eca699335859a08801",
+      "sha256": "61cda41fbf1e458700ab1eeb37869e09151415227d2d185f35f84c25bc80f599",
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
-      "sha256": "d190a00bee24345f1312ee986204422462e37374fa00fa26c75f19a427203011",
+      "sha256": "bb1dc35155e07053bcf66ffffb4b8b11fb7467968b3e194746fc18db19d50a73",
       "executable": false
     },
     "src/crank/ui/editor/model.ts": {
@@ -4112,11 +4112,11 @@
       "executable": false
     },
     "src/crank/ui/editor/native-view.ts": {
-      "sha256": "8788a610b7da04d37089ea6de145195783fbfb46019853a05b09ebff9f5cd281",
+      "sha256": "b2fc69b364a8449fcf7ebc68737cbf0802be38bc91a9697c56c91d12ffc409c7",
       "executable": false
     },
     "src/crank/ui/editor/native.ts": {
-      "sha256": "59b644dad8959d2af9513067d743890ee068f3b52aa3949ffebe5dd4b102c24e",
+      "sha256": "ec331abdf4221767db29ca0e474054b8bed93b7297404eb9b2c76694d9272604",
       "executable": false
     },
     "src/crank/ui/editor/restore.ts": {
@@ -4160,7 +4160,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "c28fd52613186820116519b33fa952f8b28afaba4e71d890f13bdda7b2056c46",
+      "sha256": "cd81e07bb47e79c3c469c04b2d57c05da6ff629f6f378eff915c5e0a1ef1af23",
       "executable": false
     },
     "src/crank/ui/icons.ts": {

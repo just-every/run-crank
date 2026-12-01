@@ -1,7 +1,8 @@
-import { esc, hidden } from '../document'
+import { action, esc, hidden } from '../document'
 import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
+import { WEBHOOK_METHODS } from '../../triggers/definition'
 import { destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
 
 export interface EditFeedback { form: Record<string,string>; field: string; message: string }
@@ -26,6 +27,45 @@ function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
   return {input,select,form}
 }
 const options = (items: Record<string,string>) => Object.entries(items).map(([value,label])=>({value,label}))
+
+export function triggerSettings(ctx: NativeContext, canPrepare: boolean, canCreateHook: boolean) {
+  const trigger = ctx.graph.trigger
+  if (trigger.type === 'manual' && canPrepare) {
+    const b = builder(ctx, 'trigger')
+    return `<section class="inspector-block native-settings" id="native-settings"><h3>Trigger settings</h3>${b.form(b.select('trigger_type', 'Trigger type', 'manual', options({manual:'Manual start', webhook:'Webhook'})), 'Save trigger')}</section>`
+  }
+  if (trigger.type !== 'webhook' || (!canPrepare && !canCreateHook)) return ''
+  let settings = ''
+  if (canPrepare) {
+    const b = builder(ctx, 'webhook-settings')
+    const submitted = ctx.feedback?.form.operation === 'webhook-settings' ? ctx.feedback.form : undefined
+    const methods = Array.isArray(trigger.methods) ? trigger.methods : WEBHOOK_METHODS
+    const checks = WEBHOOK_METHODS.map(method => {
+      const name = 'method_' + method
+      const checked = submitted ? submitted[name] === 'on' : methods.includes(method)
+      return `<label><input type="checkbox" name="${name}"${checked ? ' checked' : ''}> ${method}</label>`
+    }).join('')
+    const dedup = isObject(trigger.dedup) ? trigger.dedup : {}
+    const key = trigger.envelope === true
+      ? '<p>This webhook uses the event ID from its event envelope.</p>'
+      : b.input('dedup_key', 'Deduplication field', dedup.key ?? '', 'placeholder="body.data.id" spellcheck="false"') +
+        '<p>Use a field such as <code>body.data.id</code>, <code>header.x-event-id</code> or <code>query.id</code>. If the field is blank or missing in a delivery, Crank deduplicates by request content.</p>'
+    settings = b.form(`<fieldset class="webhook-methods"><legend>Request methods</legend>${checks}</fieldset>${key}`, 'Save webhook settings')
+  }
+  const back = `/app/workflows/${encodeURIComponent(ctx.workflowId)}?step=trigger`
+  const receiving = canCreateHook
+    ? action(`/api/crank/workflows/${encodeURIComponent(ctx.workflowId)}/hooks`, 'Create webhook URL', {return_to:back}, 'secondary', 'btn-small')
+    : '<p>A workspace owner can create the receiving URL.</p>'
+  return `<section class="inspector-block native-settings" id="native-settings"><h3>Webhook settings</h3><p>Publish the draft to make its settings live.</p>${settings}${receiving}</section>`
+}
+
+export function webhookUrlView(url: string, workflowId: string) {
+  return `<section class="panel"><p>Shown once. Give this URL to the sender. Treat it like a password. The workflow must be live to accept deliveries.</p>
+    <label for="receiving-webhook-url">Receiving URL</label><input id="receiving-webhook-url" type="text" autocomplete="off" readonly value="${esc(url)}">
+    <button type="button" class="btn btn-primary" data-copy-input="receiving-webhook-url">Copy URL</button><p role="status"></p>
+    <a class="btn btn-secondary" href="/app/workflows/${encodeURIComponent(workflowId)}?step=trigger">Return to trigger</a></section>`
+}
+
 function valueControls(b: ReturnType<typeof builder>, value: unknown, fields: NamedField[]) {
   const ref=reference(value), literal=isObject(value) && '$literal' in value?value.$literal:value
   const type=ref?'field':literal===null?'null':typeof literal==='number'?'number':typeof literal==='boolean'?'boolean':'text'
