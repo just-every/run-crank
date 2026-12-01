@@ -27,12 +27,15 @@ function scopeChoices(kind: 'workflow' | 'connection', choices: { id: string; la
 function personPolicy(person: Person, policy: TeamPolicy | undefined, workflows: Workflow[], connections: Connection[]) {
   const role = policy?.role ?? 'none'
   const summary = policy ? stateWords(role) : 'No product access'
+  const membershipHelp = person.status === 'invited'
+    ? 'Waiting for this person to sign in and accept their invitation. You can assign product grants after they accept.'
+    : 'Inactive members must regain sign-in access before you can assign grants.'
   const workflowChoices = [{id:'workspace:production',label:'Create production workflows'},...workflows.map(workflow => ({ id: workflow.id, label: workflow.name }))]
   const connectionChoices = connections.map(connection => ({ id: connection.id,
     label: [connection.label, connection.account_name, connection.app, connection.status && connection.status !== 'active' ? stateWords(connection.status) : ''].filter(Boolean).join(' · ') }))
   return `<li class="history-item"><h3>${esc(nameOf(person))} ${chip(person.status)}</h3>
     <p>${esc(person.email ?? '')}${person.email ? ' · ' : ''}Base role: ${esc(stateWords(person.role))} · Product policy: ${esc(summary)}</p>
-    ${person.role === 'owner' ? '<p class="muted">The workspace owner retains owner access and manages product policies.</p>' : person.status !== 'active' ? `<p class="muted">Inactive members cannot sign in. Reactivate their membership in People before changing product access.</p><p>Workflows: ${esc(workflowChoices.filter(choice => policy?.workflow_ids.includes(choice.id)).map(choice => choice.label).join(', ') || 'None')}<br>Connections: ${esc(connectionChoices.filter(choice => policy?.connection_ids.includes(choice.id)).map(choice => choice.label).join(', ') || 'None')}</p>` : `<details class="inline-disclosure"><summary>Manage access for ${esc(nameOf(person))}</summary>
+    ${person.role === 'owner' ? '<p class="muted">The workspace owner retains owner access and manages product policies.</p>' : person.status !== 'active' ? `<p class="muted">${membershipHelp}</p><p>Workflows: ${esc(workflowChoices.filter(choice => policy?.workflow_ids.includes(choice.id)).map(choice => choice.label).join(', ') || 'None')}<br>Connections: ${esc(connectionChoices.filter(choice => policy?.connection_ids.includes(choice.id)).map(choice => choice.label).join(', ') || 'None')}</p>` : `<details class="inline-disclosure"><summary>Manage access for ${esc(nameOf(person))}</summary>
     ${formStart('/api/crank/team/' + encodeURIComponent(person.id))}${hidden('team_scope_form', 'true')}
     ${policy?.grants?.length ? `<ul>${policy.grants.map(g=>`<li>${esc(stateWords(g.role))} · ${g.workflow_ids.length} workflows · ${g.connection_ids.length} connections</li>`).join('')}</ul>`:''}
     <label>Save mode<select name="grant_mode"><option value="replace">Replace existing grants</option><option value="add">Add another grant</option></select></label>

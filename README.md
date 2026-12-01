@@ -81,8 +81,7 @@ metadata. The following credentials keep their native source/preparation purpose
 In **Access**, create a flow-scoped **Trigger** credential for your sending app,
 or an **Agent** credential for preparation. Save the one-time value in a regular,
 mode-0600 file outside source control. Agents cannot activate flows, approve,
-reject, replay, manage credentials, import, export or erase. Admins prepare;
-members read. Invite people and deactivate access on the same page.
+reject, replay, manage credentials, import, export or erase. Invite people on the same page and assign [scoped product access](docs/ACCESS.md).
 
 ```sh
 export CRANK_ORIGIN=http://127.0.0.1:8787 # use the actual RER_READY origin
@@ -107,25 +106,11 @@ Credentials are stored as hashes, revoked immediately, and excluded from archive
 
 ## Export and restore
 
-With the app stopped, these commands support archives larger than the browser's
-small-archive interface:
-
-```sh
-rer export --output exports/crank.rer
-# In a separate, empty clone (npx -y @runeditrun/rer install just-every/run-crank):
-rer import --input exports/crank.rer --yes
-rer setup --owner-email you@example.com
-rer dev
-```
-
-The archive must be a regular private file (`chmod 600 exports/crank.rer`).
-It includes workflow and move-in data, but no owners, sessions, tokens or private
-configuration. Set up your destination owner and credentials again. Restored
-flows are drafts; review before activation. Crank never dispatches on restore.
-Erasure invalidates local snapshots and fences older archives on this installation.
-When restoring an older backup elsewhere, supply a newer post-erasure archive:
-`rer import --input exports/old.rer --journal exports/latest.rer --yes`.
-Without that later journal, a new installation cannot know subsequent deletions.
+See [Backup, restore and erasure](docs/BACKUP-RESTORE.md) for the archive and
+its companion recovery inputs, a fresh-checkout restore, and how to retain the
+latest erasure journal. For an adapted installation, follow
+[Upgrade an adapted Crank checkout](docs/UPGRADING.md) to rehearse a release
+merge and verify your data and team grants before resuming work.
 
 ## Deploy to your Cloudflare account
 

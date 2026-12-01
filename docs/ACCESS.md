@@ -7,11 +7,19 @@ identity settings.
 ## Invite people
 
 Under **People**, enter a name and email, select **Member — sign-in only**,
-and choose **Invite person**. The Base role establishes their identity. For
-workflow access, scroll to **Team access and ownership**, open **Manage access
-for …**, and choose a product role and the exact workflows and connections
-they need. Save access. Choose **Add another grant** if you intend to keep
-their existing grants.
+and choose **Invite person**. The Base role establishes their identity. Have the
+person sign in once to accept the invitation before assigning product access.
+
+In a hosted installation with mail, the person follows the invitation in their
+mailbox. For local development, keep the owner signed in and run
+`rer dev --as person@example.test` from the running checkout using the exact
+invited address. Open its private `RER_OPEN` link in a separate browser profile.
+The generic `--as member` persona uses a different identity.
+
+Back in the owner session, scroll to **Team workflow access**, open
+**Manage access for …**, and choose a product role and the exact workflows and
+connections they need. Save access. Choose **Add another grant** if you intend
+to keep their existing grants.
 
 | Product role | Starting scope |
 | --- | --- |
@@ -21,17 +29,10 @@ their existing grants.
 | Approver | Review selected workflow runs with the required connection scopes. A starter needs a different reviewer. |
 
 Start with **Viewer** and one workflow to let someone track progress. Leave
-connections unchecked for a workflow that uses none. Keep the owner signed in
-in one browser profile and use a separate profile for the invited person.
-Check that the shared workflow appears, that another workflow is absent, and
-that the Viewer cannot see a run's data or act on its approvals.
-
-In a hosted installation with mail, the person follows the invitation in their
-mailbox. For local development, invite the exact address first and run
-`rer dev --as person@example.test` from the running checkout. Open the private
-`RER_OPEN` link in the second browser profile. The named persona uses that
-person's actual product grants. The generic `--as member` persona is a
-different identity.
+connections unchecked for a workflow that uses none. Reload the invited
+person’s browser profile. Check that the shared workflow appears, that an
+unshared workflow is absent, and that the Viewer cannot see run data or act
+on approvals.
 
 Select **Deactivate** beside an active non-owner to end access. After an
 in-place upgrade, check the existing person's access again. After an archive

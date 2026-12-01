@@ -196,7 +196,7 @@
       "executable": false
     },
     "docs/ACCESS.md": {
-      "sha256": "449d989d2997f8f26f7710b33b4ead11936a3e06946c277d776d2fdd53188fc6",
+      "sha256": "d3ec9fecfd35b26ab590cba86d10d67c40ebb4eb16fce500168c1aa10f4a98a0",
       "executable": false
     },
     "docs/ACCESSIBILITY.md": {
@@ -216,7 +216,7 @@
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
-      "sha256": "94e89dd55f8613b79a4db66797043c16570a62747c7896d037c4e444325bfec0",
+      "sha256": "8075dea719544f76dd162a04cd1b9cdd08b6cd2eed1b01a40eb259f13573ae42",
       "executable": false
     },
     "docs/BATCH.md": {
@@ -244,7 +244,7 @@
       "executable": false
     },
     "docs/FLOWS-AND-RUNS.md": {
-      "sha256": "5f0b6b0c83b7f65857f7347e094521b9271a3ea69f19d83c969d6c1dea57a2aa",
+      "sha256": "c4493e63973bccc203a9880b197b7542b906d4e984868723a16d4ada1f374add",
       "executable": false
     },
     "docs/GETTING-STARTED.md": {
@@ -277,6 +277,10 @@
     },
     "docs/TEAM-ACCESS.md": {
       "sha256": "273a1348be788a5f9d54c84848495dd9b8fa3321132eed8aa8ee9f39eb09ed25",
+      "executable": false
+    },
+    "docs/UPGRADING.md": {
+      "sha256": "86f1d1efcf21a9334f0388096b69da4929f22edb1000026aa039933ce48ed260",
       "executable": false
     },
     "edition.json": {
@@ -1207,6 +1211,18 @@
       "sha256": "d3da1e6172fdfd858486a9ddc9ac72702e3b58af2069ba3ffd75f6777d06ec0a",
       "executable": false
     },
+    "examples/saltmarsh/README.md": {
+      "sha256": "d2ffe41da9168b3215663eacd5df583dfa521abc0e0019613dc176c3938fdccc",
+      "executable": false
+    },
+    "examples/saltmarsh/returns.graph.json": {
+      "sha256": "a4598d299da2f3361871e9afa6220d55751e548d3ad20fb3466f30842041b894",
+      "executable": false
+    },
+    "examples/saltmarsh/workspace.patch": {
+      "sha256": "8b84508bfcf1612f7875437d300055ceba99da48fbdf5faed1d13038b9358b2b",
+      "executable": false
+    },
     "executors/linux/launch.py": {
       "sha256": "d59fcb3da87b464d1e3eb0a61a87b0c52759ba079dd28452803250692251b0b5",
       "executable": false
@@ -2048,7 +2064,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "17ee4f7ea9911d082d8596caaf6a5e68878712d13dbbd5a7df997d336db3a9f6",
+      "sha256": "3819394125b2b5df4cb32572b5fd6267ae9440b442d23ddff579c15119b26915",
       "executable": false
     },
     "RELEASE.json": {
@@ -4228,7 +4244,7 @@
       "executable": false
     },
     "src/crank/ui/settings.ts": {
-      "sha256": "5323b7fcb772b2f84215c0d2987a8dbafdf6d2c50286bb5d46871ac80bc4d217",
+      "sha256": "4b7bb175250d6fca07a3f7cdb23f2b30041ce4a665d91a02a67c215d4b0b2b75",
       "executable": false
     },
     "src/crank/ui/shell.ts": {
@@ -4240,7 +4256,7 @@
       "executable": false
     },
     "src/crank/ui/team.ts": {
-      "sha256": "9fe966b0efece28866c535641e3dbe8b13918345863672b56db885230871ea31",
+      "sha256": "56caaf0172adaa7f7f5d96b96d8cc5d3f1e6cca5bf27b72e9bc527990b118ce6",
       "executable": false
     },
     "src/crank/ui/usage.ts": {

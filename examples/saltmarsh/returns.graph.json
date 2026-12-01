@@ -1,0 +1,88 @@
+{
+  "trigger": {
+    "type": "manual",
+    "name": "Warehouse return received"
+  },
+  "settings": {
+    "run_columns": [
+      {
+        "label": "Return category",
+        "value": "{{trigger.input.return_category}}"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "known_category",
+      "type": "filter",
+      "name": "Known return category",
+      "when": [
+        [
+          {
+            "field": "trigger.input.return_category",
+            "op": "text.in",
+            "value": [
+              "fit-exchange",
+              "damaged-on-arrival",
+              "warranty-inspection"
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "id": "route_return",
+      "type": "paths",
+      "mode": "exclusive",
+      "branches": [
+        {
+          "id": "exception",
+          "name": "Warehouse lead review",
+          "when": [
+            [
+              {
+                "field": "trigger.input.return_category",
+                "op": "text.equals",
+                "value": "damaged-on-arrival"
+              }
+            ],
+            [
+              {
+                "field": "trigger.input.amount_usd",
+                "op": "number.gte",
+                "value": 200
+              }
+            ]
+          ],
+          "steps": [
+            {
+              "id": "review_exception",
+              "type": "approval",
+              "name": "Review damaged and high-value returns",
+              "instructions": "Check the receiving notes before release to the restock queue.",
+              "input": {
+                "return_id": "{{trigger.input.return_id}}",
+                "return_category": "{{trigger.input.return_category}}",
+                "amount_usd": "{{trigger.input.amount_usd}}"
+              }
+            }
+          ]
+        }
+      ],
+      "fallback": {
+        "steps": []
+      },
+      "on_type_mismatch": "halt"
+    },
+    {
+      "id": "restock",
+      "type": "map",
+      "name": "Record restock clearance",
+      "input": {
+        "return_id": "{{trigger.input.return_id}}",
+        "return_category": "{{trigger.input.return_category}}",
+        "restock_cleared": true
+      }
+    }
+  ]
+}
