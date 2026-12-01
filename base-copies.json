@@ -366,7 +366,16 @@
       },
       "originFiles": [
         "foundation/template/ONBOARDING.md"
-      ]
+      ],
+      "adapted": {
+        "ONBOARDING.md": "feb76ac8321ff1275168cce10009291721064738"
+      },
+      "acknowledged": {
+        "ONBOARDING.md": {
+          "sha256": "360b0780dcde02b3c457ba43b05ff0551884cfc81d9c9eddb9a874d0f338d904",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/delivery/base/artifact.mjs",
@@ -3373,7 +3382,16 @@
       },
       "originFiles": [
         "foundation/template/src/mail.server.d.mts"
-      ]
+      ],
+      "adapted": {
+        "src/mail.server.d.mts": "feb76ac8321ff1275168cce10009291721064738"
+      },
+      "acknowledged": {
+        "src/mail.server.d.mts": {
+          "sha256": "2b38f62645f3428e6eaeb6a8a000e0a754e3643bc129c907ebc082a28d9f3812",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/agent-door",
@@ -5851,7 +5869,7 @@
       },
       "acknowledged": {
         "VERIFY-WORKFLOW.md": {
-          "sha256": "db9483979a67f7a5a0e5e6c943c345de52f8bdba1fe3b778d5235942f9b24842",
+          "sha256": "5f69f96394ec4bcec241fc0b3cf6dcc060211cd5e9987f3f5b2c1095e45f747b",
           "mode": "100644"
         }
       },
