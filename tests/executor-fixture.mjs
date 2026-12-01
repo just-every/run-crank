@@ -26,7 +26,7 @@ export function executorProtocolEdge() {
 
 /** Deploy the real Linux service outside root's private home, as its own user.
  * Only DNS/socket routing is replaced in the Worker test's network edge. */
-export async function linuxExecutor({quota=true}={}) {
+export async function linuxExecutor({quota=true,provisionPythonBundle}={}) {
  const root=await mkdtemp(join(tmpdir(),'crank-linux-')),uid=process.getuid()===0?65534:process.getuid(),gid=process.getuid()===0?65534:process.getgid();
  await chmod(root,0o755);
  let cgroup;
@@ -42,6 +42,8 @@ export async function linuxExecutor({quota=true}={}) {
  }
 
  const app=join(root,'linux'),data=join(root,'data'),modules=join(root,'node_modules'),binary=join(root,'node');
+ const bundle=provisionPythonBundle?join(root,'python-bundle'):null;
+ if(bundle){await mkdir(bundle);await provisionPythonBundle(bundle)}
  await cp(resolve('executors/linux'),app,{recursive:true});await mkdir(data,{mode:0o700});await chown(data,uid,gid);await copyFile(process.execPath,binary);await chmod(binary,0o755);
  const esbuild=fileURLToPath(import.meta.resolve('esbuild')),req=createRequire(esbuild),native=dirname(req.resolve('@esbuild/linux-x64/package.json'));
  await mkdir(join(modules,'@esbuild'),{recursive:true});await cp(dirname(dirname(esbuild)),join(modules,'esbuild'),{recursive:true,dereference:true});await cp(native,join(modules,'@esbuild/linux-x64'),{recursive:true,dereference:true});
@@ -49,7 +51,7 @@ export async function linuxExecutor({quota=true}={}) {
  const token=fakeSecret('isolated-executor');let child,log='';
  const start=async()=>{
   log='';
-  const env={PATH:'/usr/bin:/bin',CRANK_EXECUTOR_TOKEN:token,CRANK_EXECUTOR_DATA:data,CRANK_EXECUTOR_PORT:'0',...(cgroup?{CRANK_EXECUTOR_CGROUP:cgroup}:{})};
+  const env={PATH:'/usr/bin:/bin',CRANK_EXECUTOR_TOKEN:token,CRANK_EXECUTOR_DATA:data,CRANK_EXECUTOR_PORT:'0',...(cgroup?{CRANK_EXECUTOR_CGROUP:cgroup}:{}),...(bundle?{CRANK_EXECUTOR_PYTHON_BUNDLE:bundle}:{})};
   const enter='import os,sys; open(sys.argv[1],"w").write(str(os.getpid())); os.setgroups([]); os.setgid(int(sys.argv[3])); os.setuid(int(sys.argv[2])); os.execve(sys.argv[4],[sys.argv[4],sys.argv[5]],os.environ)';
   child=cgroup?spawn('/usr/bin/python3',['-I','-S','-c',enter,join(cgroup,'service','cgroup.procs'),String(uid),String(gid),binary,join(root,'start.mjs')],{cwd:root,env,stdio:['ignore','pipe','pipe']}):spawn(binary,[join(root,'start.mjs')],{cwd:root,uid,gid,env,stdio:['ignore','pipe','pipe']});
   child.stdout.on('data',b=>log+=b);child.stderr.on('data',b=>log+=b);

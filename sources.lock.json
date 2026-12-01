@@ -1211,16 +1211,24 @@
       "sha256": "d59fcb3da87b464d1e3eb0a61a87b0c52759ba079dd28452803250692251b0b5",
       "executable": false
     },
+    "executors/linux/python-dependencies.d.mts": {
+      "sha256": "a9ec50a192ee3e5a7775997ab7cbf12c4f736a727ab8cb02072fb83f86d24f2d",
+      "executable": false
+    },
+    "executors/linux/python-dependencies.mjs": {
+      "sha256": "923bb8ded95c32a9c6d400ea8bd5249c9ad2c216c50895bcdc1c048c95f36b2a",
+      "executable": false
+    },
     "executors/linux/README.md": {
       "sha256": "6bc66406199eba320ccc265c98dda0c8e88e5c229409e25a3b514c60904dc64a",
       "executable": false
     },
     "executors/linux/sandbox.mjs": {
-      "sha256": "a77489a2ade137e96d2c6d7cd5b218252ae31510d10f01fad65ab0519ea6cc97",
+      "sha256": "8e36f8e27975caca3f3530e3c758b65816091209b9839b629d390c3520ddae93",
       "executable": false
     },
     "executors/linux/server.mjs": {
-      "sha256": "e981ad49297366b816d2973a87442d9c325c78c1fc04ce4e8bb8e2d5f418e929",
+      "sha256": "ca6d574087ad60f43e7b1c14ed87b306b841cae7d57599f3afff609b08f4d512",
       "executable": false
     },
     "executors/linux/store.mjs": {
@@ -1232,7 +1240,7 @@
       "executable": false
     },
     "executors/linux/wrappers/python.py": {
-      "sha256": "5c650ae19743c5e85a09d929484d97015d2955047cdd16273c028aac59963cd5",
+      "sha256": "7470622e2183d70cf0bf47fe820feb3ad1a616d95ba92f57f275608c04ce18ff",
       "executable": false
     },
     "gateways/node/authority.mjs": {
@@ -3580,7 +3588,7 @@
       "executable": false
     },
     "src/crank/executors/step.ts": {
-      "sha256": "fd95f7e0631a3607d9660158ce644734c309b2f1e9643e126f6f4cc5a2b07f38",
+      "sha256": "5d0ced1e4d13b73c57437417685491c8ee19370a717c290bc4d96dd0ed5e7252",
       "executable": false
     },
     "src/crank/executors/transport.ts": {
@@ -7264,11 +7272,15 @@
       "executable": false
     },
     "tests/executor-fixture.mjs": {
-      "sha256": "f5effde2c94163b7f08fbd8f00b99904c5e567aea0b9c265585272ffae9e7927",
+      "sha256": "07b2f5c9dca53301720e0cd6c492ebbab4c65fd3f3ff3baac53ef211b227786a",
       "executable": false
     },
     "tests/executor-linux.mjs": {
       "sha256": "b673fd530897d8fb6d3afb81d4d2e3b44fc4dd21d7e6303d9c370d1f32098ce9",
+      "executable": false
+    },
+    "tests/executor-python-dependencies.mjs": {
+      "sha256": "042ef585cc533cb457787f5974e0d2b2ef4c670dc208326412831fd36ab0da62",
       "executable": false
     },
     "tests/executor-schema-browser.mjs": {
@@ -7756,7 +7768,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "db8c4c982277e80556a61eaec0f3cb1bb348dca94f430563c3755604797f81ea",
+      "sha256": "0dbd12a2a1f3cf16d3b1757cb1cb0482b6e1c90d10e329cbc4f6e53c1bd2c8d0",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
