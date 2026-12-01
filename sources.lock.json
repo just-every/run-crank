@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cf94fcd2352829717a652eac091da2c40619153a9d0c75e327a5ae92c7487670",
+      "sha256": "bc849a6e47eae6572ae3f70e51b81a296f039754ee6638d93095c7554a144919",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "90c1d3d4f156b126fcea8379d9eed898295d0cff730f961c5a8ee15232ebbb8f",
+      "sha256": "169bec47fcacf03877df5c22e45b53dfb661e178c1349ed9b09223f7e394d73c",
       "executable": false
     },
     "DEMO.md": {
@@ -3280,7 +3280,7 @@
       "executable": false
     },
     "src/crank/connectors/retry-wait.ts": {
-      "sha256": "7d0f2bdc518acde90b0f2940d727dbbd9027ebb854e97cb7b2935fea09065f88",
+      "sha256": "d42a393921c3017cd5d439d05d34815ba26e87376a314c07fe9e81dd81ec040e",
       "executable": false
     },
     "src/crank/connectors/retry.ts": {
@@ -3784,7 +3784,7 @@
       "executable": false
     },
     "src/crank/ops/retry-outages.ts": {
-      "sha256": "482dc9822e68ecdd7937b207253f341fcf10d0e59e6b4052c9a732916ff9df28",
+      "sha256": "77dfba1a1279874614ee13adbaf244d7ff8565520290e85fed9d93faef469c18",
       "executable": false
     },
     "src/crank/ops/run-notices.ts": {
@@ -7504,7 +7504,7 @@
       "executable": false
     },
     "tests/ops.test.mjs": {
-      "sha256": "ced97081ab92c1cb94f95677a9812a8aae528a56fa2061a835f9aa3e32492b23",
+      "sha256": "776de0875ba198a2f0b29f40676147b46f4b91400634722b90559171e0118868",
       "executable": false
     },
     "tests/orbit-fixture.mjs": {

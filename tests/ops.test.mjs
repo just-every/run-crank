@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {after, before, test} from 'node:test';
 import {harness} from './harness.mjs';
 import {connection, door, doorImport, fakeEdge, fakeSecret, jsonResponse, publish, startRun, stepOf} from './kit.mjs';
+import {archive, inventory} from './restore-journey.mjs';
 
 const fake = fakeEdge();
 let h;
@@ -165,6 +166,30 @@ test('EXEC-003: parked production runs share one provider outage through retries
     const laterAlert = (await retryOutages()).active[0];
     assert.notEqual(laterAlert.id, opened.active[0].id);
     assert.equal(laterAlert.waiting_runs, 2);
+
+    const exported = await archive(r);
+    const receiving = await harness('http://127.0.0.1:9', { edge: fake.edge, clock: nextTick(later) });
+    try {
+      const receivingOutages = async () => (await receiving.get('reports/operations')).recovery.retry_outages;
+      assert.deepEqual(await receivingOutages(), { active: [], recent: [] });
+      await receiving.post('data/restore', { archive: exported, confirm: 'RESTORE' });
+      const callCount = calls.length;
+      await receiving.tick(Date.parse(nextTick(later)));
+      assert.equal(calls.length, callCount, 'restored runs do not dispatch before owner adoption');
+      assert.deepEqual(await receivingOutages(), recovered, 'restore does not create a recovery for the fenced backlog');
+      const outageRecords = text => inventory(text).map(JSON.parse).filter(({ table, row }) =>
+        table === 'crank_wf_attempts' || table === 'crank_audit' && row.subject_kind === 'retry_outage');
+      assert.deepEqual(outageRecords(await archive(receiving)), outageRecords(exported));
+
+      for (const [index, flow] of [firstFlow, secondFlow].entries()) {
+        const review = (await receiving.get('workflows/' + flow.id)).restore;
+        await receiving.post('workflows/' + flow.id + '/publish', {
+          restore_snapshot: review.snapshot, restore_decisions: { [later[index].id]: 'resume' },
+        }, receiving.owner, 201);
+      }
+      assert.deepEqual((await receivingOutages()).active, [laterAlert], 'owner adoption restores the same open alert');
+    } finally { await receiving.close(); }
+
     await r.post(runPath(later[0]) + '/cancel');
     assert.equal((await retryOutages()).active[0].waiting_runs, 1);
     await r.post(runPath(later[1]) + '/cancel');
@@ -172,6 +197,46 @@ test('EXEC-003: parked production runs share one provider outage through retries
     assert.deepEqual(cleared.active, []);
     assert.equal(cleared.recent.length, 2);
     assert.equal(cleared.recent.filter(outage => outage.id === laterAlert.id).length, 1);
+  } finally { await r.close(); }
+});
+
+test('EXEC-003: a newly parked run opens an outage with a retry already dispatched by Cron', async () => {
+  const fake = fakeEdge(), host = 'overlapping-retry.example', origin = 'https://' + host;
+  const retryStarted = Promise.withResolvers(), retryResponse = Promise.withResolvers();
+  let retrying = false;
+  fake.routes.set(host, ({ url }) => {
+    if (retrying && url.pathname === '/first') {
+      retryStarted.resolve();
+      return retryResponse.promise;
+    }
+    return jsonResponse({}, 503);
+  });
+  const clock = new Date().toISOString();
+  const r = await harness('http://127.0.0.1:9', { edge: fake.edge, clock });
+  try {
+    const read = path => ({ trigger: { type: 'manual' }, steps: [
+      { id: 'read', type: 'http', retry_policy: { base_delay_ms: 31000 }, input: { url: origin + path } },
+    ] });
+    const firstFlow = await publish(r, 'First overlapping read', read('/first'));
+    const secondFlow = await publish(r, 'Second overlapping read', read('/second'));
+    const first = await startRun(r, firstFlow, {});
+    assert.equal(first.status, 'waiting');
+    const due = first.attempts[0].retry_at;
+    await r.restart({ clock: due });
+    retrying = true;
+    const tick = r.tick(Date.parse(due));
+    try {
+      await Promise.race([retryStarted.promise, tick.then(() => assert.fail('Cron did not dispatch the first retry'))]);
+      const second = await startRun(r, secondFlow, {});
+      assert.equal(second.status, 'waiting');
+      const report = (await r.get('reports/operations')).recovery.retry_outages;
+      assert.equal(report.active.length, 1);
+      const [outage] = report.active;
+      assert.deepEqual(outage, { id: outage.id, origin, started_at: clock, waiting_runs: 1, retrying_runs: 1 });
+    } finally {
+      retryResponse.resolve(jsonResponse({}));
+      await tick;
+    }
   } finally { await r.close(); }
 });
 

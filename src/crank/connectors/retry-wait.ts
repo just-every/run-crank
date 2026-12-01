@@ -8,8 +8,9 @@ export class RetryWait extends Error {
   constructor(readonly attemptId: string, readonly dueAt: string) { super('Waiting for the next permitted connector retry') }
 }
 
-export const RETRY_WAIT_CHECKPOINT = `a.retry_parked_at IS NOT NULL AND a.retry_resumed_at IS NULL
-  AND s.status='waiting' AND json_extract(s.trace_json,'$.retry_attempt_id')=a.id`
+export const RETRY_CHECKPOINT = `a.retry_parked_at IS NOT NULL AND s.status='waiting'
+  AND json_extract(s.trace_json,'$.retry_attempt_id')=a.id`
+export const RETRY_WAIT_CHECKPOINT = `${RETRY_CHECKPOINT} AND a.retry_resumed_at IS NULL`
 
 export async function waitForRetry(ctx: RequestContext, attempt: { id: string; retry_at: string; retry_parked_at?: string | null; retry_resumed_at?: string | null }) {
   const remaining = Date.parse(attempt.retry_at) - Date.now()
