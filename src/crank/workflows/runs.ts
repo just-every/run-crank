@@ -29,6 +29,8 @@ import { openRow, openText, plain } from '../ops/payload-seal'
 import { workspaceSettings } from '../ops/settings'
 import { createRun } from '../triggers/admission'
 import { getWorkflow } from './store'
+import { intendedJsonWrite } from '../connectors/http-step'
+import { pendingRestore } from './restore'
 
 /** DATA-003: free text search reads only plaintext payloads. */
 export const TEXT_SEARCH = 'Text search does not reach encrypted payloads of customer, financial or health workflows; find those runs by business key, or by a declared identifier on the Data screen.'
@@ -226,18 +228,18 @@ export async function startRun(env: CrankEnv, actor: Actor, workflowId: string, 
   }
 }
 
-/** Pure previews carry retained source provenance. An app step can supply a saved
- * output, but preview never calls the app or starts a run. */
-export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>, stopBefore?: string) {
-  const workflow = await getWorkflow(env, workflowId), graph = JSON.parse(workflow.draft_json) as Graph
-  const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone)
-  const selected = await previewSample(env, actor, workflowId, input)
-  const saved = await previewStepSamples(env, actor, workflowId)
+type PreviewSource = { label: string; source: string; tested: boolean; id?: string }
+type PreviewSample = { payload: unknown; source: PreviewSource }
+type StepSamples = Awaited<ReturnType<typeof previewStepSamples>>
+
+async function evaluateDraft(env: CrankEnv, actor: Actor, workflowId: string, graph: Graph, zone: string,
+  selected: PreviewSample, saved: StepSamples, stopBefore?: string, captureWrite = false) {
   const scope: Scope = { trigger: selected.payload, steps: {}, run: { id: 'preview', workflow_id: workflowId } }
+  if (captureWrite) Object.defineProperty(scope, 'run', { get() { throw new StepError('mapping', 'Live run fields are unavailable during replay') } })
   const results: Record<string, unknown>[] = [], time = Date.now()
   let reached = false
-  type Source = { label: string; source: string; tested: boolean; id?: string }
-  const sources: Source[] = [selected.source]
+  let write: ReturnType<typeof intendedJsonWrite> | undefined
+  const sources: PreviewSource[] = [selected.source]
   const record = (result: Record<string, unknown>) => results.push({ ...result, source: sources.at(-1), sources: [...sources] })
   type PreviewOutcome = 'completed' | 'stopped' | 'blocked' | 'failed'
   const walk = async (steps: Step[], prefix: string): Promise<PreviewOutcome> => {
@@ -252,7 +254,7 @@ export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: s
           record({ path, type: step.type, output: sample.payload, outcome: 'saved sample; step not run' })
           continue
         }
-        scope.tables = await mappingTables(env, step, { actor, workflowId })
+        if (!captureWrite) scope.tables = await mappingTables(env, step, { actor, workflowId })
         if (step.type === 'paths') {
           const { matched, trace, error } = evaluatePaths(step, scope, zone, time)
           record({ path, type: 'paths', output: { matched }, matched, evaluations: trace.map(result => ({ branch: result.branch, ...result.trace })), trace, ...(error ? { error: error.toJSON() } : {}), outcome: error ? 'type mismatch' : matched.length ? 'routed' : 'stopped by filter' })
@@ -276,11 +278,16 @@ export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: s
           continue
         }
         if (step.type === 'transform' || step.type === 'map') {
-          const resolved = resolve(step.input ?? {}, scope) as Record<string, unknown>
+          const mapped = resolve(step.input ?? {}, scope)
+          const resolved = (captureWrite ? mapped ?? {} : mapped) as Record<string, unknown>
           const output = step.type === 'map' ? resolved : runTransform(String(step.fn), resolved)
           scope.steps[step.id] = output
           record({ path, type: step.type, output })
           continue
+        }
+        if (captureWrite && step.type === 'http') {
+          write = intendedJsonWrite(step, (resolve(step.input ?? {}, scope) ?? {}) as Record<string, unknown>)
+          return 'completed'
         }
         record({ path, type: step.type, outcome: 'not run in preview', note: `${step.type} would act on an app or wait; test it from a run` })
         return 'blocked'
@@ -292,9 +299,107 @@ export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: s
     return 'completed'
   }
   await walk(graph.steps, '')
+  return { scope, reached, write, results, sources }
+}
+
+/** Pure previews carry retained source provenance. An app step can supply a saved
+ * output, but preview never calls the app or starts a run. */
+export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>, stopBefore?: string) {
+  const workflow = await getWorkflow(env, workflowId), graph = JSON.parse(workflow.draft_json) as Graph
+  const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone)
+  const selected = await previewSample(env, actor, workflowId, input)
+  const saved = await previewStepSamples(env, actor, workflowId)
+  const { scope, reached, results, sources } = await evaluateDraft(env, actor, workflowId, graph, zone, selected, saved, stopBefore)
   return { scope, reached, result: { sample_source: sources.map(source => source.label).join(' + '), source: selected.source, sources, digest: await digest(canonical([selected.payload, ...[...saved].map(([path, sample]) => [path, sample.payload])])), steps: results } }
 }
 
 export async function previewWorkflow(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>) {
   return (await evaluatePreview(env, actor, workflowId, input)).result
+}
+
+type ReplayDifference = { field: string; source?: unknown; draft?: unknown }
+type ReplayEvent = { event_id: string } & (
+  { status: 'matched' } | { status: 'mismatched'; differences: ReplayDifference[] } |
+  { status: 'unpaired'; reason: string })
+
+function compareWrite(source: unknown, draft: unknown, field: string, differences: ReplayDifference[]) {
+  if (source === draft) return
+  if (Array.isArray(source) && Array.isArray(draft)) {
+    for (let i = 0; i < Math.max(source.length, draft.length); i++) compareWrite(source[i], draft[i], `${field}/${i}`, differences)
+  } else if (isObject(source) && isObject(draft)) {
+    for (const key of [...new Set([...Object.keys(source), ...Object.keys(draft)])].sort()) {
+      const pointer = key.replaceAll('~', '~0').replaceAll('/', '~1')
+      compareWrite(Object.hasOwn(source, key) ? source[key] : undefined, Object.hasOwn(draft, key) ? draft[key] : undefined, `${field}/${pointer}`, differences)
+    }
+  } else differences.push({ field, source, draft })
+}
+
+function replayEntries(value: unknown, label: string) {
+  requireValue(Array.isArray(value) && value.length <= 100, `Supply up to 100 ${label}`, 422)
+  const entries = new Map<string, Record<string, unknown>>()
+  for (const entry of value) {
+    requireValue(isObject(entry) && typeof entry.event_id === 'string' && entry.event_id.trim() !== '' && entry.event_id.length <= 200,
+      `Each of the ${label} needs a nonempty event_id of up to 200 characters`, 422)
+    requireValue(!entries.has(entry.event_id), `Duplicate event_id in ${label}`, 422)
+    entries.set(entry.event_id, entry)
+  }
+  return entries
+}
+
+/** Compare a single reviewed draft with supplied captures. This creates no runs,
+ * stores no capture data and grants no activation or execution authority. */
+export async function sideBySideReplay(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>) {
+  requireOwner(actor)
+  workflowScope(actor, workflowId)
+  const workflow = await getWorkflow(env, workflowId), graph = JSON.parse(workflow.draft_json) as Graph
+  requireValue(workflow.status === 'draft' && !pendingRestore(workflow), 'Choose an inactive draft for replay', 409)
+  const draftDigest = await digest(canonical(graph))
+  requireValue(input.draft_digest === draftDigest, 'The draft needs review. Open its current version before replaying', 409)
+  const writeStep = graph.steps.at(-1)
+  requireValue(writeStep?.type === 'http' && (writeStep.body_kind ?? 'json') === 'json' && writeStep.pagination === undefined &&
+    graph.steps.slice(0, -1).every(step => ['map', 'transform', 'filter'].includes(step.type)),
+  'Replay supports mappings, transforms or filters followed by one JSON HTTP write', 422)
+
+  const events = replayEntries(input.events, 'trigger events'), captures = replayEntries(input.source_results, 'source results')
+  requireValue(events.size + captures.size > 0, 'Supply at least one event or source result', 422)
+  for (const event of events.values()) requireValue(isObject(event.trigger), 'Each trigger must be a JSON object', 422)
+  for (const { write } of captures.values()) {
+    requireValue(isObject(write) && typeof write.method === 'string' && typeof write.url === 'string' && Object.hasOwn(write, 'body'),
+      'Each source result needs a write with method, URL and JSON body', 422)
+    canonical(write.body)
+  }
+
+  const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone)
+  const report: ReplayEvent[] = [], counts = { matched: 0, mismatched: 0, unpaired: 0 }
+  const encoder = new TextEncoder()
+  let reportBytes = 0
+  const record = (event: ReplayEvent) => {
+    reportBytes += encoder.encode(JSON.stringify(event)).byteLength
+    requireValue(reportBytes <= 512 * 1024, 'The replay report is too large. Compare a smaller batch', 413)
+    report.push(event)
+    counts[event.status] += 1
+  }
+  for (const [event_id, event] of events) {
+    const source = captures.get(event_id)?.write as ReturnType<typeof intendedJsonWrite> | undefined
+    if (!source) { record({ event_id, status: 'unpaired', reason: 'No captured source result' }); continue }
+    const selected = { payload: event.trigger, source: { source: 'capture', label: 'captured trigger event', tested: false } }
+    const { write, results } = await evaluateDraft(env, actor, workflowId, graph, zone, selected, new Map(), undefined, true)
+    if (!write) {
+      const last = results.at(-1)
+      const note = isObject(last?.error) ? last.error.message : last?.outcome
+      record({ event_id, status: 'unpaired', reason: `Draft produced no comparable write${note ? ` (${note})` : ''}` })
+      continue
+    }
+    const differences: ReplayDifference[] = []
+    compareWrite({ method: source.method, url: source.url, body: source.body }, write, '', differences)
+    record(differences.length ? { event_id, status: 'mismatched', differences } : { event_id, status: 'matched' })
+  }
+  const consecutiveMatches = report.length - 1 - report.findLastIndex(event => event.status !== 'matched')
+  for (const event_id of captures.keys()) if (!events.has(event_id)) record({ event_id, status: 'unpaired', reason: 'No captured trigger event' })
+  const cutoverMatches = 20
+  const cutoverEligible = consecutiveMatches >= cutoverMatches && counts.mismatched === 0 && counts.unpaired === 0
+  const current = await getWorkflow(env, workflowId)
+  requireValue(current.draft_json === workflow.draft_json && current.status === workflow.status && !pendingRestore(current), 'The draft changed during replay. Review it again', 409)
+  return { workflow_id: workflowId, workflow_name: workflow.name, draft_digest: draftDigest, counts, consecutive_matches: consecutiveMatches,
+    required_consecutive_matches: cutoverMatches, cutover_eligible: cutoverEligible, events: report }
 }

@@ -7,7 +7,7 @@ import { evaluate, validateGroups, type Groups } from '../engine/conditions'
 import { checkEgress, utf8, type BoundedResponse } from '../engine/egress'
 import { StepError } from '../engine/errors'
 import { resolve } from '../engine/mapping'
-import type { StepContext, StepType } from '../engine/types'
+import type { Step, StepContext, StepType } from '../engine/types'
 import { isObject, lookup, textOf } from '../engine/values'
 import { canonical, digest, stmt } from '../model'
 import { parseXml, toJson } from '../triggers/xml'
@@ -33,6 +33,26 @@ export function parseBody(response: BoundedResponse): unknown {
   return text
 }
 const outputHeaders = (headers: Headers) => Object.fromEntries([...headers.entries()].filter(([name]) => !SECRET_HEADER.test(name)))
+
+function requestUrl(step: Step, input: Record<string, unknown>) {
+  if (typeof input.url !== 'string') throw new StepError('mapping', `HTTP ${step.id}: url is required`, { field: 'url' })
+  const url = checkEgress(input.url)
+  if (isObject(input.query)) for (const [key, value] of Object.entries(input.query)) {
+    if (value !== undefined && value !== null) url.searchParams.set(key, textOf(value) ?? JSON.stringify(value))
+  }
+  return url
+}
+
+/** Describe the comparable parts of a JSON write without resolving credentials or sending it. */
+export function intendedJsonWrite(step: Step, input: Record<string, unknown>) {
+  const method = String(input.method ?? 'GET').toUpperCase()
+  if (!METHODS.includes(method) || method === 'GET' || method === 'HEAD') throw new StepError('validation', 'Replay needs a JSON HTTP write method')
+  if (input.body == null) throw new StepError('mapping', 'The JSON HTTP body did not resolve')
+  const url = requestUrl(step, input).href
+  const encoded = JSON.stringify(input.body)
+  if (new TextEncoder().encode(encoded).byteLength > 65536) throw new StepError('validation', 'The mapped JSON body exceeds 64 KiB')
+  return { method, url, body: JSON.parse(encoded) as unknown }
+}
 
 /** The request body in one of the declared encodings; files are stored file references. */
 async function encode(ctx: StepContext, kind: string, value: unknown, contentType?: string): Promise<{ body: Uint8Array<ArrayBuffer> | null; type: string | null }> {
@@ -93,9 +113,7 @@ export const httpRequest: StepType = {
   },
   async execute(step, ctx) {
     const input = ctx.input, method = String(input.method ?? 'GET').toUpperCase(), mutating = !['GET', 'HEAD'].includes(method)
-    if (typeof input.url !== 'string') throw new StepError('mapping', `HTTP ${step.id}: url is required`, { field: 'url' })
-    const url = checkEgress(input.url)
-    if (isObject(input.query)) for (const [key, value] of Object.entries(input.query)) if (value !== undefined && value !== null) url.searchParams.set(key, textOf(value) ?? JSON.stringify(value))
+    const url = requestUrl(step, input)
     if (isObject(step.pagination) && step.pagination.kind === 'page') url.searchParams.set(String(step.pagination.param ?? 'page'), String(step.pagination.start ?? 1))
     const headers = new Headers({ accept: 'application/json, application/xml;q=0.9, text/plain;q=0.8, */*;q=0.5' })
     if (isObject(input.headers)) for (const [name, value] of Object.entries(input.headers)) {

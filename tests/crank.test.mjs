@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {harness,freePort} from './harness.mjs';
-import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled} from './kit.mjs';
+import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled,fakeEdge,jsonResponse} from './kit.mjs';
 import {restoreJourney} from './restore-journey.mjs';
 
 // Fake only the external receiver/network edge. Workerd, D1, auth and imports
@@ -204,6 +204,95 @@ test('MIG-001 door refuses expressions and credential exports without echoing th
  const plan=catchup.value,flow=(await h.get()).flows.find(x=>x.name==='Receive an event and forward it (renamed)');assert.ok(flow,'catch-up replaced the unused draft in place');assert.equal(flow.status,'draft');
  await h.post(`flows/${flow.id}/activate`);await h.run(flow,'imported-event');
  const undone=await door(h,'undo',{planId:plan.planId});assert.ok(undone.status>=400 || undone.value.job?.state!=='undone',undone.text);assert.ok((await h.get()).flows.some(x=>x.id===flow.id),'a used import is never removed');
+});
+
+test('MIG-006 Move in compares captured writes by event ID and gates cutover without receiver traffic', async () => {
+ const declared = 'https://receiver.example', network = fakeEdge();
+ network.routes.set('receiver.example', () => jsonResponse({received:true}));
+ const local = await harness(declared, {edge:network.edge});
+ try {
+  const source = graphExport(declared, 'synthetic-crank-side-by-side');
+  source.name = 'Captured leads';
+  source.nodes = [source.nodes[0], source.nodes[1], source.nodes[4]];
+  source.connections = {n0:source.connections.n0, n1:{main:[[{node:'n4',type:'main',index:0}]]}};
+  source.nodes[1].parameters.assignments.assignments[1].value = '={{ $json.body.legacyMessage }}';
+  const write = source.nodes[2].parameters;
+  Object.assign(write, {sendQuery:true, queryParameters:{parameters:[{name:'team',value:'ops'}]}});
+  await doorImport(local, JSON.stringify(source));
+  const [listed] = await local.get('workflows');
+  const path = `workflows/${listed.id}`;
+  const original = await local.get(path);
+  const events = Array.from({length:21}, (_, i) => {
+   const message = `Lead ${i + 1}`;
+   return {event_id:`lead-${i + 1}`, trigger:{body:{amount:i + 1, message, legacyMessage:i === 0 ? '<old value>' : message}}};
+  });
+  const capture = rows => ({events:rows, source_results:rows.map(({event_id, trigger:{body:{amount,message}}}) => ({
+   event_id, write:{method:'POST',url:write.url + '?team=ops',body:{message,amount}}
+  })).reverse()});
+  const replay = (batch, draft = original, status = 200) => local.post(`${path}/side-by-side`, {...batch,draft_digest:draft.draft_digest}, local.owner, status);
+  const form = (url, fields) => local.mf.dispatchFetch(local.origin + url, {method:'POST',redirect:'manual',
+   headers:{origin:local.origin,cookie:local.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields).toString()});
+  const pageReplay = (batch, draft) => form('/app/import/replay', {workflow_id:listed.id,draft_digest:draft.draft_digest,capture:JSON.stringify(batch)});
+  await form('/setup', {confirm:'yes'});
+
+  const batch = capture(events);
+  const blocked = await replay(batch);
+  assert.deepEqual(blocked.counts, {matched:20,mismatched:1,unpaired:0});
+  assert.equal(blocked.consecutive_matches, 20);
+  assert.equal(blocked.cutover_eligible, false, 'a mismatch anywhere in the reviewed batch blocks cutover');
+  assert.deepEqual(blocked.events[0], {event_id:'lead-1',status:'mismatched',differences:[{field:'/body/message',source:'Lead 1',draft:'<old value>'}]});
+  assert.equal((await local.send(`/api/crank/${path}/side-by-side`, {...batch,draft_digest:original.draft_digest})).status, 401);
+  assert.equal((await local.send(`/api/crank/${path}/side-by-side`, {...batch,draft_digest:original.draft_digest}, local.owner, {origin:'https://other.example'})).status, 403);
+
+  const incomplete = capture(events.slice(0, 2));
+  incomplete.source_results[0].event_id = 'source-only';
+  incomplete.source_results[1].write.body['a/b~c'] = null;
+  const unpaired = await replay(incomplete);
+  assert.deepEqual(unpaired.counts, {matched:0,mismatched:1,unpaired:2});
+  assert.deepEqual(unpaired.events[0].differences[0], {field:'/body/a~1b~0c',source:null});
+  assert.deepEqual(unpaired.events.slice(1), [
+   {event_id:'lead-2',status:'unpaired',reason:'No captured source result'},
+   {event_id:'source-only',status:'unpaired',reason:'No captured trigger event'}
+  ]);
+  assert.equal(unpaired.cutover_eligible, false);
+  assert.match((await replay({...batch,events:[events[0],events[0]]}, original, 422)).error, /Duplicate event_id/);
+
+  const moveIn = await local.send(`/app/import?replay=${listed.id}`, undefined, local.owner);
+  assert.equal(moveIn.status, 200);
+  assert.match(moveIn.text, /Review Captured leads in the workflow editor/);
+  assert.match(moveIn.text, new RegExp(`name="draft_digest" value="${original.draft_digest}"`));
+  const blockedPage = await pageReplay(incomplete, original);
+  assert.equal(blockedPage.status, 200);
+  const blockedHtml = await blockedPage.text();
+  for (const content of ['Cutover blocked','/body/message','Lead 1','&lt;old value&gt;','No captured source result','No captured trigger event','Missing']) assert.ok(blockedHtml.includes(content), content);
+  assert.ok(!blockedHtml.includes('<old value>'));
+
+  const graph = structuredClone(original.draft);
+  const mapping = graph.steps[0];
+  mapping.input = JSON.parse(JSON.stringify(mapping.input).replace('body.legacyMessage', 'body.message'));
+  const corrected = await local.post(`${path}/draft`, {graph,draft_digest:original.draft_digest});
+  assert.notEqual(corrected.draft_digest, original.draft_digest);
+  assert.match((await replay(batch, original, 409)).error, /draft needs review/);
+  assert.equal((await replay(capture(events.slice(0,19)), corrected)).cutover_eligible, false);
+
+  const readyBatch = capture(events.slice(0,20));
+  const ready = await replay(readyBatch, corrected);
+  assert.deepEqual(ready.counts, {matched:20,mismatched:0,unpaired:0});
+  assert.equal(ready.consecutive_matches, 20);
+  assert.equal(ready.required_consecutive_matches, 20);
+  assert.equal(ready.cutover_eligible, true);
+  assert.equal(ready.draft_digest, corrected.draft_digest);
+  const readyPage = await pageReplay(readyBatch, corrected);
+  assert.equal(readyPage.status, 200);
+  assert.match(await readyPage.text(), /Draft eligible for cutover review/);
+  assert.equal((await replay({...readyBatch,source_results:[...readyBatch.source_results, incomplete.source_results[0]]}, corrected)).cutover_eligible, false);
+  const current = await local.get(path);
+  assert.equal(current.status, 'draft');
+  assert.equal(current.versions.length, 0);
+  assert.equal(current.hooks.length, 0);
+  assert.deepEqual((await local.get(`workflow-runs?workflow=${listed.id}`)).runs, []);
+  assert.equal(network.requests.length, 0, 'replay must never reach the receiver or any other network destination');
+ } finally { await local.close(); }
 });
 
 test('Native n8n original code keeps reviewed sandbox identity through restart and schema refusal', originalCodeJourney);

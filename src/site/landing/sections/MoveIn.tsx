@@ -45,20 +45,20 @@ function ImportRow({ row }: { row: Imported }) {
     <p className="imp-name">{row.trigger}{'\u00a0→'}<br /> {row.action}</p>
     <span className="imp-meta">
       <span className="imp-steps">{row.steps}<span className="imp-steps-unit"> steps</span></span>
-      <span className="imp-rebuilt">{row.question ? <span className="chip chip-warm"><Icon name="alert" />Needs you</span> : <><Check className="check soft-check" />{row.note && <small>{row.note}</small>}</>}</span>
+      <span className="imp-rebuilt">{row.question ? <span className="chip chip-warm"><Icon name="alert" />Needs review</span> : <Check className="check soft-check" />}</span>
       <span className="imp-match">{row.matched ? `${row.matched[0]} of ${row.matched[1]} match` : <span className="imp-none">—</span>}</span>
     </span>
     {row.question && <p className="imp-question"><Icon name="alert" />{row.question}</p>}
   </li>
 }
 
-/** Monday morning: the Zapier export moves in, each workflow checked against its past runs. */
+/** Monday morning: captured events are compared with a workflow draft. */
 export function MoveIn() {
   // The clone URL may break after the host, never inside the repository name.
   return <section id="move-in" className="sec move-in" aria-labelledby="move-in-title">
     <div className="site-wrap move-in-row">
       <div className="move-in-copy">
-        <SectionHead id="move-in" eyebrow="Monday morning" title={<>Move in<br /> before lunch.</>}>Give Crank your Zapier, Make or Workato export. It rebuilds each workflow and runs it beside the old one until the results match.</SectionHead>
+        <SectionHead id="move-in" eyebrow="Monday morning" title={<>Move in<br /> before lunch.</>}>Import a supported n8n workflow as a draft. In Move in, replay captured events and compare the draft’s intended JSON writes field by field before cutover.</SectionHead>
         <div className="terminal">
           <Vignette />
           <div className="terminal-bar" aria-hidden="true"><span /><span /><span /></div>
@@ -69,12 +69,12 @@ export function MoveIn() {
           </code></pre>
         </div>
       </div>
-      <div className="card glow import-card" role="img" aria-label={`Import from Zapier for ${business.name}: ${imported.map(r => `${r.trigger} to ${r.action}, ${r.steps} steps, ${r.matched ? `rebuilt, ${r.matched[0]} of ${r.matched[1]} past runs match` : `needs you: ${r.question}`}`).join('; ')}. ${importTotals.zaps} Zaps, ${importTotals.running} running side by side, ${importTotals.questions} question for you.`}>
+      <div className="card glow import-card" role="img" aria-label={`Example replay for ${business.name}. ${imported.map(r => `${r.trigger} to ${r.action}, ${r.steps} steps, ${r.matched ? `${r.matched[0]} of ${r.matched[1]} events match` : `needs review. ${r.question}`}`).join('. ')}.`}>
         <div aria-hidden="true">
-          <h3 className="import-title"><Mark className="mark import-mark" /><span>Import from Zapier · {business.name.replaceAll(' ', '\u00a0')}</span></h3>
-          <div className="imp-cols"><span className="imp-col-flow">Workflow</span><span>Steps</span><span>Rebuilt</span><span>Past runs checked</span></div>
+          <h3 className="import-title"><Mark className="mark import-mark" /><span>Example replay · {business.name.replaceAll(' ', '\u00a0')}</span></h3>
+          <div className="imp-cols"><span className="imp-col-flow">Workflow</span><span>Steps</span><span>Draft</span><span>Events compared</span></div>
           <ul className="imp-list">{imported.map(row => <ImportRow key={row.trigger} row={row} />)}</ul>
-          <p className="imp-foot"><span>{importTotals.zaps} Zaps</span><span>{importTotals.running} running side by side</span><span>{importTotals.questions} question for you</span></p>
+          <p className="imp-foot"><span>{importTotals.drafts} drafts</span><span>{importTotals.compared} compared</span><span>{importTotals.questions} needs review</span></p>
         </div>
       </div>
     </div>

@@ -3236,7 +3236,7 @@
       "executable": false
     },
     "src/crank/connectors/http-step.ts": {
-      "sha256": "b31c787eeef1708b3d0a4bc4e6cdee8e9e67ceb7d8c6160fb241cf3ed5d74f39",
+      "sha256": "37337209de87ff52b7559f6480cc7d1a1922eaa69ef8b16485165ce2158d9829",
       "executable": false
     },
     "src/crank/connectors/hubspot.ts": {
@@ -4160,7 +4160,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "c28fd52613186820116519b33fa952f8b28afaba4e71d890f13bdda7b2056c46",
+      "sha256": "577f022da7dd115eb85247913354614dae2234a12ff133c85d43f505e250ebbf",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4176,7 +4176,7 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "ff2ca5696f515b5b7072068d2f54eae1e8409f1786a6f7ab80168fe3ca6587d3",
+      "sha256": "efcddd30b8786fd175a6d79110b0c22c86e5f09bfdaf91f2cb4e13835eb5f4cb",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
@@ -4264,7 +4264,7 @@
       "executable": false
     },
     "src/crank/workflows/api.ts": {
-      "sha256": "122fe8cfbb901a9f89314464e345c4d016c08923a20409d619b2c34c3103b4f0",
+      "sha256": "d23e0d358730166850d3c2103057b88dbaa213f4c8a66794718aa376fc2d7e0b",
       "executable": false
     },
     "src/crank/workflows/comparison.ts": {
@@ -4304,7 +4304,7 @@
       "executable": false
     },
     "src/crank/workflows/runs.ts": {
-      "sha256": "4f3f3f23cea1f0dd35ee0d2f42e8fd8e8498f90f4a5ccfdd388a2d19db608323",
+      "sha256": "29bcbd6f01ec0cdb50d3ebd7e542dad2503e618b5f8713a1313db8a16d870058",
       "executable": false
     },
     "src/crank/workflows/sample-schema.ts": {
@@ -6916,7 +6916,7 @@
       "executable": false
     },
     "src/site/landing/sections/MoveIn.tsx": {
-      "sha256": "7810bedac2a997108abc19d1fae406811000e60934bc014954f99b2290051d88",
+      "sha256": "e0bc91cffb9a892aa012342639c488d695d48ab59f7d6fa5e40b1809d960acb6",
       "executable": false
     },
     "src/site/landing/sections/OneRun.tsx": {
@@ -6932,7 +6932,7 @@
       "executable": false
     },
     "src/site/landing/week.ts": {
-      "sha256": "b007f972b1e218392a6e086cbc80d2b7084ac47257e352dcd06fb874a6ff5eb7",
+      "sha256": "7bd95348fdfe21cae134794d3304c0ca905b50c9ca61489c125dc969e263a688",
       "executable": false
     },
     "src/site/pages.tsx": {
@@ -7132,7 +7132,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "120de501e41da44b2e38eb14f5af13d54a5b6ea27dff1da9b3104c8be7cc33eb",
+      "sha256": "747301df94fba2350399ff26a8145d30283f5441c53f8cab39044798f479d314",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {
