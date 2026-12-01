@@ -4304,7 +4304,7 @@
       "executable": false
     },
     "src/crank/ui/make-move-in.ts": {
-      "sha256": "e288fe04f9fd9905c1b467da7549a3729956b9ec5786c337fc353a2ae8b99e0b",
+      "sha256": "c6fa976cfb9677ef4e60a778f033dbb1f1e5e8c99c589994316738a930d9ccbe",
       "executable": false
     },
     "src/crank/ui/mcp-clients.ts": {
