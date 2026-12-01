@@ -31,7 +31,8 @@ export async function previewSubject(env: CrankEnv, subject: unknown) {
       SELECT r.id,r.workflow_id,r.status,w.status AS workflow_status,CASE WHEN ${HELD_WORKFLOW_RUN} THEN 1 ELSE 0 END AS held
       FROM crank_wf_runs r JOIN crank_workflows w ON w.id=r.workflow_id
       WHERE r.id IN (SELECT id FROM matched) OR r.repair_of IN (SELECT id FROM matched WHERE trigger_kind='intake_form')
-      ORDER BY (r.repair_of IS NULL),r.received_at,r.id`, value, encoded, JSON.stringify(continuationRuns), JSON.stringify(digests), JSON.stringify(app.run_ids)).all<{ id: string; workflow_id: string; status: string; workflow_status: string; held: number }>(),
+      ORDER BY CASE WHEN r.repair_of IN (SELECT id FROM matched WHERE trigger_kind='intake_form') THEN 0 ELSE 1 END,r.received_at,r.id`,
+      value, encoded, JSON.stringify(continuationRuns), JSON.stringify(digests), JSON.stringify(app.run_ids)).all<{ id: string; workflow_id: string; status: string; workflow_status: string; held: number }>(),
     stmt(env, `SELECT r.id,r.flow_id,r.state,f.status AS flow_status,CASE WHEN ${HELD_FLOW_RUN} THEN 1 ELSE 0 END AS held FROM crank_runs r JOIN crank_flows f ON f.id=r.flow_id
       WHERE lower(r.event_id)=?1 OR instr(lower(r.input_json),?2)>0 ORDER BY r.created_at,r.id`, value, encoded).all<{ id: string; flow_id: string; state: string; flow_status: string; held: number }>(),
     pendingRuns(env),

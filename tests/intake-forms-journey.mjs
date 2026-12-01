@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { harness } from './harness.mjs';
 import { fakeEdge, jsonResponse, publish, runs, settled, stepOf } from './kit.mjs';
 import { archive, rewritten } from './restore-journey.mjs';
@@ -117,6 +118,14 @@ export async function intakeFormsJourney() {
     restored = await harness('http://127.0.0.1:9');
     const invalid = await rewritten(exported, (table, row) => { if (table === 'crank_intake_submissions') row.key_digest = '0'.repeat(64); });
     await restored.post('data/restore', { archive: invalid, confirm: 'RESTORE' }, restored.owner, 400);
+    const invalidFields = await rewritten(exported, (table, row) => {
+      if (table !== 'crank_workflow_versions' || row.id !== version) return;
+      const graph = JSON.parse(row.graph_json);
+      graph.trigger.fields = [];
+      row.graph_json = JSON.stringify(graph);
+      row.graph_digest = createHash('sha256').update(row.graph_json).digest('hex');
+    });
+    await restored.post('data/restore', { archive: invalidFields, confirm: 'RESTORE' }, restored.owner, 400);
     await restored.post('data/restore', { archive: exported, confirm: 'RESTORE' });
     const restoredForm = await restored.get(formPath);
     assert.equal(restoredForm.active, false);
