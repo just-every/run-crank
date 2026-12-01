@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { transform } from 'esbuild';
-import { pythonDependencyPins } from './python-dependencies.mjs';
+import { pythonDependencyPins } from '../../src/crank/executors/python-dependencies.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const python = '/usr/bin/python3';

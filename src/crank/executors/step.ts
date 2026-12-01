@@ -5,7 +5,7 @@ import type { StepType } from '../engine/types'
 import { isObject } from '../engine/values'
 import { executorRequest } from './transport'
 import { assertExecutorOutput, validateOutputSchema } from './output-schema'
-import { pythonDependencyPins } from '../../../executors/linux/python-dependencies.mjs'
+import { pythonDependencyPins } from './python-dependencies.mjs'
 
 export class ExecutorWait extends Error {
   constructor(readonly taskId: string) { super('Waiting for the owner-deployed executor') }
