@@ -1,11 +1,21 @@
 import { offers } from '../../modules/agent-door/capabilities.mjs'
-import type { AgentDoorOptions } from '../../modules/agent-door/types.ts'
+import type { AgentDoorOptions, ToolDefinition } from '../../modules/agent-door/types.ts'
 import { registry, describeTool } from '../../modules/agent-door/registry.ts'
 import { pageStyle } from '../../modules/agent-door/page-style.ts'
 import { discovery } from '../../modules/agent-door/wire.ts'
 import { eventsTool } from '../../modules/agent-door/events.ts'
-import { documentTool, type DocumentedTool } from './tools.ts'
-import { eventTypes } from './events.ts'
+import surface from '../../../agent-surface.json'
+
+const eventTypes = ['workflow.published', 'run.completed', 'workflow.draft.saved'] as const
+export type DocumentedTool = ToolDefinition & Pick<typeof surface.tools[number], 'job' | 'classificationTests'>
+
+export function documentTool(tool: ToolDefinition): DocumentedTool {
+  const declared = surface.tools.find(item => item.name === tool.name)
+  if (!declared || tool.classes.some(cls => !declared.classificationTests.some(test => test.class === cls && test.cases.length))) {
+    throw new TypeError(`Missing classification documentation: ${tool.name}`)
+  }
+  return { ...tool, job: declared.job, classificationTests: declared.classificationTests }
+}
 
 const escape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
 const pretty = (value: unknown) => escape(JSON.stringify(value, null, 2))

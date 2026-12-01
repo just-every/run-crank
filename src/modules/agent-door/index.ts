@@ -11,6 +11,8 @@ import { callTool } from './pipeline.ts'
 import { revoked } from './execution.ts'
 import { json } from './errors.ts'
 import { relayDecisions } from './relay.ts'
+import { classIds } from './policy/catalogue.ts'
+import { document_sha256 } from './policy/document.ts'
 
 export { REPLAY_WINDOW_MS, expireReplayCalls, agentErasureStatements, checkAgentArtifacts } from './erasure.ts'
 export type { AgentArtifactMap, AgentArtifact, Tombstone } from './erasure.ts'
@@ -44,7 +46,10 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
         const response = await adoptPolicy(rt, request)
         if (response.ok) {
           const state = await policyState(rt)
-          await appendEvents(rt, [{ type: 'policy.adopted', uri: `${options.origin}/agents/policy/${state.seq}`, actor: { kind: 'business' }, data: { seq: state.seq, revision: state.revision } }])
+          const classes = classIds.filter(cls => state.document?.rules.some(rule => rule.class === cls || rule.class === '*')).map(cls => ({ class: cls }))
+          const decision = { revision: state.revision, document_sha256: state.document ? await document_sha256(state.document) : null }
+          await appendEvents(rt, [{ type: 'policy.adopted', uri: `${options.origin}/agents/policy/${state.seq}`, actor: { kind: 'business' },
+            data: { seq: state.seq, revision: state.revision, classes, decision } }])
         }
         return response
       }

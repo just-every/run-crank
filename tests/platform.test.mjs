@@ -28,7 +28,7 @@ test('Crank agent feed lists native workflow changes with stable cursors and cur
     rules: [{id: 'all', class: '*', do: 'autonomous'}], spend: {none: true}}}),
   });
   assert.equal(policy.status, 200);
-  await eventFeedJourney({request: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, cookie: h.owner});
+  await eventFeedJourney({request: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, cookie: h.owner, restart: h.restart});
  } finally { await h.close(); }
 });
 

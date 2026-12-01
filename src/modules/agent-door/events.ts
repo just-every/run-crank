@@ -12,8 +12,10 @@ export async function appendEvents(rt: Runtime, drafts: Array<{ type: string; ur
   })))
   for (const [index, event] of events.entries()) if (rows[index]?.meta.changes) await rt.options.onEvent?.(event)
 }
-export async function eventVisible(rt: Runtime, principal: Principal, event: AgentEvent): Promise<boolean> {
+export async function eventVisible(rt: Runtime, principal: Principal, event: AgentEvent, visibility?: ReadonlyMap<string, boolean>): Promise<boolean> {
   if (event.tombstone) return false
+  const native = (visibility ?? await rt.options.eventVisibility?.([event], principal))?.get(event.id)
+  if (native !== undefined) return native
   const { person } = principal
   const resource = rt.options.resources?.find(resource => templateMatches(resource.uriTemplate, event.uri))
   if (resource) {
@@ -44,10 +46,12 @@ export async function listEvents(rt: Runtime, principal: Principal, after: strin
   while (events.length < limit) {
     const rows = (await rt.options.db.prepare('SELECT sequence,id,event FROM agent_door_events WHERE sequence>? ORDER BY sequence LIMIT 200').bind(sequence).all<{ sequence: number; id: string; event: string }>()).results
     if (!rows.length) break
-    for (const row of rows) {
+    const page: AgentEvent[] = rows.map(row => JSON.parse(row.event))
+    const visibility = await rt.options.eventVisibility?.(page, principal)
+    for (const [index, row] of rows.entries()) {
       sequence = row.sequence
-      const event: AgentEvent = JSON.parse(row.event)
-      if (await eventVisible(rt, principal, event)) { events.push(event); cursor = row.id }
+      const event = page[index]
+      if (await eventVisible(rt, principal, event, visibility)) { events.push(event); cursor = row.id }
       if (events.length === limit) break
     }
     if (rows.length < 200) break

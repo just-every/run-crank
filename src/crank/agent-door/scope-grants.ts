@@ -29,7 +29,8 @@ export async function scopeGrant(env: CrankEnv, agentId: string, sponsor: string
 export async function currentScopes(env: CrankEnv, principal: Pick<Principal, 'agent' | 'person' | 'scopes'>): Promise<string[]> {
   const row = await stmt(env, 'SELECT * FROM crank_agent_scope_grants WHERE agent_id=?', principal.agent.id).first<Grant>()
   if (row) return row.active && row.sponsor === principal.person.id ? principal.scopes.filter(scope => JSON.parse(row.original_scopes).includes(scope) && JSON.parse(row.scopes).includes(scope)) : []
-  return principal.scopes.filter(scope => preparationScopes.includes(scope))
+  const defaults = principal.agent.id.startsWith(LOCAL_AGENT_PREFIX) ? preparationScopes : defaultPreparationScopes
+  return principal.scopes.filter(scope => defaults.includes(scope))
 }
 
 /** Repeated in native transactions so a prior admission cannot retain removed scopes. */

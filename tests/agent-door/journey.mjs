@@ -68,12 +68,12 @@ export default async function journey({request, origin, cookie, tool}) {
  await narrowingJourney({request,origin,cookie});
 }
 
-export async function eventFeedJourney({request, origin, cookie}) {
+export async function eventFeedJourney({request, origin, cookie, restart}) {
  const api = async (path, body, status, headers = {}) => {
   const response = await request(origin + '/api/crank/' + path, {
    method: 'POST', headers: {cookie, origin, 'content-type': 'application/json', ...headers}, body: JSON.stringify(body),
   });
-  assert.equal(response.status, status, path + ': ' + await response.clone().text());
+  assert.equal(response.status, status, path);
   return response.json();
  };
  const credential = await api('tokens', {label: 'Workflow change feed', scope: 'agent'}, 201);
@@ -116,6 +116,7 @@ export async function eventFeedJourney({request, origin, cookie}) {
  }
  assert.notEqual(publication.id, completion.id);
  assert.equal(page.cursor, completion.id);
+ await restart?.();
  assert.deepEqual(output(await feed(args, '/api/crank/v1/mcp')), page);
  const single = output(await feed({...args, limit: 1}));
  assert.deepEqual(single, {events: [publication], cursor: publication.id});
@@ -353,8 +354,11 @@ export async function contentionJourney({h: existing, observe = async () => {}} 
   for (const row of results) assert.deepEqual(row.classes, row.expected, 'Contention audit retains exact completed native classification');
   const answers = new Map([...controls, ...batches.flatMap(batch => batch.answers)].map(answer => [answer.trace, answer]));
   const points = [];
+  const surface = JSON.parse(await readFile(new URL('../../agent-surface.json', import.meta.url), 'utf8'));
   await (await import('../../src/modules/agent-door/conformance/audit.mjs')).auditPhase({
-   agentId: rows[0].agent.id, surface: JSON.parse(await readFile(new URL('../../agent-surface.json', import.meta.url), 'utf8')),
+   // This assertion replays the captured contention audits after the fixture
+   // credential is revoked. The live events path has its own public-door journey.
+   agentId: rows[0].agent.id, surface: {...surface, capabilities: surface.capabilities.filter(capability => capability !== 'events')},
    calls: rows.map(row => { const answer = answers.get(row.trace); assert.ok(answer); return {
     kind: 'tools/call', name: row.tool, decision: answer.decision, code: code(answer), result: answer.result,
     principal: {agent: row.agent, consent: row.consent, sponsor: row.sponsor.id, clientId: row.client_id},

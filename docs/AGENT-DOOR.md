@@ -66,8 +66,8 @@ The feed excludes workflow graphs and run input/output. It requires
 `events:read` and filters each record by its corresponding `workflows:read` or
 `runs:read` scope and the sponsor's current native access. New preparation
 credentials include the feed scope by default. An existing credential retains
-its original scope ceiling. Business agents need the scope in both their
-Business credential and native grant. The shared store can also return policy
+its original scope ceiling. Business credentials must carry the scope, and any explicit native scope grant
+must also allow it. The shared store can also return policy
 and approval events to authorized readers.
 
 ## Generated on-site reference
@@ -180,7 +180,7 @@ refusals without changing workflows.
 
 This slice keeps BASE-AGENT-001 partial. The publication-bound client connector
 MCP remains separate; resources belong to BASE-AGENT-003. Broader specialist and
-provider jobs, optional events and subscriptions, full hosted and self-hosted
+provider jobs, broader event coverage and subscriptions, full hosted and self-hosted
 compatibility and complete specialist acceptance remain owed. Existing owner,
 account, ct, enforcing-egress and device holds remain unchanged. No provider,
 Business, IdP or queued-clause prerequisite is released.
@@ -362,7 +362,7 @@ through SURFACE-013. It is a target, not evidence of implemented behavior.
 | Proposal mapping | `crank.custom.propose`, citing CONN-020 | Same name; native OpenAPI preparation cites CONN-011 and CONN-020. |
 | Record resources | 34 URI templates | 0; no record-resource links. |
 | Classes | All 11 fleet classes, including computed combinations | Only `standard`; ten class families and the draft's computed-class pairs remain outside this declaration. |
-| Specialist guidance | Six specialist prompts, typed events and handoffs | Two bounded native prompts; events and subscriptions remain undeclared. |
+| Specialist guidance | Six specialist prompts, typed events and handoffs | Two bounded native prompts and a cursor-based workflow change feed. |
 | Journey | SURFACE-013's seeded business week under All-autonomous and Held policies | 13 declared steps covering these 12 tools, with a second workflow read; preparation and metadata only. |
 
 The current journey creates, lists, reads, updates, rereads, duplicates and

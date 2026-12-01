@@ -203,6 +203,21 @@ async function scopedRecovery(h,owner,adopt,person,faults,probes){
  const unrelated=await h.post('workflows',{name:'Synthetic unrelated source',graph},h.owner,201);
  const grant=(role,workflow_ids)=>({role,workflow_ids,connection_ids:[]});
  const assign=grants=>h.post('team/'+native.id,{grants});
+ // The Business token and tool scopes stay fixed while native record access changes.
+ const feedToken=await accessToken({...context,agentId:crypto.randomUUID(),now:Date.now()},{scope:'events:read workflows:read runs:read'});
+ const feed=rpc(h,()=>feedToken);
+ await h.post('workflows/'+source.id+'/publish',{},h.owner,201);
+ await h.post('workflows/'+unrelated.id+'/publish',{},h.owner,201);
+ const run=await h.post('workflows/'+source.id+'/run',{},h.owner,201);
+ assert.equal(run.status,'succeeded');
+ await assign([grant('viewer',[source.id])]);
+ const first=value(await feed('crank.events.list',{limit:1}));
+ assert.deepEqual(first.events.map(event=>[event.type,event.workflow_id]),[['workflow.published',source.id]]);
+ const after={after:first.cursor};
+ assert.deepEqual(value(await feed('crank.events.list',after)).events.map(event=>event.run_id),[run.id]);
+ await assign([grant('viewer',[unrelated.id])]);
+ const replay=value(await feed('crank.events.list',after));
+ assert.deepEqual(replay.events.map(event=>[event.type,event.workflow_id]),[['workflow.published',unrelated.id]]);
  let completed;
  for(const operation of ['create','update']){
   const target=operation==='create'?'workspace:production':source.id;

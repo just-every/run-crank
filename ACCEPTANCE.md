@@ -870,7 +870,7 @@ Status: partial.
 
 Current evidence: `agent-surface.json`; `tests/agent-door/journey.mjs` native CORE journey; `tests/agent-door/prompts-journey.mjs` bounded draft preparation and redacted run inspection under autonomous and held policies, private discovery and refusal guards; `docs/AGENT-DOOR.md`.
 
-Remaining gap: Publication-bound client connector MCP remains a separate native door; full one-surface adoption is PARTIAL. Resources remain with BASE-AGENT-003. Broader specialist and provider jobs, optional events and subscriptions, full hosted and self-hosted compatibility and complete specialist acceptance remain required. Existing owner, account, ct, enforcing-egress and device holds remain unchanged; this prompt-only slice releases no provider, Business, IdP or queued-clause prerequisite.
+Remaining gap: Publication-bound client connector MCP remains a separate native door; full one-surface adoption is PARTIAL. Resources remain with BASE-AGENT-003. Broader specialist and provider jobs, wider event coverage and subscriptions, full hosted and self-hosted compatibility and complete specialist acceptance remain required. Existing owner, account, ct, enforcing-egress and device holds remain unchanged; this prompt-only slice releases no provider, Business, IdP or queued-clause prerequisite.
 
 ## BASE-AGENT-002 — The seed's jobs are tools, through the UI's own actions
 

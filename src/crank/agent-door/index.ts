@@ -6,7 +6,7 @@ import { crankTools } from './tools'
 import surface from '../../../agent-surface.json'
 import { agentDocumentation, documentationResponse, describeAgentResponse } from './documentation'
 import { crankPrompts } from './prompts'
-import { eventResources } from './events'
+import { nativeEventVisibility } from './events'
 
 export const capabilities = ['tools', 'policy', 'pause', 'audit', 'idempotency', 'prompts', 'events'] as const
 
@@ -27,7 +27,8 @@ export function crankAgentDoor(bindings: Bindings) {
     seed: surface.seed, name: 'Crank', specialist: surface.specialist,
     db: env.DB, origin: env.AUTH_ORIGIN, trust: installationTrust(env),
     capabilities: [...capabilities], people: peopleAdapter(env),
-    tools, prompts: crankPrompts(tools), resources: eventResources(env), currentScopes: principal => currentScopes(env, principal),
+    tools, prompts: crankPrompts(tools), resources: [], currentScopes: principal => currentScopes(env, principal),
+    eventVisibility: (events, principal) => nativeEventVisibility(env, events, principal),
     paths: ['/api/crank/v1/mcp'], limits: surface.documentation.limits,
     localCredentials: request => localCredentials(env, request),
     notTools: [

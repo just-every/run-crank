@@ -32,9 +32,10 @@ export function workflowTools(env: CrankEnv): ToolDefinition[] {
   const base = { classes: ['standard'] as ['standard'], untrusted: true }
   const list = async (args: Record<string, unknown>, ctx: ToolContext) => (await nativeCall(env, ctx, '/workflows?' + query(args, ['q', 'folder'])) as Record<string, unknown>[]).map(value => pick(value, listKeys))
   const prepare = async (ctx: ToolContext) => nativeGuard(async () => requirePrepare(await resolveActor(env, ctx)))
-  const changedDraft = async (value: unknown) => {
+  const changedDraft = async (value: unknown, ctx: ToolContext) => {
     const result = await view(record(value))
-    return { result, effects: [{ type: 'workflow.draft.saved', uri: workflowEventUri(env, String(result.id)) }] }
+    ctx.emit('workflow.draft.saved', workflowEventUri(env, String(result.id)))
+    return { result }
   }
   const classifyDraft = (operation: 'create' | 'update' | 'duplicate' | 'validate') => async (args: Record<string, unknown>, ctx: ToolContext) => {
     await nativeGuard(() => workflowPreparation(env, args, ctx, operation))
@@ -64,7 +65,7 @@ export function workflowTools(env: CrankEnv): ToolDefinition[] {
       inputSchema: objectSchema(draftFields, ['name', 'graph']), outputSchema: workflowSchema, clauses: ['WORK-001', 'WORK-002', 'WORK-003', 'WORK-004', 'WORK-013'],
       classify: classifyDraft('create'),
       summary: async (args, ctx) => { await prepare(ctx); return { target: { name: String(args.name) }, items: ['Create one inert workflow draft'] } },
-      run: async (args, ctx) => changedDraft(await nativeCall(env, ctx, '/workflows', args)),
+      run: async (args, ctx) => changedDraft(await nativeCall(env, ctx, '/workflows', args), ctx),
     },
     {
       ...base, recover: (args, ctx, claim) => recoverWorkflow(env, 'update', args, ctx, claim), name: 'crank.workflows.update', title: 'Save workflow draft', scope: 'workflows:prepare', readOnly: false,
@@ -74,7 +75,7 @@ export function workflowTools(env: CrankEnv): ToolDefinition[] {
       summary: async (args, ctx) => { const value = await current(env, args, ctx); return { target: { id: String(value.id), name: String(args.name ?? value.name) }, items: ['Save one inert workflow draft'] } },
       run: async (args, ctx) => {
         const { workflow_id: _id, ...input } = args
-        return changedDraft(await nativeCall(env, ctx, sourcePath(args) + '/draft', input))
+        return changedDraft(await nativeCall(env, ctx, sourcePath(args) + '/draft', input), ctx)
       },
     },
     {
@@ -83,7 +84,7 @@ export function workflowTools(env: CrankEnv): ToolDefinition[] {
       inputSchema: objectSchema(workflowId, ['workflow_id']), outputSchema: workflowSchema, clauses: ['WORK-001'],
       revisionType: 'string', revision: snapshot, target: source, classify: classifyDraft('duplicate'),
       summary: async (args, ctx) => { const value = await current(env, args, ctx); return { target: { id: String(value.id), name: String(value.name) }, items: ['Create one inert draft copy'] } },
-      run: async (args, ctx) => changedDraft(await nativeCall(env, ctx, sourcePath(args) + '/duplicate', {})),
+      run: async (args, ctx) => changedDraft(await nativeCall(env, ctx, sourcePath(args) + '/duplicate', {}), ctx),
     },
     {
       ...base, name: 'crank.workflows.validate', title: 'Validate saved draft', scope: 'workflows:prepare', readOnly: true,
