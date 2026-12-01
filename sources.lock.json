@@ -7704,7 +7704,7 @@
       "executable": false
     },
     "tests/ops.test.mjs": {
-      "sha256": "776de0875ba198a2f0b29f40676147b46f4b91400634722b90559171e0118868",
+      "sha256": "d28f738375498b9f631b1278c5643a4421537e097d04d19fa7d278826cac8b81",
       "executable": false
     },
     "tests/orbit-fixture.mjs": {
