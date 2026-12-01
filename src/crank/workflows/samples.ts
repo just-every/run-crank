@@ -15,17 +15,24 @@ import { getWorkflow } from './store'
 import { canReadPayload, runDetail } from './runs'
 
 type SampleRow = { id: string; workflow_id: string; step_path: string; source: string; source_id: string | null; source_time: string | null; payload_json: string; selected: number; created_at: string; schema_digest: string | null }
-function sourceLabel(row: SampleRow, payload: unknown) {
+function sourceLabel(row: SampleRow, sourceId: string | null, payload: unknown) {
   if (row.source === 'feed') {
     const feed = isObject(payload) && isObject(payload.feed) ? payload.feed : {}
-    return `feed item ${row.source_id}${typeof feed.url === 'string' ? ` from ${feed.url}` : ''}`
+    if (!sourceId) return 'sealed feed item'
+    return `feed item ${sourceId}${typeof feed.url === 'string' ? ` from ${feed.url}` : ''}`
   }
   if (row.source === 'manual') return 'manual sample'
   if (row.source === 'schema') return 'schema sample · not tested'
   if (row.source === 'history') return `${row.id.startsWith('test-sample:') ? 'action response from test' : 'history'} run ${row.source_id}${row.step_path === 'trigger' ? '' : ` · step ${row.step_path}`}`
   return `webhook sample ${row.id}`
 }
-const provenance = (row: SampleRow, payload?: unknown) => ({ id: row.id, step_path: row.step_path, source: row.source, source_id: row.source_id, source_time: row.source_time, label: sourceLabel(row, payload), tested: false })
+function provenance(row: SampleRow, payload?: unknown) {
+  // A provider's ID (or fallback link) may contain customer data.
+  const sourceId = row.source === 'feed'
+    ? isObject(payload) && typeof payload.key === 'string' ? (typeof payload.id === 'string' && payload.id || payload.key) : null
+    : row.source_id
+  return { id: row.id, step_path: row.step_path, source: row.source, source_id: sourceId, source_time: row.source_time, label: sourceLabel(row, sourceId, payload), tested: false }
+}
 function readScope(actor: Actor, workflowId: string) {
   workflowScope(actor, workflowId)
   requireValue(canReadPayload(actor, workflowId), 'Your role cannot read sample payloads', 403)
@@ -43,7 +50,7 @@ async function present(env: CrankEnv, row: SampleRow) {
 export async function readSamples(env: CrankEnv, actor: Actor, workflowId: string) {
   readScope(actor, workflowId)
   const workflow = await getWorkflow(env, workflowId)
-  const rows = (await stmt(env, 'SELECT * FROM crank_workflow_samples WHERE workflow_id=? ORDER BY created_at DESC,id DESC LIMIT 100', workflowId).all<SampleRow>()).results
+  const rows = (await stmt(env, 'SELECT * FROM crank_workflow_samples WHERE workflow_id=? ORDER BY selected DESC,created_at DESC,id DESC LIMIT 100', workflowId).all<SampleRow>()).results
   return { samples: await Promise.all(rows.map(row => present(env, row))), warnings: await sampleWarnings(env, actor, workflowId, JSON.parse(workflow.draft_json)) }
 }
 
@@ -76,12 +83,15 @@ export async function refreshFeedSamples(env: CrankEnv, actor: Actor, workflowId
     seen.add(key)
     const text = canonical(payload)
     if (text.length > MAX_SAMPLE_SIZE) { oversized++; continue }
-    const sampleId = 'feed-sample:' + await digest(canonical([workflowId, schema, text]))
+    // Reuse a retained copy atomically. A fresh copy after deletion needs a new
+    // primary key because the archive journal permanently fences the erased one.
+    const fingerprint = await digest(canonical([workflowId, schema, text]))
+    const prefix = `feed-sample:${fingerprint}:`
     jobs.push(stmt(env, `INSERT INTO crank_workflow_samples(id,workflow_id,step_path,source,source_id,source_time,payload_json,created_by,created_at,schema_digest)
-      SELECT ?,?,'trigger','feed',?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM crank_workflows
+      SELECT COALESCE((SELECT id FROM crank_workflow_samples WHERE id>=? AND id<? AND workflow_id=? LIMIT 1),?),?,'trigger','feed',?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM crank_workflows
         WHERE id=? AND draft_json=? AND owner_id=? AND data_class=? AND identifier_fields_json=?)
-      ON CONFLICT(id) DO UPDATE SET id=excluded.id RETURNING *`, sampleId, workflowId, payload.id || payload.key,
-      sourceTime, await sealText(target, text), actor.id, fetched, schema,
+      ON CONFLICT(id) DO UPDATE SET id=excluded.id RETURNING *`, prefix, prefix + '~', workflowId, prefix + id(), workflowId, fingerprint,
+      timeOf(sourceTime) === Number.MIN_SAFE_INTEGER ? null : sourceTime, await sealText(target, text), actor.id, fetched, schema,
       workflowId, workflow.draft_json, workflow.owner_id, target.dataClass, target.fieldsJson))
     if (jobs.length === MAX_FEED_SAMPLES) break
   }

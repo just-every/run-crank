@@ -84,6 +84,15 @@ export async function feedSampleJourney() {
     assert.equal(previewScreen.status, 200);
     assert.match(await previewScreen.text(), /Full issue text/);
     assert.equal((await h.post(refresh)).samples[0].selected, true, 'refresh preserves the selection');
+    await h.db.prepare(`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<100)
+      INSERT INTO crank_workflow_samples(id,workflow_id,step_path,source,payload_json,created_by,created_at)
+      SELECT 'newer-fixture-' || n,?,'trigger','manual','{}','fixture','2099-01-01T00:00:00.000Z' FROM seq`).bind(draft.id).run();
+    assert.equal((await h.get(base + '/samples')).samples.find(item => item.selected)?.id, sample.id,
+      'a selected feed sample stays available in the editor after the retained list fills');
+    await h.post(base + '/samples/delete', { sample_id: initial[0].id });
+    const refreshedItems = (await h.post(refresh)).samples;
+    assert.notEqual(refreshedItems.find(item => item.source_id === initial[0].source_id).id, initial[0].id,
+      'an intentional new fetch uses a fresh record ID after erasure');
     const exported = await archive(h);
     assert.deepEqual(productionState(exported), seededState, 'refresh, selection and preview leave all production state untouched');
     const afterTesting = await h.get(base + '/trigger');
@@ -108,5 +117,34 @@ export async function feedSampleJourney() {
       await receiving.post(refresh, {}, receiving.owner, 409);
       await receiving.post(base + '/samples/select', { sample_id: sample.id }, receiving.owner, 409);
     } finally { await receiving.close(); }
+
+    const sensitive = await h.post('workflows', { name: 'Customer feed sample', graph }, h.owner, 201);
+    await h.post('data/classes', { workflow_id: sensitive.id, data_class: 'customer' });
+    const privateId = 'customer-id@example.test';
+    jsonItems.push({ id: privateId, title: 'Customer preview', date_published: '2026-10-16T12:00:00Z' });
+    const sensitiveRefresh = await h.post('workflows/' + sensitive.id + '/samples/refresh-feed');
+    assert.equal(sensitiveRefresh.samples[0].source_id, privateId, 'authorized previews still name the source item');
+    assert.ok(!(await archive(h)).includes(privateId), 'a sealed sample does not expose the provider ID in archive metadata');
   } finally { await h.close(); }
+}
+
+export async function feedSampleUpgradeJourney() {
+  const legacy = await harness(target, { beforeMigration: '0098_feed_samples.sql' });
+  try {
+    const draft = await legacy.post('workflows', {
+      name: 'Existing retained sample',
+      graph: { trigger: { type: 'manual' }, steps: [{ id: 'read', type: 'map', input: { title: '{{trigger.title}}' } }] },
+    }, legacy.owner, 201);
+    const base = 'workflows/' + draft.id;
+    await legacy.post(base + '/samples', { sample: { title: 'Retained before the upgrade' } }, legacy.owner, 201);
+    const exported = await archive(legacy);
+    const receiving = await harness(target);
+    try {
+      const restored = await receiving.post('data/restore', { archive: exported, confirm: 'RESTORE' });
+      assert.equal(restored.phase, 'complete');
+      assert.deepEqual(retainedSamples(await archive(receiving)), retainedSamples(exported));
+      const { samples } = await receiving.get(base + '/samples');
+      assert.equal(samples[0].selected, false);
+    } finally { await receiving.close(); }
+  } finally { await legacy.close(); }
 }

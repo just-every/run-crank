@@ -2,7 +2,11 @@
 DROP TRIGGER crank_test_sample_insert;
 DROP TRIGGER crank_test_sample_update;
 
-CREATE TABLE crank_workflow_samples_v2 (
+-- Preserve rowids as well as columns so older archives can bridge this CHECK change.
+CREATE TABLE crank_workflow_samples_before_feed AS
+  SELECT rowid AS saved_rowid, * FROM crank_workflow_samples;
+DROP TABLE crank_workflow_samples;
+CREATE TABLE crank_workflow_samples (
   id TEXT PRIMARY KEY,
   workflow_id TEXT NOT NULL REFERENCES crank_workflows(id),
   step_path TEXT NOT NULL,
@@ -16,11 +20,10 @@ CREATE TABLE crank_workflow_samples_v2 (
   created_at TEXT NOT NULL,
   schema_digest TEXT
 );
-INSERT INTO crank_workflow_samples_v2(id,workflow_id,step_path,source,source_id,source_time,payload_json,uploads_json,selected,created_by,created_at,schema_digest)
-  SELECT id,workflow_id,step_path,source,source_id,source_time,payload_json,uploads_json,selected,created_by,created_at,schema_digest
-  FROM crank_workflow_samples;
-DROP TABLE crank_workflow_samples;
-ALTER TABLE crank_workflow_samples_v2 RENAME TO crank_workflow_samples;
+INSERT INTO crank_workflow_samples(rowid,id,workflow_id,step_path,source,source_id,source_time,payload_json,uploads_json,selected,created_by,created_at,schema_digest)
+  SELECT saved_rowid,id,workflow_id,step_path,source,source_id,source_time,payload_json,uploads_json,selected,created_by,created_at,schema_digest
+  FROM crank_workflow_samples_before_feed;
+DROP TABLE crank_workflow_samples_before_feed;
 CREATE INDEX crank_workflow_samples_workflow ON crank_workflow_samples(workflow_id,created_at);
 CREATE UNIQUE INDEX crank_workflow_samples_selected ON crank_workflow_samples(workflow_id,step_path) WHERE selected=1;
 

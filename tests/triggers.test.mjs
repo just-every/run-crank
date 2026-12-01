@@ -2,7 +2,7 @@ import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
 import { harness } from './harness.mjs';
-import { feedSampleJourney } from './feed-sample-journey.mjs';
+import { feedSampleJourney, feedSampleUpgradeJourney } from './feed-sample-journey.mjs';
 import {inboundEmailJourney,inboundEmailBoundsJourney,inboundEmailCustodyJourney} from './inbound-email-journey.mjs';
 import { estimateHold, connection, deliver, fakeEdge, fakeSecret, hookUrl, jsonResponse, publish, runs, settled, stepOf, until } from './kit.mjs';
 
@@ -125,6 +125,7 @@ test('Webhook responses with workflow-chosen content render sandboxed, without s
 
 const rss = items => `<?xml version="1.0"?><rss version="2.0"><channel><title>Harbour news</title>${items.map(i => `<item><guid>${i.guid}</guid><title>${i.title}</title><link>https://news.example/${i.guid}</link><pubDate>Fri, 16 Oct 2026 12:00:00 GMT</pubDate></item>`).join('')}</channel></rss>`;
 test('WORK-014: feed samples preserve source and mappings without consuming the next production poll', feedSampleJourney);
+test('WORK-014: feed sample migration restores retained samples from earlier archives', feedSampleUpgradeJourney);
 test('BASE-003: interrupted poll admission retries unseen items after restart and closes the abandoned attempt without duplicate work', async () => {
   const edge = fakeEdge();
   edge.routes.set('poll-recovery.example', () => jsonResponse([{ id: 'first' }, { id: 'second' }]));

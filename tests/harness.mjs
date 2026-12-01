@@ -101,7 +101,7 @@ async function nativePreparationBarrierBundle() {
   }}]})).outputFiles[0].text;
 }
 /** `edge` fakes third-party APIs at the network edge: a function from Request to a Response, or undefined to use the real network. */
-export async function harness(target,{emitted=false,edge,mailEdge,quoteCosts=true,bindings={},clock,digestCommitBarrier=false,appCustodyBarrier=false,nativePreparationBarrier=false,beforeTeamMigration=false,emailTransport=false,agentRecoveryFault=false,agentScopeCommitBarrier=false,extraMigrations=[]}={}) {
+export async function harness(target,{emitted=false,edge,mailEdge,quoteCosts=true,bindings={},clock,digestCommitBarrier=false,appCustodyBarrier=false,nativePreparationBarrier=false,beforeTeamMigration=false,beforeMigration,emailTransport=false,agentRecoveryFault=false,agentScopeCommitBarrier=false,extraMigrations=[]}={}) {
   bundle ??= (await build(bundleOptions)).outputFiles[0].text;
   const port=await freePort(),origin=`http://127.0.0.1:${port}`,directory=await mkdtemp(join(tmpdir(),'crank-tests-'));
   const mail=[];
@@ -120,7 +120,7 @@ export async function harness(target,{emitted=false,edge,mailEdge,quoteCosts=tru
   try {
     let db=await mf.getD1Database('DB');
     await db.prepare('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)').run();
-    const migrations=await Promise.all((await readdir('migrations/core')).filter(x=>x.endsWith('.sql') && (!beforeTeamMigration || x!=='0080_team_grants.sql')).sort().map(async name=>({name,sql:await readFile('migrations/core/'+name,'utf8')})));
+    const migrations=await Promise.all((await readdir('migrations/core')).filter(x=>x.endsWith('.sql') && (!beforeTeamMigration || x!=='0080_team_grants.sql') && (!beforeMigration || x<beforeMigration)).sort().map(async name=>({name,sql:await readFile('migrations/core/'+name,'utf8')})));
     for(const {name,sql} of [...migrations,...extraMigrations].sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)) {
       await db.batch([...unstable_splitSqlQuery(sql).map(sql=>db.prepare(sql)),db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').bind(name)]);
     }
