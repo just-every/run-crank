@@ -160,7 +160,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "03bcc6f73ed85926352c06e0f8804c84d5d8b8ae60161623312b6f35287d61b6",
+      "sha256": "73ad099c9342b9dc4b5a90bc7f4b8696ae23acd75d45aa7b537422fbbda86dfe",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -7004,7 +7004,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "e75eae391f9e446a850a24c795146d01d7466f639d029d596efcf4db19774552",
+      "sha256": "7b37ef46b260bac122684aa35d98656261f186ecbef1b47ffcf09dd745b73546",
       "executable": false
     },
     "tests/accounting-poll-journey.mjs": {
@@ -7740,7 +7740,7 @@
       "executable": false
     },
     "tests/version-comparison.test.mjs": {
-      "sha256": "b8bfc369741f6c6c1ae1d38ac567b6bc1f76237ff0af2c3c81456d11fe12e627",
+      "sha256": "4e7c57e5919e95bbfd000346c607d739793597fcd5de3b2af190894c21bc27cf",
       "executable": false
     },
     "tests/webhook-erasure.test.mjs": {
@@ -7760,7 +7760,7 @@
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "ad7b2003045fac13357935cc26ccf87dcf8c38d04ba288e7c884ff74e41ee4f1",
+      "sha256": "db9483979a67f7a5a0e5e6c943c345de52f8bdba1fe3b778d5235942f9b24842",
       "executable": false
     },
     "vite.config.ts": {

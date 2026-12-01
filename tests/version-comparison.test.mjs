@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
 import { connection, fakeSecret, publish } from './kit.mjs';
 
-test('WORK-008: compare exact published, draft and retained graphs with mapping, setting and binding changes without effects', async () => {
+test('WORK-008: compare exact workflow versions without effects and reject invalid, missing or unauthorized comparisons', async () => {
   const h = await harness('http://127.0.0.1:9');
   try {
     const bind = label => connection(h, { app: 'http', label, auth_kind: 'bearer', domains: ['ledger.example'], secret: { token: fakeSecret(label) } });
@@ -64,18 +64,20 @@ test('WORK-008: compare exact published, draft and retained graphs with mapping,
     assert.deepEqual(reverse.before, draft);
     assert.deepEqual(reverse.after, before);
     assert.equal((await h.get(`workflow-runs?workflow=${workflow.id}`)).runs.length, 0, 'comparison starts no runs');
-  } finally { await h.close(); }
-});
 
-test('WORK-008: comparison rejects invalid selectors, absent versions and missing workflows', async () => {
-  const h = await harness('http://127.0.0.1:9');
-  try {
-    const workflow = await publish(h, 'Retained comparison validation', { trigger: { type: 'manual' }, steps: [] });
-    for (const query of ['from=unknown', 'to=0', 'from=-1', 'to=1.5', 'from=', 'to=9007199254740992', 'from=1&from=2']) {
-      await h.get(`workflows/${workflow.id}/compare?${query}`, h.owner, 422);
+    for (const [query, status] of [
+      ['from=unknown', 422],
+      ['to=0', 422],
+      ['from=-1', 422],
+      ['to=1.5', 422],
+      ['from=', 422],
+      ['to=9007199254740992', 422],
+      ['from=1&from=2', 422],
+      ['from=99&to=draft', 404],
+      ['from=draft&to=99', 404],
+    ]) {
+      await h.get(`workflows/${workflow.id}/compare?${query}`, h.owner, status);
     }
-    await h.get(`workflows/${workflow.id}/compare?from=99&to=draft`, h.owner, 404);
-    await h.get(`workflows/${workflow.id}/compare?from=draft&to=99`, h.owner, 404);
     await h.get('workflows/absent-workflow/compare?from=draft&to=draft', h.owner, 404);
     const unpublished = await h.post('workflows', { name: 'No published version', graph: { trigger: { type: 'manual' }, steps: [] } }, h.owner, 201);
     await h.get(`workflows/${unpublished.id}/compare`, h.owner, 404);

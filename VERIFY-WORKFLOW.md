@@ -13,8 +13,8 @@ the other connection registrations stay in `connections`.
 | Release tag beginning with `v` | Every push and nightly shard, always |
 | Nightly journeys dispatch | Every push and nightly shard |
 
-Branch pushes verify changes even when the branch has an open pull request.
-Pull request events do not start a second Verify run.
+Automatic checks for open pull requests come from pushes to branches in this
+repository.
 
 The 03:47 schedule is Base's SHA-256 seed-name schedule rendered for `crank`.
 Crank currently declares no nightly shards, so that scheduled selection is
