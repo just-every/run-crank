@@ -33,7 +33,7 @@ function blueprint(origin) {
         }] },
       ] },
     ],
-    metadata: { version: 1, designer: { orphans: [] } },
+    metadata: { version: 1, scenario: { roundtrips: 1, maxErrors: 3, autoCommit: true }, designer: { orphans: [] } },
   };
 }
 
@@ -78,11 +78,22 @@ export async function makeJourney() {
     assert.equal(rejected.value.job, null);
     const blocked = await move('apply', { planId: rejectedId, reviewedFingerprint: rejected.value.fingerprint });
     assert.equal(blocked.status, 409, blocked.text);
+    assert.match(blocked.text, /rejected_import_records/);
     const stillRejected = await makeDoor('status', { planId: rejectedId });
     assert.equal(stillRejected.value.job, null);
     assert.equal(stillRejected.value.approval, null);
     assert.deepEqual(await h.get('workflows'), []);
     assert.equal((await move('undo', { planId: rejectedId })).location, '/app/import');
+
+    const authenticated = structuredClone(source);
+    const privateValue = crypto.randomUUID();
+    authenticated.flow[1].routes[2].flow[0].mapper.authPass = privateValue;
+    const credentialReview = await move('preview', { source: JSON.stringify(authenticated) });
+    assert.equal(credentialReview.status, 200);
+    assert.match(credentialReview.text, /Remove authentication material/);
+    assert.doesNotMatch(credentialReview.text, /Approve this plan/);
+    assert.equal(credentialReview.text.includes(privateValue), false);
+    assert.equal((await move('undo', { planId: hidden(credentialReview.text, 'planId') })).location, '/app/import');
 
     const review = await move('preview', { source: JSON.stringify(source) });
     assert.equal(review.status, 200, review.text);

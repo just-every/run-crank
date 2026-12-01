@@ -23,6 +23,12 @@ const moduleName = (value: Json | undefined) =>
   typeof value === 'string' && /^[a-z][\w-]{0,39}:[a-z][\w-]{0,59}$/i.test(value) ? value : 'unknown module'
 const empty = (value: Json | undefined) => value === undefined || value === '' || value === null ||
   (Array.isArray(value) && value.length === 0)
+// Make includes these values in a default export. Changed scenario policies
+// require a native choice instead of silently inheriting Crank's defaults.
+const scenarioDefaults: ObjectValue = {
+  roundtrips: 1, maxErrors: 3, autoCommit: true, autoCommitTriggerLast: true,
+  sequential: false, confidential: false, dataloss: false, dlq: false, freshVariables: false,
+}
 
 const numeric = new Map([
   ['equal', 'eq'], ['notequal', 'ne'], ['greater', 'gt'], ['less', 'lt'],
@@ -96,9 +102,12 @@ function httpStep(node: ObjectValue, hook: number, env: ImportTargetEnv): Step {
           mapper.useMtls === true || mapper.followAllRedirects === true || mapper.rejectUnauthorized === false || mapper.serializeUrl === true
         : !empty(mapper.queryParameters) || !empty(mapper.paginationType) || mapper.stopOnHttpError === false))
     throw Error('HTTP authentication, query, pagination or transport settings need manual conversion')
-  if (!empty(mapper.headers) && !(Array.isArray(mapper.headers) && mapper.headers.length === 1 &&
-      String(object(mapper.headers[0])?.name).toLowerCase() === 'content-type' && object(mapper.headers[0])?.value === 'application/json'))
-    throw Error('Only the application/json Content-Type header is supported')
+  if (!empty(mapper.headers)) {
+    const header = Array.isArray(mapper.headers) && mapper.headers.length === 1 ? object(mapper.headers[0]) : undefined
+    if (typeof header?.name !== 'string' || header.name.toLowerCase() !== 'content-type' ||
+        header.value !== 'application/json' || Object.keys(header).length !== 2)
+      throw Error('Only the application/json Content-Type header is supported')
+  }
   if (legacy ? mapper.bodyType !== 'raw' || mapper.contentType !== 'application/json' : mapper.contentType !== 'json' || mapper.inputMethod !== 'jsonString')
     throw Error('Use a raw application/json body or the JSON string body editor')
   const method = typeof mapper.method === 'string' && mapper.method.toUpperCase()
@@ -137,6 +146,11 @@ function blueprint(value: Json, sourceId: string, ownerId: string, env: ImportTa
   fields(root, ['id', 'name', 'flow', 'subflows', 'metadata'], 'blueprint')
   const meta = object(root.metadata)
   if (!empty(object(meta?.designer)?.orphans)) gap('blueprint.metadata', 'Disconnected modules need manual conversion')
+  if (meta?.scenario !== undefined) {
+    const scenario = object(meta.scenario)
+    if (!scenario || Object.entries(scenario).some(([key, setting]) => !Object.hasOwn(scenarioDefaults, key) || scenarioDefaults[key] !== setting))
+      gap('blueprint.metadata.scenario', 'Nondefault scenario settings need manual conversion')
+  }
   const subflow = Array.isArray(root.subflows) && root.subflows.length === 1 ? object(root.subflows[0]) : undefined
   if (subflow) fields(subflow, ['flow'], 'blueprint.subflows[0]')
   const flow = root.subflows === undefined ? root.flow : root.flow === undefined ? subflow?.flow : undefined
