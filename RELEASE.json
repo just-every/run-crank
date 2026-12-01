@@ -1,8 +1,8 @@
 {
-  "version": "0.1.1",
-  "publicReleaseNotes": "Release carries the site bundle for the Run Edit Run catalogue.",
+  "version": "0.1.2",
+  "publicReleaseNotes": "Hosted deployments bind MAIL_RELAY_URL from the deployment environment so Run Edit Run Business sign-in email can reach the configured relay.",
   "migrations": [],
   "breaking": false,
   "agentUpdateInstructions": "Review the hosted setup fields and deployment specification. Preserve migration bytes and reconnect external providers after restoring inactive workflows.",
-  "previousVersion": "0.1.0"
+  "previousVersion": "0.1.1"
 }

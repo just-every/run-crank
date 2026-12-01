@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.2 — 2026-12-01
+
+Hosted deployments now bind `MAIL_RELAY_URL` from the deployment environment so Run Edit Run Business sign-in email can reach the configured relay.
+
 ## 0.1.1 — 2026-11-30
 
 Release carries the site bundle for the Run Edit Run catalogue.
