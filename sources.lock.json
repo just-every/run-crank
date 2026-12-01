@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "c1e054ebcd2dbd0a5b9cb2e97c7f8e6041f36464a3ce9b726301329f92d09099",
+      "sha256": "70cd8a9d1c1790648d0c626ef5c0e1f96fe15db095c599a6b53f5b4e0777ef82",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -4176,7 +4176,7 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "5ffb3074088107946a7a4d1e16b02382f59583ff92843520429465504c13b693",
+      "sha256": "1bff434f0a9d75bfb7a41a0cb00a2d4422add5193bb2f04531e73410060356b8",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
@@ -4264,7 +4264,7 @@
       "executable": false
     },
     "src/crank/workato.ts": {
-      "sha256": "629927aeb418c8d68325c87882bc3b9b3a744218110cef2b45d2af34503a2457",
+      "sha256": "1145933646c250261eabca8f3e4706a766aa3b72b945fa52aa7212db11166f09",
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
@@ -7760,7 +7760,7 @@
       "executable": false
     },
     "tests/workato-import.test.mjs": {
-      "sha256": "e7215cda5c6fc2c5b44c12d7a861cf2d9e5ea59c658747e53bc80d31d80ba2e7",
+      "sha256": "72ea535a309ca982a19659f778bba65bb78a529807f83abb6f0f4255e9303617",
       "executable": false
     },
     "tests/worker.ts": {

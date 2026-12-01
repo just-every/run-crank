@@ -30,7 +30,7 @@ function upload(bytes = zip, timezone) {
   return form
 }
 
-async function inheritedTimezonePackage(target, description) {
+async function inheritedTimezonePackage(target, description, body) {
   const archive = new ZipReader(new Uint8ArrayReader(zip))
   const entries = await archive.getEntries()
   const exported = JSON.parse(await entries.find(entry => entry.filename.endsWith('/receiver_post.recipe.json')).getData(new TextWriter()))
@@ -38,6 +38,7 @@ async function inheritedTimezonePackage(target, description) {
   exported.description = description
   delete exported.code.input.timezone
   exported.code.block[0].input.request.url = target + '/events'
+  if (body !== undefined) exported.code.block[0].input.request.body = body
   exported.code = JSON.stringify(exported.code)
   const writer = new ZipWriter(new Uint8ArrayWriter())
   await writer.add('manifest.json', new TextReader(JSON.stringify({ project: 'Operations' })))
@@ -58,7 +59,7 @@ test('Workato packages plan, apply, deduplicate and undo within the owner’s in
   const sends = []
   const h = await harness(receiver, { async edge(request) {
     if (new URL(request.url).origin === receiver) {
-      sends.push({ method: request.method, body: await request.json() })
+      sends.push({ method: request.method, contentType: request.headers.get('content-type'), body: await request.text() })
       return Response.json({ ok: true })
     }
   } })
@@ -102,10 +103,11 @@ test('Workato packages plan, apply, deduplicate and undo within the owner’s in
   assert.deepEqual((await draft('Dispatch queue')).steps[0].input, { route_label: { $literal: '' } })
   assert.deepEqual((await draft('Stock check')).steps[0].input, { route_label: { $literal: null } })
   const post = await draft('Receiver post')
-  assert.deepEqual(post.steps[0].input, {
-    method: 'POST', url: { $literal: receiver + '/events' },
-    body: { $literal: { region: '北, "1"', date: '2026-11-21', text: '' } },
-  })
+  assert.equal(post.steps[0].body_kind, 'raw')
+  assert.equal(post.steps[0].content_type, 'application/json')
+  assert.equal(post.steps[0].input.method, 'POST')
+  assert.deepEqual(post.steps[0].input.url, { $literal: receiver + '/events' })
+  assert.deepEqual(JSON.parse(post.steps[0].input.body.$literal), { region: '北, "1"', date: '2026-11-21', text: '' })
 
   const replay = await submit(h, 'apply', form)
   assert.equal(replay.status, 200, replay.body)
@@ -141,7 +143,15 @@ test('Workato packages plan, apply, deduplicate and undo within the owner’s in
   assert.equal((await submit(h, 'undo', new URLSearchParams({ planId: form.get('planId') }))).status, 303)
   assert.deepEqual(await h.get('workflows'), [])
 
-  const packageWithInheritedTimezone = await inheritedTimezonePackage(receiver, 'Send the close-of-day report.\nOperations owns this recipe.')
+  const duplicates = await inheritedTimezonePackage(receiver, 'Duplicate inputs', '{"region":"north","region":"south"}')
+  const duplicatePreview = await submit(h, 'preview', upload(duplicates, 'America/Chicago'))
+  assert.equal(duplicatePreview.status, 200, duplicatePreview.body)
+  assert.match(duplicatePreview.body, /2 Workato assets in the upload: 0 new/)
+  assert.match(duplicatePreview.body, /unique keys for the HTTP body/)
+  await submit(h, 'undo', new URLSearchParams({ planId: approval(duplicatePreview.body).get('planId') }))
+
+  const exactBody = '{\n  "region": "東京", "reference": 9007199254740993, "amount": 0.1234567890123456789\n}'
+  const packageWithInheritedTimezone = await inheritedTimezonePackage(receiver, 'Send the close-of-day report.\nOperations owns this recipe.', exactBody)
   const invalidZone = await submit(h, 'preview', upload(packageWithInheritedTimezone, '+09:00'))
   assert.equal(invalidZone.status, 422, invalidZone.body)
   const editedPreview = await submit(h, 'preview', upload(packageWithInheritedTimezone, 'America/Chicago'))
@@ -159,7 +169,7 @@ test('Workato packages plan, apply, deduplicate and undo within the owner’s in
   assert.equal(scheduled.description, 'Send the close-of-day report.\nOperations owns this recipe.')
   assert.equal((await h.get('workflows/' + scheduled.id)).draft.steps[0].name, 'Post to the receiver')
   assert.equal(sends.length, 0)
-  const modified = await inheritedTimezonePackage(receiver, 'Updated description from Workato.')
+  const modified = await inheritedTimezonePackage(receiver, 'Updated description from Workato.', exactBody)
   const replacement = await submit(h, 'preview', upload(modified, 'America/Chicago'))
   assert.equal(replacement.status, 200, replacement.body)
   assert.match(replacement.body, /0 new, 1 replaced, 1 unchanged/)
@@ -176,7 +186,7 @@ test('Workato packages plan, apply, deduplicate and undo within the owner’s in
   const [run] = await runs(h, scheduled)
   assert.equal((await settled(h, run.id)).status, 'succeeded')
   assert.equal((await runs(h, scheduled)).length, 1)
-  assert.deepEqual(sends, [{ method: 'POST', body: { region: '北, "1"', date: '2026-11-21', text: '' } }])
+  assert.deepEqual(sends, [{ method: 'POST', contentType: 'application/json', body: exactBody }])
   const used = await submit(h, 'undo', new URLSearchParams({ planId: reviewed.get('planId') }))
   assert.ok(used.status >= 400, used.body)
   assert.equal((await h.get('workflows/' + scheduled.id)).status, 'published')

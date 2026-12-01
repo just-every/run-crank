@@ -544,10 +544,11 @@ Crank creates inactive drafts for recipes with a daily, whole-minute Scheduler
 trigger and up to 24 supported actions. It keeps the recipe name, description,
 concurrency, local time and timezone. It maps literal string variable defaults
 and unauthenticated JSON POST actions with absolute public URLs on the
-installation’s declared receiver origin. Crank serializes JSON request bodies
-and parses responses according to their content type. Crank skips missed
-schedule occurrences under its own schedule policy. Review those settings and
-explicitly publish the drafts to start their schedules.
+installation’s declared receiver origin. Crank keeps the exact JSON request
+body, requires unique keys, and parses responses according to their content
+type. Crank skips missed schedule occurrences under its own schedule policy.
+Review those settings and explicitly publish the drafts to start their
+schedules.
 
 The preview lists recipes and package files that need manual conversion. It
 also lists the source metadata that stays in Workato, including project

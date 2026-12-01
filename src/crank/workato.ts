@@ -1,5 +1,6 @@
 import { Uint8ArrayReader, ZipReader, type FileEntry } from '@zip.js/zip.js'
 import { canonicalJson, sha256, assertNoCredentials } from '../modules/import-kit/src/provenance/identity.ts'
+import { parseJson } from '../modules/import-kit/src/readers/json.ts'
 import type { ImportDoorSource } from '../modules/import-kit/src/door/types.ts'
 import type { Json, MappingResult } from '../modules/import-kit/src/types.ts'
 import { requireZone } from './engine/dates'
@@ -46,8 +47,7 @@ function literal(value: Json, depth = 0): boolean {
   if (value && typeof value === 'object') {
     return Object.entries(value).every(([key, item]) => !['__proto__', 'constructor', 'prototype'].includes(key) && literal(item, depth + 1))
   }
-  return value === null || typeof value === 'boolean' ||
-    typeof value === 'number' && Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value))
+  return value === null || typeof value === 'boolean' || Number.isFinite(value)
 }
 
 function variable(input: ObjectValue): Json {
@@ -55,7 +55,8 @@ function variable(input: ObjectValue): Json {
   if (!only(input, ['variables']) || !values || !only(values, ['schema', 'data']) ||
     typeof values.schema !== 'string' || !data) return manual('Set up the variable declaration manually.')
   let schema: unknown
-  try { schema = JSON.parse(values.schema) } catch { return manual('Set up the invalid variable schema manually.') }
+  try { schema = parseJson(values.schema, { artifact: 'Workato variable schema' }) }
+  catch { return manual('Set up the invalid variable schema manually.') }
   if (!Array.isArray(schema) || !schema.length || schema.length > 40) return manual('Set up the variable schema manually.')
   const defaults: ObjectValue = {}
   for (const entry of schema) {
@@ -73,6 +74,15 @@ function variable(input: ObjectValue): Json {
   return { kind: 'variables', defaults }
 }
 
+function validateJsonBody(text: string): void {
+  let body: ObjectValue | undefined
+  try { body = object(parseJson(text, { artifact: 'Workato HTTP body' })) }
+  catch { return manual('Supply valid JSON with unique keys for the HTTP body.') }
+  if (!body || !literal(body)) return manual('Convert the HTTP body formula or non-object JSON body manually.')
+  try { assertNoCredentials(body) }
+  catch { return manual('Remove credential values and rebind connections before importing this recipe.') }
+}
+
 function http(input: ObjectValue): Json {
   const request = object(input.request), response = object(input.response)
   if (!only(input, ['request_name', 'request', 'response', 'wait_for_response', 'disable_retries']) ||
@@ -86,12 +96,10 @@ function http(input: ObjectValue): Json {
     !enabled(input.wait_for_response) ||
     !enabled(input.disable_retries))
     return manual('Rebuild the HTTP request, response handling or retry options manually.')
-  let body: Json
-  try { body = JSON.parse(request.body) } catch { return manual('Replace the HTTP body formula with a JSON object.') }
-  if (!object(body) || !literal(body)) return manual('Convert the HTTP body formula or non-object JSON body manually.')
+  validateJsonBody(request.body)
   const label = plainText(input.request_name, 160) ? input.request_name : undefined
   if (!blank(input.request_name) && !label) return manual('Review the HTTP action name manually.')
-  return { kind: 'post', url: request.url, body, ...(label ? { label } : {}) }
+  return { kind: 'post', url: request.url, body: request.body, ...(label ? { label } : {}) }
 }
 
 function recipe(root: ObjectValue, accountTimezone?: string): ObjectValue {
@@ -119,7 +127,8 @@ function recipe(root: ObjectValue, accountTimezone?: string): ObjectValue {
   }
   let raw = root.code
   if (typeof raw === 'string') {
-    try { raw = JSON.parse(raw) } catch { return manual('The recipe code is invalid or truncated.') }
+    try { raw = parseJson(raw, { artifact: 'Workato recipe code' }) }
+    catch { return manual('The recipe code is invalid, truncated or has duplicate keys.') }
   }
   const trigger = object(raw), input = object(trigger?.input)
   if (!trigger || trigger.keyword !== 'trigger' || trigger.provider !== 'clock' || trigger.name !== 'scheduled_event' || trigger.number !== 0 || !only(trigger, [...STEP_METADATA, 'block']))
@@ -188,13 +197,14 @@ export async function readWorkatoPackage(bytes: Uint8Array, accountTimezone?: st
         return manual('The Workato ZIP exceeds the expanded recipe size limit.')
       const contents = await readRecipeEntry(entry)
       let root: ObjectValue | undefined
-      try { root = object(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(contents))) } catch { /* reported below */ }
+      try { root = object(parseJson(new TextDecoder('utf-8', { fatal: true }).decode(contents), { artifact: path })) }
+      catch { /* reported below */ }
       const id = root?.id
       const sourceId = (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) ||
         (typeof id === 'string' && /^[1-9][0-9]{0,29}$/.test(id)) ? `id:${id}` : path
       let payload: ObjectValue
       try {
-        if (!root) throw new ManualConversion('This .recipe.json entry is invalid JSON.')
+        if (!root) throw new ManualConversion('This .recipe.json entry is invalid JSON or has duplicate keys.')
         payload = recipe(root, accountTimezone)
         try { assertNoCredentials(payload) }
         catch { throw new ManualConversion('Remove credential values and rebind connections before importing this recipe.') }
@@ -241,6 +251,12 @@ export function workatoSource(env: ImportTargetEnv, ownerId: string): ImportDoor
         (row.kind !== 'workato-recipe' && row.kind !== 'workato-asset') ||
         !plainText(row.sourceId, 300) || !payload)
         throw new Error('Invalid Workato package projection')
+      if (Array.isArray(payload.actions)) {
+        for (const raw of payload.actions) {
+          const action = object(raw)
+          if (action?.kind === 'post' && typeof action.body === 'string') validateJsonBody(action.body)
+        }
+      }
       return { kind: row.kind, sourceId: row.sourceId, payload }
     },
     mapping: { version: 'crank-workato-rlcm-v1', map(record): MappingResult {
@@ -262,11 +278,16 @@ export function workatoSource(env: ImportTargetEnv, ownerId: string): ImportDoor
             return { id, type: 'map', name: 'Declare variables',
               input: Object.fromEntries(Object.entries(defaults).map(([key, item]) => [key, { $literal: item }])) }
           }
-          if (action?.kind === 'post' && object(action.body) && literal(action.body)) {
+          if (action?.kind === 'post' && (typeof action.body === 'string' || (object(action.body) && literal(action.body)))) {
             let url: string
             try { url = checkEgress(validateImportTargetUrl(env, action.url)).href }
             catch { return manual(`Step ${index + 1}: Use a public HTTP destination on the installation’s declared receiver origin.`) }
-            return { id, type: 'http', name: name(action.label) ? action.label : 'Send JSON request', body_kind: 'json',
+            // Older plans normalized the body into an object. New ZIPs preserve
+            // the JSON text so precise numbers and whitespace survive dispatch.
+            const encoding: ObjectValue = typeof action.body === 'string'
+              ? { body_kind: 'raw', content_type: 'application/json' }
+              : { body_kind: 'json' }
+            return { id, type: 'http', name: name(action.label) ? action.label : 'Send JSON request', ...encoding,
               input: { method: 'POST', url: { $literal: url }, body: { $literal: action.body } } }
           }
           return manual('Convert the unsupported action manually.')
