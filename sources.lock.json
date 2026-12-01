@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "963430fe733bf4bf75b900c77b52c5d062c8b78b2394af427825b9a69a2936b9",
+      "sha256": "300ab642d5b1758d13614463c2fe3c2eb7f18b4dc3e6561ab66124f7fda819b7",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9a6c7e17729df0ecbab37f6c9da7a57af3b96b70cfd8830ae3cf48f0a80069a5",
+      "sha256": "57bc6e45542110e8128e524dc1a65e70aa2050a1e5633aae451a7a4838da9a0e",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e7cb35d4cf8e9c429e381f7e32707ea73559639855b5b2152f1bfc33be74a79f",
+      "sha256": "a84361ec399f8dd633703cf8a04621cb147db2fe4bb762aaf28ebe69e89bbbca",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -2020,7 +2020,7 @@
       "executable": false
     },
     "public/ui/editor.css": {
-      "sha256": "c6152e97917728d19b13e65e68ed9675c593774ad38230eedb768c13303df6c3",
+      "sha256": "74b3312d5b44d41858d723df1220dc3d60adc407d2569c3f9ff3ed26c8e70d27",
       "executable": false
     },
     "public/ui/haze-rail.webp": {
@@ -4100,11 +4100,11 @@
       "executable": false
     },
     "src/crank/ui/editor/index.ts": {
-      "sha256": "b3b7805d95346b6406189122a3ea8c4d31a5c1ea170af3eca699335859a08801",
+      "sha256": "73bd359e18eea159ace886527e157b23672d8499635ddc187789a7a59c8c7d77",
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
-      "sha256": "d190a00bee24345f1312ee986204422462e37374fa00fa26c75f19a427203011",
+      "sha256": "b8edf22c0258089c2c235437bd2c57ffd78cb8a684fe3470ac79c30ff4502624",
       "executable": false
     },
     "src/crank/ui/editor/model.ts": {
@@ -4112,11 +4112,11 @@
       "executable": false
     },
     "src/crank/ui/editor/native-view.ts": {
-      "sha256": "8788a610b7da04d37089ea6de145195783fbfb46019853a05b09ebff9f5cd281",
+      "sha256": "629dc2fef3859cf5a29120c0594c4a1637cf90c15826754e4484fbd2135a788f",
       "executable": false
     },
     "src/crank/ui/editor/native.ts": {
-      "sha256": "59b644dad8959d2af9513067d743890ee068f3b52aa3949ffebe5dd4b102c24e",
+      "sha256": "81ef290f3363681041149c03d9e69ab77ad080d39c14876effe25e2c9884ff0d",
       "executable": false
     },
     "src/crank/ui/editor/restore.ts": {
@@ -7228,7 +7228,7 @@
       "executable": false
     },
     "tests/editor-browser.mjs": {
-      "sha256": "470b52e8a7d188e80935d07c483cfdbcdcd37fee53d87eaa44129ebfa79e6522",
+      "sha256": "d23c8e477ca4cbb09acce43bc7a601f2c49f5737f2c34439cdf9d6f64b299c7a",
       "executable": false
     },
     "tests/effect-readback-journey.mjs": {

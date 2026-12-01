@@ -72,7 +72,7 @@ export function editorView(d: EditorData): { content: string; page: Page } {
   const q = d.params.get('q') ?? '', status = d.params.get('status') ?? ''
   const query = `${q ? `&q=${encodeURIComponent(q)}` : ''}${status ? `&status=${encodeURIComponent(status)}` : ''}`
   const warningText = (warning:string) => all.filter(node=>node.step && /^s_[a-f0-9]{30}$/.test(node.step.id)).sort((a,b)=>b.path.length-a.path.length).reduce((text,node)=>text.replaceAll(node.path,summaryOf(node)),warning)
-  const sample = d.runs[0]?.trigger !== undefined ? JSON.stringify(d.runs[0].trigger, null, 2) : '{}'
+  const sample = d.runs[0]?.trigger !== undefined ? JSON.stringify(d.runs[0].trigger, null, 2) : graph.trigger.type === 'manual' && node.trigger ? '{"input":{}}' : '{}'
 
   const live = wf.status === 'published' ? ['Live', 'live'] : wf.status === 'paused' ? ['Paused', 'paused'] : ['Draft', 'draft']
   const liveControl = owner && !wf.restore && wf.published_version_id
