@@ -56,6 +56,7 @@
 .reconciliation-table { width: 100%; min-width: 32rem; border-collapse: collapse; font-size: 13px; }
 .reconciliation-table caption { padding: 8px 0; text-align: left; font-weight: 600; }
 .reconciliation-table :is(th, td) { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.reconciliation-table code { white-space: break-spaces; }
 
 /* Approvals. */
 .approval-item { padding: 14px 0; }

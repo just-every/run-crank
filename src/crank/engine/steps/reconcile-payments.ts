@@ -35,8 +35,8 @@ function indexRecords(stepId: string, side: 'payments' | 'invoices', records: un
 }
 
 /** Compare one company's supplied records without a connection or a provider request. */
-export function comparePayments(stepId: string, input: Record<string, unknown>) {
-  const { payments, invoices } = input
+export function comparePayments(stepId: string, input: unknown) {
+  const { payments, invoices } = isObject(input) ? input : {}
   if (!Array.isArray(payments) || !Array.isArray(invoices)) {
     throw new StepError('validation', `Step ${stepId}: payments and invoices must be arrays`)
   }
@@ -81,10 +81,14 @@ export type PaymentReconciliation = ReturnType<typeof comparePayments>
 
 export const reconcilePayments: StepType = {
   mutating: false,
-  validate(step) {
-    if (!isObject(step.input) || step.input.payments === undefined || step.input.invoices === undefined) {
-      throw new StepError('validation', `Step ${step.id}: map input.payments and input.invoices to record arrays`)
-    }
+  // Schema-bound mappings keep each array slot, including unresolved rows.
+  inputSchema: {
+    type: 'object',
+    required: true,
+    properties: {
+      payments: { type: 'array', required: true },
+      invoices: { type: 'array', required: true },
+    },
   },
   async execute(step, ctx) {
     return { status: 'succeeded', output: comparePayments(step.id, ctx.input) }

@@ -277,7 +277,7 @@ export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: s
           continue
         }
         if (step.type === PAYMENT_RECONCILIATION) {
-          const resolved = resolve(step.input ?? {}, scope) as Record<string, unknown>
+          const resolved = resolve(step.input ?? {}, scope, 0, true)
           const output = comparePayments(step.id, resolved)
           scope.steps[step.id] = output
           record({ path, type: step.type, output })

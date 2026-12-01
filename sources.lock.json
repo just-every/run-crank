@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b38336eee6b9c21ff1afb7f7af5e956c417eb2c8e93d4703a338974cf918a19f",
+      "sha256": "c50cf3812983ce9d4945db1bfb74714a47e2f434bdd20eeb3cd3f688f6c22ebc",
       "executable": false
     },
     "DEMO.md": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/API.md": {
-      "sha256": "7478b3563f4cf62f3b9780a88b49fbf56315bbef4831beeb0112e7b26ac3fd36",
+      "sha256": "fdb1d6a5d4c906a4e66ae5aa21cc918b99bd56d32c805c5c00db1dd6e687e905",
       "executable": false
     },
     "docs/APP-TRIGGERS.md": {
@@ -2032,7 +2032,7 @@
       "executable": false
     },
     "public/ui/pages.css": {
-      "sha256": "7bf6bc5e3b3b551c759bf04489b511c0e40cf25e4fa5efd7b5d3d15e2e239b15",
+      "sha256": "aba0cd40d293b835654b727774563ba3ca7a83e7cd86bb119260342589636b69",
       "executable": false
     },
     "public/ui/shell.css": {
@@ -3504,7 +3504,7 @@
       "executable": false
     },
     "src/crank/engine/steps/reconcile-payments.ts": {
-      "sha256": "3528b01ff0ac0164e115e4cd6d191d8121304a009c268df01cb25252e7b01d4a",
+      "sha256": "3d510cfd388f2d01d24c1067e8db09aff5b184c68cedb2131e49b795095bf735",
       "executable": false
     },
     "src/crank/engine/test-authority.ts": {
@@ -4260,7 +4260,7 @@
       "executable": false
     },
     "src/crank/ui/workflow-run.ts": {
-      "sha256": "064afc043174de3259502816d1c645db82959100dbd6f3f539f45f24ce5f077f",
+      "sha256": "6066cbd7a6423975f3b919800c1afe9cc76192aa653fce38d35f040665cfe8d9",
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
@@ -4308,7 +4308,7 @@
       "executable": false
     },
     "src/crank/workflows/runs.ts": {
-      "sha256": "584627e4a352ba239a3707ab7b897da8a67c0fb173a5aa9683a421b444d83c87",
+      "sha256": "c988751abe98a649054afdd571ece1de404bae522297c30c55c1f737b6ab8c4f",
       "executable": false
     },
     "src/crank/workflows/sample-schema.ts": {
@@ -7428,7 +7428,7 @@
       "executable": false
     },
     "tests/logic.test.mjs": {
-      "sha256": "924b635967b3a3af4dce632e747f2877e20d99c8225f66f0dff6a39552e43117",
+      "sha256": "03785d0ae087b59ef7b632eb2b77ff2ed0fb44ec099bbbce5adba2b03b264612",
       "executable": false
     },
     "tests/mcp-browser-runtime.mjs": {

@@ -5,7 +5,7 @@ test('AI classification retains uncertain billed identities without replay and r
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
-import { archive } from './restore-journey.mjs';
+import { archive, inventory } from './restore-journey.mjs';
 import { estimateHold, connection, deliver, fakeEdge, fakeSecret, hookUrl, jsonResponse, publish, runs, settled, startRun, stepOf, until } from './kit.mjs';
 
 import { digestJourney } from './digest-journey.mjs';
@@ -48,12 +48,21 @@ test('AGENT-001: month-end reconciliation shows exact totals and exceptions with
     const added = await form(`${workflowPath}/edit`, { draft_digest: draft.draft_digest, operation: 'add', type: 'reconcile.payments', after: 'start' });
     assert.equal(added.status, 303);
     const stepId = (await company.get(`workflows/${workflowId}`)).draft.steps[0].id;
-    await company.post(`workflows/${workflowId}/publish`, {}, company.owner, 201);
+    const costs = Object.fromEntries(['orchestration', 'connectors', 'models', 'executors'].flatMap(kind => [
+      [`estimate_${kind}_usd_per_run`, '0'],
+      [`estimate_${kind}_assumption`, 'Local reconciliation fixture incurs no billed usage'],
+    ]));
+    const quoted = await form('/app/action', { path: `/api/crank/workflows/${workflowId}/estimate`, return_to: workflowPath, ...costs });
+    assert.equal(quoted.status, 303);
+    const published = await form('/app/action', { path: `/api/crank/workflows/${workflowId}/publish`, return_to: workflowPath });
+    assert.equal(published.status, 303);
+    assert.equal((await company.get(`workflows/${workflowId}`)).status, 'published');
     const records = rows => rows.map(([business_key, amount_usd]) => ({ business_key, amount_usd }));
     const sample = {
-      payments: records([['MATCH', '10.01'], ['MISS-<invoice>', '1'], ['OFF', '2.00'], ['DUP-P', '3.00'], ['DUP-P', '3.5'], ['DUP-I', '5.00']]),
+      payments: records([['MATCH', '10.01'], [' MISS-<invoice>  ', '1'], ['OFF', '2.00'], ['DUP-P', '3.00'], ['DUP-P', '3.5'], ['DUP-I', '5.00']]),
       invoices: records([['MATCH', '10.01'], ['OFF', '2.01'], ['DUP-P', '3.00'], ['DUP-I', '5.00'], ['DUP-I', '5.00'], ['UNPAID', '0.10']]),
     };
+    sample.payments[0].source_reference = { batch: 'synthetic-October', line: 1 };
     const preview = input => company.post(`workflows/${workflowId}/preview`, { sample: { input } });
     const started = await form('/app/action', { path: `/api/crank/workflows/${workflowId}/run`, input: JSON.stringify(sample) });
     assert.equal(started.status, 303);
@@ -70,7 +79,7 @@ test('AGENT-001: month-end reconciliation shows exact totals and exceptions with
     });
     const candidate = (row, amount_cents) => ({ row, amount_cents });
     assert.deepEqual(output.exceptions, [
-      { business_key: 'MISS-<invoice>', status: 'missing_invoice', payments: [candidate(2, '100')], invoices: [], difference_cents: null },
+      { business_key: ' MISS-<invoice>  ', status: 'missing_invoice', payments: [candidate(2, '100')], invoices: [], difference_cents: null },
       { business_key: 'OFF', status: 'amount_mismatch', payments: [candidate(3, '200')], invoices: [candidate(2, '201')], difference_cents: '-1' },
       { business_key: 'DUP-P', status: 'ambiguous', payments: [candidate(4, '300'), candidate(5, '350')], invoices: [candidate(3, '300')], difference_cents: null },
       { business_key: 'DUP-I', status: 'ambiguous', payments: [candidate(6, '500')], invoices: [candidate(4, '500'), candidate(5, '500')], difference_cents: null },
@@ -91,24 +100,59 @@ test('AGENT-001: month-end reconciliation shows exact totals and exceptions with
     assert.equal(page.status, 200);
     assert.match(page.text, /Month-end reconciliation preview/);
     assert.match(page.text, /Payments \(6\) · USD 24\.51.*Invoices \(6\) · USD 25\.12.*Matched pairs \(1\) · USD 10\.01.*Payments minus invoices · USD -0\.61/);
-    assert.match(page.text, /<code>MISS-&lt;invoice&gt;<\/code><\/th><td>Missing invoice<\/td>/);
-    assert.match(page.text, /<code>OFF<\/code><\/th><td>Amount mismatch<\/td>.*<td>USD -0\.01<\/td><\/tr>/);
-    assert.match(page.text, /<code>DUP-P<\/code><\/th><td>Ambiguous key<\/td>.*Row 4 · USD 3\.00.*Row 5 · USD 3\.50/);
-    assert.match(page.text, /<code>UNPAID<\/code><\/th><td>Missing payment<\/td>/);
+    assert.match(page.text, /<code>&quot; MISS-&lt;invoice&gt;  &quot;<\/code><\/th><td>Missing invoice<\/td>/);
+    assert.match(page.text, /<code>&quot;OFF&quot;<\/code><\/th><td>Amount mismatch<\/td>.*<td>USD -0\.01<\/td><\/tr>/);
+    assert.match(page.text, /<code>&quot;DUP-P&quot;<\/code><\/th><td>Ambiguous key<\/td>.*Row 4 · USD 3\.00.*Row 5 · USD 3\.50/);
+    assert.match(page.text, /<code>&quot;UNPAID&quot;<\/code><\/th><td>Missing payment<\/td>/);
     assert.equal((await company.send(pagePath)).status, 303);
     await company.get(`workflow-runs/${run.id}`, '', 401);
 
     receiving = await harness('http://127.0.0.1:9', { edge: network.edge });
     await receiving.get(`workflow-runs/${run.id}`, receiving.owner, 404);
-    await receiving.post('data/restore', { archive: await archive(company), confirm: 'RESTORE' });
+    const exported = await archive(company);
+    await receiving.post('data/restore', { archive: exported, confirm: 'RESTORE' });
     assert.equal((await receiving.get(`workflows/${workflowId}`)).status, 'paused');
     const restored = await receiving.get(`workflow-runs/${run.id}`);
     assert.equal(restored.status, 'succeeded');
-    assert.deepEqual(stepOf(restored, stepId).output, output);
+    assert.deepEqual(stepOf(restored, stepId), stepOf(run, stepId));
+    assert.deepEqual(stepOf(restored, stepId).input, sample);
+    const original = inventory(exported), reexported = inventory(await archive(receiving));
+    const addedRows = reexported.filter(row => !original.includes(row));
+    assert.deepEqual(addedRows.map(row => [JSON.parse(row).table, JSON.parse(row).row.action]), [['crank_audit', 'data.restore']]);
+    assert.deepEqual(reexported.filter(row => row !== addedRows[0]), original);
     const inactive = await receiving.send(`/api/crank/workflows/${workflowId}/run`, { input: sample }, receiving.owner);
     assert.equal(inactive.status, 409);
-    assert.equal(network.requests.length, 0);
     assert.equal(company.mail.length + receiving.mail.length, 0);
+
+    const email = 'reconciliation-viewer@example.test';
+    const invited = await company.send('/auth/invite', { email, displayName: 'Reconciliation viewer', role: 'member' }, company.owner);
+    assert.equal(invited.status, 202);
+    const message = company.mail.findLast(mail => mail.to.includes(email));
+    const link = new URL(message.html.match(/href="([^"]*\/auth\/confirm\?token=[^"]+)"/)[1].replaceAll('&amp;', '&'), company.origin);
+    const viewer = (await company.send('/auth/confirm', { token: link.searchParams.get('token') })).cookie;
+    const person = (await company.send('/auth/operators', undefined, company.owner)).value.find(operator => operator.email === email);
+    await company.post(`team/${person.id}`, { role: 'viewer', workflow_ids: [workflowId], connection_ids: [] });
+    const restricted = await company.get(`workflow-runs/${run.id}`, viewer);
+    assert.equal(stepOf(restricted, stepId).output, undefined);
+    const restrictedPage = await company.send(pagePath, undefined, viewer);
+    assert.equal(restrictedPage.status, 200);
+    assert.doesNotMatch(restrictedPage.text, /Month-end reconciliation preview|MISS-&lt;invoice&gt;/);
+
+    const mapped = await publish(company, 'Mapped close records', {
+      trigger: { type: 'manual' },
+      steps: [{ id: 'review', type: 'reconcile.payments', input: {
+        payments: ['{{trigger.input.first}}', '{{trigger.input.second}}'],
+        invoices: [],
+      } }],
+    });
+    const missingRow = { second: { business_key: 'SECOND', amount_usd: '3.01' } };
+    const mappedRun = await startRun(company, mapped, missingRow);
+    const mappedPreview = await company.post(`workflows/${mapped.id}/preview`, { sample: { input: missingRow } });
+    assert.equal(mappedRun.status, 'failed');
+    assert.equal(mappedRun.error.category, 'validation');
+    assert.match(mappedRun.error.message, /payments row 1 must be an object/);
+    assert.equal(mappedPreview.steps[0].error.message, mappedRun.error.message);
+    assert.equal(network.requests.length, 0);
   } finally {
     await receiving?.close();
     await company.close();

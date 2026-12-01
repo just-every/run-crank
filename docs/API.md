@@ -112,11 +112,16 @@ same business identifier on both sides. Supply amounts in USD as decimal text
 with up to two fractional digits, for example `"480.00"`. If the source gives
 integer cents, convert them to decimal text before supplying the records. Keys
 match exactly, including case and whitespace. The step accepts up to 5,000
-combined records and 512 KiB of mapped input.
+combined records and 512 KiB of mapped input. Manual run and preview requests
+have a 256 KiB JSON body limit, and browser forms have a 512 KiB encoded limit.
 
-In Crank, create a manual workflow. Open **Add step**, choose **Reconcile
-payments and invoices**, and publish. Open **Run now** and paste the contents
-of the `input` object from the sample below into **Run input**.
+In Crank, create a manual workflow. Open **Add step** and choose **Reconcile
+payments and invoices**. Before publishing a workflow for live financial
+records, set its data class to **Financial** on the **Data** screen and record
+the financial-data attestation so run payloads are sealed. Save all four
+per-run cost estimates using **Save owner estimate**, then publish.
+Open **Run now** and paste the contents of the
+`input` object from the sample below into **Run input**.
 
 To configure the same step through the API, create a workflow with
 `POST /api/crank/workflows` using this body.
@@ -138,7 +143,9 @@ To configure the same step through the API, create a workflow with
 }
 ```
 
-Publish through `POST /api/crank/workflows/:id/publish`, then POST this sample
+Save the [owner cost estimate](#owner-usage-and-budgets-ops-002) through
+`POST /api/crank/workflows/:id/estimate`, publish through
+`POST /api/crank/workflows/:id/publish`, then POST this sample
 to `/api/crank/workflows/:id/run`. To preview the draft, POST the sample as
 `{ "sample": { "input": … } }` to `/api/crank/workflows/:id/preview`.
 
@@ -161,9 +168,9 @@ source totals include every supplied row. The matched total counts each exact
 one-to-one pair once. Duplicate keys on either side are ambiguous, and the
 exception lists every candidate with its one-based source row and amount. A
 unique pair with different amounts shows the signed payment-minus-invoice
-difference. The API returns cent values as decimal strings to preserve precision.
-The step uses no connections and sends no outbound requests. Use the workflow's
-financial data class for live financial records so run payloads are sealed.
+difference. The report displays keys in quotes so leading and trailing spaces
+are visible. The API returns cent values as decimal strings to preserve precision.
+The step uses no connections and sends no outbound requests.
 
 ## Historical runs (TRIG-002)
 
