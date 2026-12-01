@@ -41,6 +41,7 @@ import { accessView, accountView, dataView, restoreSummary } from './settings'
 import { appliedView, importView, previewView, refusalView } from './move-in-view'
 import { erasurePanels, subjectPreview } from './erasure-view'
 import { applyReviewed, DoorRefusal, undoPlan, uploadAndPlan } from './move-in'
+import { workatoUpload } from './workato-move-in'
 import { connectionsView } from './connections'
 import { providerConsentView } from './provider-consent'
 import { dataFlowsPanel } from './data-flows'
@@ -71,9 +72,9 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
   try {
     actor = await authorize(request,env)
     if (actor.kind==='agent'||actor.kind==='trigger') return document('Use the API','<p>Machine credentials use the documented JSON API.</p>',undefined,403)
-    const call = async (path:string,input?:unknown) => {
+    const call = async (path:string,input?:unknown,importSource='n8n') => {
       const headers = new Headers(request.headers); headers.delete('content-length'); headers.set('content-type','application/json')
-      if (path.startsWith('/api/operator/import/')) headers.set('X-Import-Source','n8n')
+      if (path.startsWith('/api/operator/import/')) headers.set('X-Import-Source',importSource)
       const forwarded = new Request(url.origin+path,{method:input===undefined?'GET':'POST',headers,...(input===undefined?{}:{body:JSON.stringify(input)})})
       return (path.startsWith('/auth/') ? await authResponse(forwarded,env) : await productApi(forwarded,env,true))!
     }
@@ -113,6 +114,17 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         const response = await call('/auth/signout',{}), cookie = response.headers.get('set-cookie')
         if(!response.ok) return page('Sign out refused','<p class="notice">Sign out could not be confirmed. Close this browser window to end the session.</p><a href="/app/account">Return to account</a>',{},response.status)
         return new Response(null,{status:303,headers:{location:'/signin','cache-control':'no-store',...(cookie?{'set-cookie':cookie}:{})}})
+      }
+      if (url.pathname === '/app/import/workato/preview') {
+        requireOwner(actor)
+        try {
+          const source = await workatoUpload(request)
+          const plan = await uploadAndPlan((path, input) => call(path, input, 'workato'), source, 'workato-recipes.json')
+          return page('Import preview', previewView(plan, 'workato'))
+        } catch (error) {
+          if (!(error instanceof DoorRefusal)) throw error
+          return page('Import refused', refusalView(error.body), {}, error.status)
+        }
       }
       const form = await formValues(request)
       if (url.pathname === '/app/workflows/create') {
@@ -184,6 +196,15 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
           if (url.pathname === '/app/import/preview') return page('Import preview',previewView(await uploadAndPlan(call,form.source ?? '')))
           if (url.pathname === '/app/import/apply') { const done = await applyReviewed(call,form.planId ?? '',form.reviewedFingerprint ?? ''); return page('Import applied',appliedView(done.report)) }
           if (url.pathname === '/app/import/undo') { await undoPlan(call,form.planId ?? ''); return redirect('/app/import') }
+          if (url.pathname === '/app/import/workato/apply' || url.pathname === '/app/import/workato/undo') {
+            const workatoCall = (path: string, input: unknown) => call(path, input, 'workato')
+            if (url.pathname.endsWith('/undo')) {
+              await undoPlan(workatoCall, form.planId ?? '')
+              return redirect('/app/import')
+            }
+            const done = await applyReviewed(workatoCall, form.planId ?? '', form.reviewedFingerprint ?? '')
+            return page('Import applied', appliedView(done.report, 'workato'))
+          }
           if (url.pathname === '/app/import/settings') { const r = await call('/api/operator/import-settings',{enabled:form.enabled==='true'}); if(!r.ok) throw new DoorRefusal(r.status,await r.json()); return redirect('/app/import') }
         } catch (error) {
           if (!(error instanceof DoorRefusal)) throw error

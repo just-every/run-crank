@@ -1756,7 +1756,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "1def04b766b908dafa0947b005b06e6081ba43c75023efca8dfeb84a15caa2bb",
+      "sha256": "e0df272cda5adab66ce9f713dd51749dab9224a4b01307fc90bdfe4fbdd4302c",
       "executable": false
     },
     "packaging.json": {
@@ -1764,7 +1764,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "4eeaef5c6ef65e1f08b0abea764f047f0a93d0248fbb40b19bfb53dcf6579a34",
+      "sha256": "57602b4eec43220c32b7766cf05ce5ef2f7a553b64a388898cc61cca4815e1b7",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -3628,7 +3628,7 @@
       "executable": false
     },
     "src/crank/import-door.ts": {
-      "sha256": "77761b019a133a2821cb2b8748b9e225b9b6928c332d3a6690e829eb3bca3521",
+      "sha256": "595213e67f0f315b1fff2af3b68eb0239ddac2198cf70abb61dab12854d193f0",
       "executable": false
     },
     "src/crank/import-target.ts": {
@@ -4160,7 +4160,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "c28fd52613186820116519b33fa952f8b28afaba4e71d890f13bdda7b2056c46",
+      "sha256": "aa5f3cf073981656248841c523202b1ad58783aab562f648b5f10893dc982927",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4176,11 +4176,11 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "ff2ca5696f515b5b7072068d2f54eae1e8409f1786a6f7ab80168fe3ca6587d3",
+      "sha256": "e01f68e759dde174c21b0b7f9d6731b553430ac26d253265bc1961469d98f4cd",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
-      "sha256": "83c96a689ab6ef6966c50f0d3b30e2d4803457dbdb3087f6737639cdf9fb0e59",
+      "sha256": "8e4d7a25fb2ded2dd39baa798771506a1d665ad851fca3529c85c404d1658e71",
       "executable": false
     },
     "src/crank/ui/navigation.ts": {
@@ -4251,12 +4251,20 @@
       "sha256": "ea092d7b104d7ee68f6a73950c8d2bf9c1c9d572d8384efe2005b35d08610ddb",
       "executable": false
     },
+    "src/crank/ui/workato-move-in.ts": {
+      "sha256": "0db63eec6709daf3bf92f5eca43165bc08cbb1d299eb3ea1ba7f2d39f4ab466a",
+      "executable": false
+    },
     "src/crank/ui/workflow-data.ts": {
       "sha256": "d2a8b08efb13b21ef71b3afac30e91c05d06ed0c31682aeea56d3502b4c7d6a8",
       "executable": false
     },
     "src/crank/ui/workflow-run.ts": {
       "sha256": "155587b23d5b88ab380d880738e12557947de6a1978c9235d2d312f088ef6487",
+      "executable": false
+    },
+    "src/crank/workato.ts": {
+      "sha256": "3a5858bb6fe0b5d38af979da904b80d308e59753fe6d30f7e5e9383f9d233d74",
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
@@ -7004,7 +7012,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "e75eae391f9e446a850a24c795146d01d7466f639d029d596efcf4db19774552",
+      "sha256": "11a7fdae218957ddd82c438b14a1a69bcfd8b9f47cb33f287cdecc06dbd259ce",
       "executable": false
     },
     "tests/accounting-poll-journey.mjs": {
@@ -7289,6 +7297,10 @@
     },
     "tests/fixtures/main-agent-archive.rer.gz": {
       "sha256": "65d9f72973d37b2b364f6a5180bc72aff3c7fc9a45f5e272d9bca6409fccd8d0",
+      "executable": false
+    },
+    "tests/fixtures/workato/operations.zip": {
+      "sha256": "3b84dbc8586d3647e48323d49dcba7d653f8289460d29abf10c053cc9bd6b1e0",
       "executable": false
     },
     "tests/followups-browser.mjs": {
@@ -7747,6 +7759,10 @@
       "sha256": "0feffcd4e30f28212252fa480cf746b7b62ca3c842272136f61e530b869a4fa1",
       "executable": false
     },
+    "tests/workato-import.test.mjs": {
+      "sha256": "80e39a281965d8ab3ca1520fefd11a983e0d241d6465b833a32795d89d4c3e04",
+      "executable": false
+    },
     "tests/worker.ts": {
       "sha256": "d33636da6188ba6b98235732d7d08ec54555f2c4f45aea1cab1992f4ded859a0",
       "executable": false
@@ -7756,7 +7772,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "db8c4c982277e80556a61eaec0f3cb1bb348dca94f430563c3755604797f81ea",
+      "sha256": "e33c802ebe6612aa12970e10625fa791780c9758b0c803a3a70c8a871460c700",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
