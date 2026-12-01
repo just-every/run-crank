@@ -73,10 +73,10 @@ with `holidays` as YYYY-MM-DD dates, `weekend` as day numbers (0 is Sunday)
 and optional `federal: true`.
 
 Expiry stops the run by default. To route expiry, set `timeout_branch` to a
-named branch in the immediately following Paths step. That branch runs only
-on expiry. Put the approved action in a separate branch gated by the
-approval's `approved` output. The run detail records the deadline and timeout
-outcome. A decision submitted on or after the deadline returns HTTP 409.
+named branch in the immediately following Paths step. On expiry Crank takes
+only that branch and ends the run when it finishes. The run detail records
+the deadline and timeout outcome. A decision submitted on or after the
+deadline returns HTTP 409.
 
 | Method and path | Role | Meaning |
 | --- | --- | --- |

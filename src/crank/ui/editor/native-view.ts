@@ -58,7 +58,7 @@ function deadlineSettings(ctx: NativeContext, step: Step) {
   const calendar = isObject(step.calendar) ? step.calendar : null
   const choice = calendar ? calendar.federal === true ? 'custom_federal' : 'custom' : step.calendar ?? 'us_federal'
   const branches = approvalTimeoutBranches(ctx.graph, step.id)
-  return `<section class="inspector-block native-settings"><h3>Approval deadline</h3><p>Leave business days blank for an open-ended approval. To route expiry, add a named branch to the next Paths step. Place the approved action in a separate branch.</p>${b.form(
+  return `<section class="inspector-block native-settings"><h3>Approval deadline</h3><p>Leave business days blank for an open-ended approval. To route expiry, choose a named branch in the next Paths step. The run ends after that branch.</p>${b.form(
     b.input('business_days', 'Business days', isObject(step.timeout) ? step.timeout.amount : '', 'type="number" min="1" max="366" step="1"') +
     b.input('deadline_timezone', 'Time zone (optional)', step.timezone ?? '', 'placeholder="Use workflow or workspace time zone"') +
     b.select('business_calendar', 'Business calendar', choice, options({us_federal:'US federal holidays and weekends', weekends:'Weekends only', custom:'Custom calendar', custom_federal:'Custom calendar with US federal holidays'})) +

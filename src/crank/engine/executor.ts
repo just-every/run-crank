@@ -141,6 +141,12 @@ class Execution {
     if (record?.status === 'failed' || record?.status === 'uncertain') return { kind: 'failed', error: record.error_json ? JSON.parse(record.error_json) : { category: 'uncertain' } }
     const wait = this.waits.get(path)
     if (record?.status === 'waiting' && wait && !wait.resolved_at) return { kind: 'waiting', approval: wait.kind === 'approval' }
+    // Recover waits written before their step checkpoint by older executors.
+    const orphanedApproval = !record && step.type === 'approval' && wait?.kind === 'approval'
+    if (orphanedApproval && !wait.resolved_at) {
+      await this.save(step, path, 'waiting', { input: JSON.parse(wait.proposal_json ?? '{}') })
+      return { kind: 'waiting', approval: true }
+    }
     let input: Record<string, unknown> = {}
     const ctx: StepContext = {
       wait, env: this.env, run: this.run, scope: this.scope, path, operationKey: record?.operation_key ?? this.replays.get(path)?.operation_key ?? `${this.run.id}:${path}`, now: this.time, zone: this.zone, input, requests: { next: 0 }, retryPolicy: { ...this.retryPolicy, ...(isObject(step.retry_policy) ? step.retry_policy : {}), write_base_delay_ms: isObject(step.retry_policy) ? step.retry_policy.base_delay_ms ?? this.retryPolicy.write_base_delay_ms : this.retryPolicy.write_base_delay_ms },
@@ -158,7 +164,8 @@ class Execution {
     try {
       const replay = record ? undefined : this.replays.get(path)
       this.scope.tables = await mappingTables(this.env, step, { run: this.run })
-      input = record?.input_json ? JSON.parse(record.input_json) : replay?.input_json ? JSON.parse(replay.input_json) : (resolve(step.input ?? {}, this.scope, 0, !!type.inputSchema) ?? {}) as Record<string, unknown>
+      const retainedInput = record?.input_json ?? (orphanedApproval ? wait.proposal_json : replay?.input_json)
+      input = retainedInput ? JSON.parse(retainedInput) : (resolve(step.input ?? {}, this.scope, 0, !!type.inputSchema) ?? {}) as Record<string, unknown>
       if (this.boundedChild) {
         if (new TextEncoder().encode(JSON.stringify(input)).byteLength > 65536) throw new StepError('validation','Subflow: mapped input exceeds 64 KiB')
         if (step.type === 'transform' && step.fn === 'text.replace') {
@@ -181,7 +188,7 @@ class Execution {
         return { kind: 'failed', error: { category: 'uncertain', message: 'Interrupted during a remote write' } }
       }
       let result: StepResult
-      if (record?.status === 'waiting' && wait?.resolved_at && type.resume) {
+      if ((record?.status === 'waiting' || orphanedApproval) && wait?.resolved_at && type.resume) {
         result = await type.resume(step, { ...ctx, wait })
       } else {
         if (type.inputSchema) validateInput(type.inputSchema, input, step.id)
@@ -247,10 +254,12 @@ class Execution {
         if (wait.kind === 'approval') {
           const review = await approvalSpec(this.env, this.run, wait.proposal, wait.reason ?? 'approval step', wait.expiresAt)
           // A workflow deadline is independent of a standing grant's escalation time.
-          wait = { ...review, dueAt: wait.dueAt, expiresAt: review.expiresAt ?? wait.dueAt }
+          wait = { ...review, dueAt: wait.dueAt }
         }
+        // Save the checkpoint before exposing an explicit approval to reviewers.
+        if (step.type === 'approval') await this.save(step, path, 'waiting', { input })
         await insertWait(this.env, this.run, path, wait)
-        await this.save(step, path, 'waiting', { input })
+        if (step.type !== 'approval') await this.save(step, path, 'waiting', { input })
         return { kind: 'waiting', approval: wait.kind === 'approval' }
       }
       case 'stopped':
@@ -319,11 +328,12 @@ class Execution {
       if (outcome.kind !== 'completed' && outcome.kind !== 'stopped') return outcome
       outcomes.push(outcome)
     }
+    if (timeout?.expired) return { kind: 'timeout_completed' }
     return outcomes.every(o => o.kind === 'stopped') ? outcomes[0] : { kind: 'completed' }
   }
 }
 
-const STATUS: Record<Outcome['kind'], string> = { completed: 'succeeded', stopped: 'stopped_by_filter', waiting: 'waiting', paused: 'paused', failed: 'failed', rejected: 'rejected' }
+const STATUS: Record<Outcome['kind'], string> = { completed: 'succeeded', timeout_completed: 'succeeded', stopped: 'stopped_by_filter', waiting: 'waiting', paused: 'paused', failed: 'failed', rejected: 'rejected' }
 
 /** Claims a queued run, walks its version's graph from the checkpoints and settles it. */
 export async function executeRun(env: CrankEnv, runId: string, time = Date.now()): Promise<RunRow | null> {

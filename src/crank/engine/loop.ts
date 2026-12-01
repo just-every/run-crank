@@ -11,7 +11,7 @@ export interface LoopExecution {
   fork(steps: Step[], prefix: string, item: unknown, index: number): Promise<LoopExecution>
   walk(steps: Step[], prefix: string): Promise<ExecutionOutcome>
 }
-interface ItemResult { index: number; status: 'succeeded' | 'failed' | 'stopped' | 'waiting' | 'paused' | 'rejected'; output?: unknown; error?: unknown }
+interface ItemResult { index: number; status: 'succeeded' | 'failed' | 'stopped' | 'waiting' | 'paused' | 'rejected'; timed_out?: true; output?: unknown; error?: unknown }
 
 export function validateLoop(step: Step) {
   if (step.on_error !== undefined) throw new StepError('validation', `Loop ${step.id}: use item_errors to declare item failure behavior`)
@@ -59,6 +59,7 @@ export async function executeLoop(step: Step, path: string, host: LoopExecution)
         if (step.empty_result === 'stop' && items[index].status === 'succeeded' && Array.isArray(items[index].output) && items[index].output.length === 0) { emptyResultAt = index; halted = true }
         if (items[index].status === 'failed' && step.item_errors === 'stop') { outcomes[index] = { kind: 'failed', error: items[index].error }; halted = true }
         if (items[index].status === 'rejected') { outcomes[index] = { kind: 'rejected', reason: 'An item approval was rejected' }; halted = true }
+        if (items[index].timed_out) { outcomes[index] = { kind: 'timeout_completed' }; halted = true }
         continue
       }
       const child = await host.fork(step.steps as Step[], `${itemPath}/`, input.items[index], index)
@@ -68,15 +69,15 @@ export async function executeLoop(step: Step, path: string, host: LoopExecution)
         if (outcome.kind === 'completed') output = resolve(step.result, child.scope) ?? null
         if (encodeSize(output ?? null) > 512 * 1024) throw new StepError('validation', `Loop ${step.id}: item result exceeds its retained byte bound`, { outcome: 'loop result limit' })
       } catch (error) { outcome = { kind: 'failed', error: failure(error) } }
-      const status = outcome.kind === 'completed' ? 'succeeded' : outcome.kind
-      const result: ItemResult = { index, status, ...(outcome.kind === 'completed' ? { output } : {}), ...(outcome.kind === 'failed' ? { error: outcome.error } : {}) }
+      const status = outcome.kind === 'completed' || outcome.kind === 'timeout_completed' ? 'succeeded' : outcome.kind
+      const result: ItemResult = { index, status, ...(outcome.kind === 'completed' ? { output } : {}), ...(outcome.kind === 'timeout_completed' ? { timed_out: true } : {}), ...(outcome.kind === 'failed' ? { error: outcome.error } : {}) }
       items[index] = result; outcomes[index] = outcome
       await host.save(step, itemPath, status === 'paused' ? 'waiting' : status === 'rejected' ? 'stopped' : status, { input: { item: input.items[index] }, output: result, ...(outcome.kind === 'failed' ? { error: outcome.error } : {}) })
       // An empty source back edge never invokes its batch node again. Keep prior
       // checkpoints, stop remaining source items and emit no completion stream.
       if (step.empty_result === 'stop' && outcome.kind === 'completed' && Array.isArray(output) && output.length === 0) { emptyResultAt = index; halted = true }
       // Workers already in flight finish and checkpoint before the run is settled.
-      if (['waiting', 'paused', 'rejected'].includes(outcome.kind) || outcome.kind === 'failed' && step.item_errors === 'stop') halted = true
+      if (['waiting', 'paused', 'rejected', 'timeout_completed'].includes(outcome.kind) || outcome.kind === 'failed' && step.item_errors === 'stop') halted = true
     }
   }
   const workers = await Promise.allSettled(Array.from({ length: Math.min(Number(step.concurrency), input.items.length) }, worker))
@@ -87,6 +88,7 @@ export async function executeLoop(step: Step, path: string, host: LoopExecution)
     ...(emptyResultAt === null ? {} : { empty_result_at: emptyResultAt }) }
   const blocking = outcomes.find(outcome => outcome?.kind === 'failed' && step.item_errors === 'stop')
     ?? outcomes.find(outcome => outcome?.kind === 'rejected')
+    ?? outcomes.find(outcome => outcome?.kind === 'timeout_completed')
     ?? outcomes.find(outcome => outcome?.kind === 'paused')
     ?? (outcomes.some(outcome => outcome?.kind === 'waiting') ? { kind: 'waiting' as const, approval: outcomes.some(outcome => outcome?.kind === 'waiting' && outcome.approval) } : undefined)
   if (encodeSize(output) > 1024 * 1024) {
@@ -95,7 +97,9 @@ export async function executeLoop(step: Step, path: string, host: LoopExecution)
     return { kind: 'failed', error }
   }
   if (blocking) {
-    await host.save(step, path, blocking.kind === 'failed' ? 'failed' : 'running', { input, output, ...(blocking.kind === 'failed' ? { error: blocking.error } : {}) })
+    // A terminal timeout stays reconstructible from its completed item on restart.
+    const status = blocking.kind === 'failed' ? 'failed' : blocking.kind === 'timeout_completed' ? 'stopped' : 'running'
+    await host.save(step, path, status, { input, output, ...(blocking.kind === 'failed' ? { error: blocking.error } : {}) })
     return blocking
   }
   await host.save(step, path, 'succeeded', { input, output })

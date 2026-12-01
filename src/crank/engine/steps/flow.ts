@@ -1,6 +1,6 @@
 import { compare, parseDecimal } from '../decimal'
 import { addTime, parseDate, requireUnit, requireZone } from '../dates'
-import { businessCalendar } from '../calendar'
+import { businessCalendar, isCalendarDate } from '../calendar'
 import { StepError } from '../errors'
 import type { StepType } from '../types'
 import { isObject } from '../values'
@@ -92,7 +92,16 @@ export const approval: StepType = {
       if (!isObject(timeout) || timeout.unit !== 'business_days' || !Number.isSafeInteger(timeout.amount) || Number(timeout.amount) < 1 || Number(timeout.amount) > 366)
         throw new StepError('validation', `Approval ${step.id}: set a deadline of 1 to 366 business days`)
       requireZone(step.timezone)
-      if (new Set(businessCalendar(step.calendar).weekend).size === 7)
+      const calendar = step.calendar
+      if (isObject(calendar)) {
+        if (calendar.holidays !== undefined && (!Array.isArray(calendar.holidays) || !calendar.holidays.every(isCalendarDate)))
+          throw new StepError('validation', `Approval ${step.id}: calendar holidays must be valid YYYY-MM-DD dates`)
+        if (calendar.weekend !== undefined && !Array.isArray(calendar.weekend))
+          throw new StepError('validation', `Approval ${step.id}: calendar weekend must be a list of day numbers`)
+        if (calendar.federal !== undefined && typeof calendar.federal !== 'boolean')
+          throw new StepError('validation', `Approval ${step.id}: set federal holidays to true or false`)
+      }
+      if (new Set(businessCalendar(calendar).weekend).size === 7)
         throw new StepError('validation', `Approval ${step.id}: the calendar needs a working day`)
     }
     if (step.timeout_branch !== undefined && (!step.timeout || typeof step.timeout_branch !== 'string'))

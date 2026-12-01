@@ -1,4 +1,5 @@
 import { branchesOf, validateGraph, type Graph } from '../../engine/graph'
+import { isCalendarDate } from '../../engine/calendar'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
@@ -19,7 +20,8 @@ interface Location { step: Step; list: Step[]; index: number; path: string }
 export function locations(graph: Graph): Location[] {
   const walk = (list: Step[], prefix = ''): Location[] => list.flatMap((step, index) => [
     { step, list, index, path: prefix + step.id },
-    ...(step.type === 'paths' ? branchesOf(step).flatMap(b => walk(b.steps, prefix + step.id + '/' + b.id + '/')) : []),
+    ...(step.type === 'paths' ? branchesOf(step).flatMap(b => walk(b.steps, prefix + step.id + '/' + b.id + '/')) :
+      step.type === 'loop' ? walk(step.steps as Step[], prefix + step.id + '/items/*/') : []),
   ])
   return walk(graph.steps)
 }
@@ -185,7 +187,7 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
         const weekend = (form.weekend ?? '').split(/[,\s]+/).filter(Boolean)
         if (weekend.some(day => !/^[0-6]$/.test(day))) return fail('weekend', 'Enter weekend days as numbers from 0 (Sunday) to 6 (Saturday).')
         if (new Set(weekend).size === 7) return fail('weekend', 'Leave at least one working day.')
-        if (holidays.some(day => !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day))
+        if (!holidays.every(isCalendarDate))
           return fail('holidays', 'Enter holiday dates as YYYY-MM-DD, separated by commas.')
         step.calendar = {holidays, weekend: weekend.map(Number), federal: calendar === 'custom_federal'}
       } else step.calendar = calendar
