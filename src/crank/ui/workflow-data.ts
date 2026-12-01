@@ -4,6 +4,14 @@ import type { RunDetail, Version } from './editor/model'
 
 type Read = (path: string) => Promise<any>
 
+export function workflowSamples(read: Read, id: string, actor: Parameters<typeof canReadPayload>[0]) {
+  return canReadPayload(actor, id) ? read(`/api/crank/workflows/${encodeURIComponent(id)}/samples`) : {samples: [], warnings: []}
+}
+
+export function manualSampleInput(sampleData?: {samples?: {selected: boolean; step_path: string; payload?: {input?: unknown}}[]}) {
+  return sampleData?.samples?.find(sample => sample.selected && sample.step_path === 'trigger')?.payload?.input
+}
+
 /** Everything the Flow editor reads, through the same API an agent uses. */
 export async function workflowData(read: Read, id: string, params: URLSearchParams, actor: any) {
   const base = `/api/crank/workflows/${encodeURIComponent(id)}`
@@ -25,8 +33,7 @@ export async function workflowData(read: Read, id: string, params: URLSearchPara
   const runs: RunDetail[] = await Promise.all(list.runs.map((r: any) => read(`/api/crank/workflow-runs/${encodeURIComponent(r.id)}`)))
   const graphs = new Map<string, Graph>()
   await Promise.all([...new Set(runs.map(r => r.version_id))].map(async versionId => { const n = numberOf.get(versionId); if (n) graphs.set(versionId, (await version(n)).graph) }))
-  const payload = canReadPayload(actor, id)
-  const sampleData = payload ? await read(`${base}/samples`) : { samples: [], warnings: [] }
+  const sampleData = await workflowSamples(read, id, actor)
   return { workflow, current, previous, graphs, runs, connections, today, actor, params, triggerState, sampleData }
 }
 

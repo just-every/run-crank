@@ -26,9 +26,9 @@ Remaining gap: Other connector schemas, live field discovery and refresh, and al
 
 Status: done.
 
-Workflows paginate source datasets, iterate records with bounded concurrency, aggregate results and merge streams by explicit keys and join policy. Per-item success and failure remain inspectable; resumption preserves completed items and does not repeat their effects. Ordering and empty-input behavior are declared. **Acceptance evidence:** Run a paginated order batch through a loop and two branches, join by order ID, interrupt after some invoices are created and resume; inspect unmatched records and confirm each completed order retains one invoice.
+Workflows paginate source datasets, iterate records with bounded concurrency, aggregate results and merge streams by explicit keys and join policy. Per-item success and failure remain inspectable; resumption preserves completed items and does not repeat their effects. Ordering and empty-input behavior are declared. In the manual workflow editor, builders choose a list from a retained trigger sample, add steps under Each item, and pick what each item returns. Later steps can map the successful results in input order. The builder chooses whether an empty list returns empty results or fails the run. **Acceptance evidence:** Run a paginated order batch through a loop and two branches, join by order ID, interrupt after some invoices are created and resume; inspect unmatched records and confirm each completed order retains one invoice.
 
-Current evidence: `src/crank/engine/loop.ts`; `src/crank/engine/graph.ts`; `src/crank/engine/executor.ts`; `src/crank/engine/steps/join.ts`; `src/crank/connectors/pagination.ts`; `tests/batch.test.mjs`; `tests/pagination.test.mjs` (WORK-003)
+Current evidence: `src/crank/engine/loop.ts`; `src/crank/engine/graph.ts`; `src/crank/engine/executor.ts`; `src/crank/engine/steps/join.ts`; `src/crank/connectors/pagination.ts`; `tests/batch.test.mjs`; `tests/pagination.test.mjs` (WORK-003); `tests/editor-browser.mjs` (visual sample list selection, per-item mapping, ordered published results and both empty-list policies)
 
 Remaining gap: None.
 

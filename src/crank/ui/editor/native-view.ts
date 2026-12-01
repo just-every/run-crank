@@ -2,10 +2,10 @@ import { esc, hidden } from '../document'
 import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
-import { destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
+import { destinations, EDIT_OPERATORS, LOOP_EMPTY, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, triggerFields, type NamedField } from './native'
 
 export interface EditFeedback { form: Record<string,string>; field: string; message: string }
-export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback }
+export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback; sample?: unknown }
 type Values = Record<string, unknown>
 let serial = 0
 function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
@@ -26,22 +26,32 @@ function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
   return {input,select,form}
 }
 const options = (items: Record<string,string>) => Object.entries(items).map(([value,label])=>({value,label}))
+function fieldOptions(fields: NamedField[], placeholder: string, current?: string | null) {
+  return [{value:'',label:placeholder},...fields.map(f=>({value:f.ref,label:f.label+' · '+f.kind})),
+    ...(current && !fields.some(f=>f.ref===current) ? [{value:current,label:'Saved field · '+current}] : [])]
+}
 function valueControls(b: ReturnType<typeof builder>, value: unknown, fields: NamedField[]) {
   const ref=reference(value), literal=isObject(value) && '$literal' in value?value.$literal:value
   const type=ref?'field':literal===null?'null':typeof literal==='number'?'number':typeof literal==='boolean'?'boolean':'text'
   return b.select('value_kind','Value type',type,options({text:'Text',number:'Number',boolean:'Boolean',null:'Null',field:'Named field'}))+
     b.input('value','Literal value',ref?'':literal===null?'':String(literal??''),'maxlength="4000"')+
-    b.select('reference','Named source field',ref??'',[{value:'',label:'Choose an earlier field'},...fields.map(f=>({value:f.ref,label:f.label+' · '+f.kind}))])
+    b.select('reference','Named source field',ref??'',fieldOptions(fields,'Choose an earlier field',ref))
 }
 export function addStepPanel(ctx: NativeContext) {
   if(!nativeGraph(ctx.graph))return ''
   const b=builder(ctx,'add'), selected=ctx.feedback?.form.operation==='add'
+  const lists = triggerFields(ctx.sample).filter(field => field.kind === 'list')
+  const loopControls = `<div class="native-loop-options">${lists.length ? '' : `<p><a href="/app/workflows/${esc(ctx.workflowId)}?step=trigger&amp;tab=test">Save a trigger sample</a> with a list to create a loop.</p>`}
+    ${b.select('list','List from trigger sample','',fieldOptions(lists,'Choose a list'))}
+    ${b.select('empty','When the list is empty','allow',options(LOOP_EMPTY))}
+    <p>The loop starts with a Map item step. Add more steps under Each item.</p></div>`
+  const connections = destinations(ctx.graph)
   return `<details class="panel native-add"${selected?' open':''}><summary>Add step</summary><p>Choose a connection by step or route name. Changes stay in the draft.</p>${b.form(
     b.select('type','Step type','map',options(NATIVE_TYPES))+
-    b.select('after','Connect after',destinations(ctx.graph).at(-1)!.value,destinations(ctx.graph)), 'Add step')}</details>`
+    b.select('after','Connect after',connections.at(-1)!.value,connections)+loopControls, 'Add step')}</details>`
 }
 function conditionControls(ctx: NativeContext, step: Step, holder: any, branch?: string) {
-  const fields=namedFields(ctx.graph,step.id), identity={step:step.id,...(branch?{branch}:{})}
+  const fields=namedFields(ctx.graph,step.id,ctx.sample), identity={step:step.id,...(branch?{branch}:{})}
   const groups=holder.when as any[][]
   return groups.map((group,g)=>`<fieldset class="native-rules"><legend>${g?'OR group '+(g+1):'When'}</legend>${group.map((rule,r)=>{
     const b=builder(ctx,'rule',{...identity,group:g,rule:r}), remove=builder(ctx,'remove-rule',{...identity,group:g,rule:r})
@@ -55,11 +65,19 @@ function conditionControls(ctx: NativeContext, step: Step, holder: any, branch?:
 }
 export function nativeSettings(ctx: NativeContext, step: Step | null) {
   if(!step || !nativeGraph(ctx.graph))return ''
-  const fields=namedFields(ctx.graph,step.id), b=builder(ctx,'save-step',{step:step.id})
+  const fields=namedFields(ctx.graph,step.id,ctx.sample), b=builder(ctx,'save-step',{step:step.id})
   let body=b.input('name','Step name',step.name??NATIVE_TYPES[step.type as keyof typeof NATIVE_TYPES],'maxlength="80" required')
   if(step.type==='delay')body+=b.input('amount','Delay amount',(step.input as any)?.amount??0,'type="number" min="0" step="1" required')+b.select('unit','Delay unit',(step.input as any)?.unit??'seconds',options({seconds:'Seconds',minutes:'Minutes',hours:'Hours',days:'Days'}))
   if(step.type==='respond')body+=b.input('status','Response status',(step.input as any)?.status??200,'type="number" min="200" max="599" required')+valueControls(b,(step.input as any)?.body,fields)
   if(step.type==='paths')body+=b.select('mode','Matching routes',step.mode,options({exclusive:'First matching route',parallel:'All matching routes'}))+b.select('otherwise','Extra route',step.fallback?'fallback':step.always?'always':'none',options({fallback:'Fallback when none match',always:'Always run',none:'No extra route'}))
+  if(step.type==='loop') {
+    const list = reference(isObject(step.input) ? step.input.items : undefined), result = reference(step.result)
+    body+=b.select('list','List to loop over',list,fieldOptions(fields.filter(field => field.kind === 'list'),'Choose a list',list))+
+      b.select('empty','When the list is empty',step.empty,options(LOOP_EMPTY))+
+      b.input('max_items','Maximum items',step.max_items,'type="number" min="1" max="1000" step="1" required')+
+      b.select('result','Result for each item',result,fieldOptions(namedFields(ctx.graph,step.id,ctx.sample,true),'Choose a result',result))+
+      '<p>Later steps can map the successful results as a list in the original input order.</p>'
+  }
   let settings=b.form(body,'Save step')
   if(step.type==='map' && isObject(step.input)) {
     const row=(key:string,value:unknown) => {

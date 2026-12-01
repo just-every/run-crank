@@ -162,13 +162,13 @@ try {
   await page.mouse.move(0,0);await search.focus();await expect(tooltip).toBeVisible({timeout:100});
   await expectHoverTooltip(page,search,tooltip);
   // Quote only the account-free native work; publishing remains an explicit UI action.
-  async function quoteNativeWork() {
+  async function quoteNativeWork(workflowBase=base) {
     const details=page.locator('details').filter({has:page.locator('input[name="path"][value$="/estimate"]')}).first();await open(details);
     for(const kind of ['orchestration','connectors','models','executors']) {
       await details.locator('[name="estimate_'+kind+'_usd_per_run"]').fill('0');
       await details.locator('[name="estimate_'+kind+'_assumption"]').fill('Native local processing; no provider work');
     }
-    await details.getByRole('button',{name:'Save owner estimate',exact:true}).click();await page.waitForURL(base);
+    await details.getByRole('button',{name:'Save owner estimate',exact:true}).click();await page.waitForURL(workflowBase);
   }
   await quoteNativeWork();
   await page.reload();await page.getByRole('button',{name:'Publish',exact:true}).focus();await page.getByRole('button',{name:'Publish',exact:true}).press('Enter');
@@ -215,4 +215,91 @@ try {
   await searchForm.getByRole('button',{name:'Find workflows',exact:true}).click();
   await expect(page.locator('.list-row[href*="/app/workflows/"]')).toHaveCount(0);
   console.log('Native visual editor PASS: no-code construction, typed named mappings, field errors, stable graph, stale and revoked saves, deliberate publication, both exact branch outputs; proof at 1440 and 390.');
+
+  // Build a loop in its own workflow, using a retained trigger sample for the list and item fields.
+  await create.getByLabel('Workflow name',{exact:true}).fill('Order line loop');
+  await create.getByRole('button',{name:'Create manual workflow',exact:true}).click();
+  await page.waitForURL(/\/app\/workflows\/[^/?]+\?step=trigger$/);
+  const loopBase=new URL(page.url()).origin+new URL(page.url()).pathname, loopWorkflow=loopBase.split('/').at(-1);
+  const addPanel=page.locator('.native-add');
+  await open(addPanel);
+  await addPanel.getByLabel('Step type',{exact:true}).selectOption({label:'Loop'});
+  await addPanel.getByRole('link',{name:'Save a trigger sample'}).click();
+  const items=[{sku:'Z-17',quantity:2},{sku:'A-42',quantity:1}];
+  await page.getByLabel('Sample JSON',{exact:true}).fill(JSON.stringify({input:{batch:{lines:items,note:'synthetic'}}}));
+  await page.getByRole('button',{name:'Save sample',exact:true}).click();
+  await expect(page.getByText('Selected: manual sample',{exact:true})).toBeVisible();
+  await open(addPanel);
+  await addPanel.getByLabel('Step type',{exact:true}).selectOption({label:'Loop'});
+  const list=addPanel.getByLabel('List from trigger sample',{exact:true});
+  await expect(list.locator('option')).toHaveText(['Choose a list','Trigger sample · batch · lines · list']);
+  await list.selectOption({label:'Trigger sample · batch · lines · list'});
+  await addPanel.getByLabel('When the list is empty',{exact:true}).selectOption({label:'Continue with empty results'});
+  await submit(addPanel,'Add step');
+  await nameStep('Process order lines');
+  await add('Map fields','After Map item');
+  await nameStep('Select SKU and index');
+  await expect(page.getByRole('region',{name:'Each item',exact:true})).toContainText('Select SKU and index');
+  await field('sku','Named field','','Current item · sku · text');
+  await field('index','Named field','','Current item index (zero-based) · number');
+  await page.locator('.step-card').filter({hasText:'Process order lines'}).click();
+  await nameStep('Process order lines',async f=>{
+    await f.getByLabel('Result for each item',{exact:true}).selectOption({label:'Select SKU and index · mapped output · object'});
+  });
+  await shot('visual-loop-settings');
+  await add('Map fields','After Process order lines');
+  await nameStep('Collect processed lines');
+  const newMapping=currentSettings().locator('details').filter({has:page.locator('summary').filter({hasText:/^Add a field$/})}).first();
+  await open(newMapping);
+  const sources=newMapping.getByLabel('Named source field',{exact:true});
+  await expect(sources.locator('option').filter({hasText:/Current item|Select SKU and index/})).toHaveCount(0);
+  await field('processed','Named field','','Process order lines · ordered results · list');
+  const loopDraft=(await h.get('workflows/'+loopWorkflow)).draft;
+  const [loop,collector]=loopDraft.steps;
+  const child=loop.steps[1];
+  assert.deepEqual(loop.input,{items:{$ref:'trigger.input.batch.lines'}});
+  assert.deepEqual(loop.result,{$ref:'steps.'+child.id});
+  assert.equal((await h.get('workflow-runs?workflow='+loopWorkflow)).runs.length,0);
+
+  async function publishLoop() {
+    await quoteNativeWork(loopBase);
+    await page.getByRole('button',{name:'Publish',exact:true}).click();
+    await page.waitForURL(loopBase);
+    await expect(page.getByRole('button',{name:'Published',exact:true})).toBeDisabled();
+  }
+  async function runLoop(lines) {
+    await page.locator('.run-menu > summary').click();
+    await page.getByLabel('Run input (JSON object)',{exact:true}).fill(JSON.stringify({batch:{lines}}));
+    await page.getByRole('button',{name:'Start run',exact:true}).click();
+    await page.waitForURL(/\/app\/workflow-runs\//);
+    return h.get('workflow-runs/'+new URL(page.url()).pathname.split('/').at(-1));
+  }
+  await publishLoop();
+  const ordered=await runLoop(items);
+  const processed=[{sku:'Z-17',index:0},{sku:'A-42',index:1}];
+  assert.equal(ordered.status,'succeeded');
+  assert.deepEqual(ordered.steps.find(s=>s.path===loop.id).output.results,processed);
+  assert.deepEqual(ordered.steps.find(s=>s.path===collector.id).output,{processed});
+  assert.deepEqual([0,1].map(i=>ordered.steps.find(s=>s.path===loop.id+'/items/'+i+'/'+child.id).output),processed);
+  const collected=page.locator('.timeline-item').filter({hasText:'Collect processed lines'}).first();
+  await collected.getByText('Input and output',{exact:true}).click();
+  await expect(collected).toContainText('Z-17');
+  await expect(collected).toContainText('A-42');
+  await page.goto(loopBase);
+  const allowed=await runLoop([]);
+  assert.equal(allowed.status,'succeeded');
+  assert.deepEqual(allowed.steps.find(s=>s.path===loop.id).output,{items:[],results:[],total:0});
+  assert.deepEqual(allowed.steps.find(s=>s.path===collector.id).output,{processed:[]});
+  assert.equal(allowed.steps.filter(s=>s.path.startsWith(loop.id+'/items/')).length,0);
+  await page.goto(loopBase+'?step='+loop.id);
+  await nameStep('Process order lines',async f=>{
+    await f.getByLabel('When the list is empty',{exact:true}).selectOption({label:'Fail the run'});
+  });
+  await publishLoop();
+  const refused=await runLoop([]);
+  assert.equal(refused.status,'failed');
+  assert.equal(refused.steps.find(s=>s.path===loop.id).error.outcome,'empty loop input');
+  assert.equal(refused.steps.some(s=>s.path===collector.id || s.path.startsWith(loop.id+'/items/')),false);
+  await expect(page.locator('main')).toContainText('input is empty');
+  console.log('Visual loop PASS: saved list selection, per-item mapping, ordered published results, empty-list continuation and refusal.');
 } finally {await browser?.close();await runtime.close()}

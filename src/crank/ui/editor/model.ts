@@ -52,7 +52,7 @@ export function appOf(node: Node, connections: Connection[]): { title: string; t
     const tile = /sheets\.googleapis\.com/.test(url) ? 'sheets' : domains.some(d => /intuit\.com$/.test(d)) ? 'quickbooks' : c.app === 'hubspot' ? 'hubspot' : c.app === 'google' ? 'google' : 'tool'
     return { title: c.label, tile, glyph: tile === 'sheets' ? 'sheet' : tile === 'quickbooks' ? 'invoice' : 'http' }
   }
-  const glyph = ({ filter: 'filter', paths: 'paths', approval: 'approval', delay: 'delay', wait_for_callback: 'delay', transform: 'transform', map: 'transform', 'file.fetch': 'file', respond: 'respond', http: 'http' } as Record<string, string>)[step.type] ?? 'http'
+  const glyph = ({ filter: 'filter', paths: 'paths', loop: 'loop', approval: 'approval', delay: 'delay', wait_for_callback: 'delay', transform: 'transform', map: 'transform', 'file.fetch': 'file', respond: 'respond', http: 'http' } as Record<string, string>)[step.type] ?? 'http'
   return { title: STEPS[step.type] ?? titleCase(step.type), tile: 'tool', glyph }
 }
 

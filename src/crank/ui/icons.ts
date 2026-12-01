@@ -10,6 +10,7 @@ const PATHS: Record<string, string> = {
   account: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/>',
   filter: '<path d="M3.5 5h17l-6.5 7.8v5.7l-4 2v-7.7Z"/>',
   paths: '<circle cx="6" cy="5" r="2.2"/><circle cx="18" cy="5" r="2.2"/><circle cx="12" cy="19" r="2.2"/><path d="M6 7.2v2.3a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7.2M12 12.5v4.3"/>',
+  loop: '<path d="M4 10V8a3 3 0 0 1 3-3h12m-3-3 3 3-3 3M20 14v2a3 3 0 0 1-3 3H5m3 3-3-3 3-3"/>',
   approval: '<circle cx="12" cy="7.5" r="3.8"/><path d="M4.5 20.5c.7-4.2 3.6-6.4 7.5-6.4s6.8 2.2 7.5 6.4"/>',
   delay: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
   http: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/>',

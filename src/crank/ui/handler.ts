@@ -46,7 +46,7 @@ import { providerConsentView } from './provider-consent'
 import { dataFlowsPanel } from './data-flows'
 import { approvalsView, workflowRunView } from './workflow-run'
 import { editorView } from './editor'
-import { runGraphs, workflowData } from './workflow-data'
+import { manualSampleInput, runGraphs, workflowData, workflowSamples } from './workflow-data'
 import { skillsView, skillView } from './skills'
 import { recurringApi } from '../agents/recurring-api'
 import { recurringPanel, recurringTaskView } from './recurring'
@@ -126,7 +126,8 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         const workflowId=decodeURIComponent(nativeEdit[1]), workflow=await read('/api/crank/workflows/'+encodeURIComponent(workflowId))
         if(form.draft_digest!==workflow.draft_digest)return page('Draft changed',`<p class="notice">The draft changed. Reload it before saving; your changes were not applied.</p><a href="/app/workflows/${esc(workflowId)}">Reload draft</a>`,{},409)
         try {
-          const edited=editNative(workflow.draft,form)
+          const sample = await workflowSamples(read,workflowId,actor)
+          const edited=editNative(workflow.draft,form,manualSampleInput(sample))
           const response=await call('/api/crank/workflows/'+encodeURIComponent(workflowId)+'/draft',{graph:edited.graph,draft_digest:form.draft_digest}), result:any=await response.json()
           if(!response.ok)return page('Save refused',`<p class="notice">${esc(result.error)}</p><a href="/app/workflows/${esc(workflowId)}">Reload draft</a>`,{},response.status)
           return redirect('/app/workflows/'+encodeURIComponent(workflowId)+'?step='+encodeURIComponent(edited.selected))

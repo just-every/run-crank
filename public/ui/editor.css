@@ -245,6 +245,8 @@
 .native-form [aria-invalid] { border-color: #a52a3f; }
 .inspector-head > div { min-width: 0; overflow-wrap: anywhere; }
 .native-add .native-form { grid-template-columns: minmax(0, 1fr); max-width: 480px; }
+.native-loop-options { display: none; }
+.native-add .native-form:has([name="type"] option[value="loop"]:checked) .native-loop-options { display: grid; gap: 6px; }
 .branch-label { max-width: 180px; overflow-wrap: anywhere; }
 .step-lineage { font-size: 13px; color: var(--body); overflow-wrap: anywhere; }
 .editor-main > .panel :is(p, li) { overflow-wrap: anywhere; }

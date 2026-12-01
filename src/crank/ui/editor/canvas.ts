@@ -14,7 +14,7 @@ export function tile(app: { tile: string; glyph: string }) {
 }
 
 /** `repaired`: steps where a run of an older version failed on a field the live version (`changedIn`) reads under its new name. */
-export interface CanvasContext { graph?: Graph; workflowId: string; connections: Connection[]; runs: RunDetail[]; selected: string; repaired: Set<string>; changedIn: number | null; query: string }
+export interface CanvasContext { graph?: Graph; workflowId: string; connections: Connection[]; runs: RunDetail[]; selected: string; repaired: Set<string>; changedIn: number | null; query: string; sample?: unknown }
 
 function card(node: Node, ctx: CanvasContext) {
   const app = appOf(node, ctx.connections), found = node.trigger ? (ctx.runs[0] ? { run: ctx.runs[0], record: null } : null) : lastRecord(ctx.runs, node.path)
@@ -24,7 +24,7 @@ function card(node: Node, ctx: CanvasContext) {
   const repaired = ctx.repaired.has(node.path) && state === 'succeeded'
   const mark = state === 'succeeded' ? 'check' : state === 'failed' || state === 'uncertain' ? 'warning' : state === 'stopped' || state === 'skipped' ? 'stop' : 'clock'
   const foot = state ? `<span class="step-foot"><span class="state" data-state="${esc(state)}"${repaired ? ` title="A run of an earlier version failed here; version ${ctx.changedIn} reads the renamed field and its runs succeed"` : ''}>${icon(mark, 'icon state-mark')}${esc(repaired ? 'Repaired' : reconciled ? 'Read back' : STEP_STATE[state] ?? state)}</span>${at ? clock(at) : ''}</span>` : '<span class="step-foot"><span class="state">No runs yet</span></span>'
-  const fields = ctx.graph && node.step ? namedFields(ctx.graph,node.step.id) : []
+  const fields = ctx.graph && node.step ? namedFields(ctx.graph,node.step.id,ctx.sample) : []
   const refs = node.step?.input && typeof node.step.input === 'object' ? Object.values(node.step.input).map(reference).filter(Boolean) : []
   const lineage = refs.map(ref=>fields.find(field=>field.ref===ref)?.label).filter(Boolean)
   const href = `/app/workflows/${encodeURIComponent(ctx.workflowId)}?step=${encodeURIComponent(node.path)}${ctx.query}`
