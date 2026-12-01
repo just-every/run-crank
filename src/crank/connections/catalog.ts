@@ -8,11 +8,37 @@ import { SIGNATURE_PRESETS } from '../triggers/signatures'
 import { PROVIDERS } from './oauth'
 
 const SEARCH_OUTCOMES = { outcomes: ['found', 'not found', 'multiple matches', 'truncated'], no_match: ['halt', 'continue'], multi_match: ['first', 'stop', 'all'] }
-export type CatalogOperation = { id: string; name: string; aliases?: string[] } & Record<string, unknown>
+type CatalogOperation = { id: string; name: string; aliases?: string[] } & Record<string, unknown>
 const op = (id: string, name: string, extra: Record<string, unknown> = {}): CatalogOperation => ({ id, name, ...extra })
+
+function appPollTriggers(provider: string, resources: Record<string, string>) {
+  return Object.entries(resources).flatMap(([resource, name]) => {
+    const id = name.replaceAll(' ', '_')
+    const poll = { trigger: 'app_poll', provider, resource, intervals_minutes: POLL_INTERVALS }
+    return [op(`new_${id}`, `New ${name}`, { ...poll, event: 'new' }), op(`updated_${id}`, `Updated ${name}`, { ...poll, event: 'updated' })]
+  })
+}
 
 /** Native apps and built-in tools that exist in this installation, with their exact operations. */
 export const CATALOG = [
+  { app: 'google_sheets', name: 'Google Sheets', clauses: ['CONN-005', 'TRIG-008'], auth: ['Google OAuth'], api_version: 'Sheets API v4', domains: ['sheets.googleapis.com'], scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
+    triggers: appPollTriggers('google_sheets', { rows: 'row' }), searches: [], actions: [], limits: 'One selected range, up to 1,000 data rows', restrictions: ['The range starts at A1 with a header row and a stable, unique key column.'] },
+  { app: 'microsoft_excel', name: 'Microsoft Excel', clauses: ['CONN-005', 'TRIG-008'], auth: ['Microsoft Graph bearer'], api_version: 'Microsoft Graph v1.0', domains: ['graph.microsoft.com'],
+    triggers: appPollTriggers('microsoft_excel', { rows: 'worksheet row', table_rows: 'table row' }), searches: [], actions: [], limits: 'One selected worksheet range or table, up to 1,000 data rows' },
+  { app: 'airtable', name: 'Airtable', clauses: ['CONN-005', 'TRIG-008'], auth: ['Bearer token'], domains: ['api.airtable.com'], pagination: 'cursor', max_pages: 10,
+    triggers: appPollTriggers('airtable', { records: 'record' }), searches: [], actions: [], limits: 'Up to 1,000 records in one table or view' },
+  { app: 'sharepoint', name: 'SharePoint', clauses: ['CONN-005', 'TRIG-008'], auth: ['Microsoft Graph bearer'], api_version: 'Microsoft Graph v1.0', domains: ['graph.microsoft.com'], pagination: 'next link', max_pages: 10,
+    triggers: appPollTriggers('sharepoint', { list_items: 'list item' }), searches: [], actions: [], limits: 'Up to 1,000 items in one selected list' },
+  { app: 'microsoft_outlook', name: 'Microsoft Outlook', clauses: ['CONN-003', 'TRIG-008'], auth: ['Microsoft Graph bearer'], api_version: 'Microsoft Graph v1.0', domains: ['graph.microsoft.com'], pagination: 'next link', max_pages: 10,
+    triggers: appPollTriggers('microsoft_graph', { messages: 'mailbox message' }), searches: [], actions: [], limits: 'Up to 1,000 messages from the connected mailbox' },
+  { app: 'pipedrive', name: 'Pipedrive', clauses: ['CONN-015', 'TRIG-008'], auth: ['Bearer token'], api_version: 'Pipedrive v2', pagination: 'cursor', max_pages: 10,
+    triggers: appPollTriggers('pipedrive', { deals: 'deal' }), searches: [], actions: [], limits: 'Up to 1,000 accessible, nonarchived deals' },
+  { app: 'shopify', name: 'Shopify', clauses: ['CONN-008', 'TRIG-008'], auth: ['Admin API access token'], api_version: 'Admin GraphQL 2026-10', scopes: ['read_orders'], pagination: 'cursor', max_pages: 10,
+    triggers: appPollTriggers('shopify', { orders: 'order' }), searches: [], actions: [], limits: 'Up to 1,000 accessible orders', restrictions: ['Updated orders require selected fields from the supported snapshot. Older orders require read_all_orders access.'] },
+  { app: 'zendesk', name: 'Zendesk', clauses: ['CONN-009', 'TRIG-008'], auth: ['Bearer token', 'Basic authentication'], api_version: 'Zendesk v2', pagination: 'cursor', max_pages: 10,
+    triggers: appPollTriggers('zendesk', { tickets: 'ticket' }), searches: [], actions: [], limits: 'Up to 1,000 accessible tickets' },
+  { app: 'xero', name: 'Xero', clauses: ['CONN-007', 'TRIG-008'], auth: ['Tenant-bound bearer token'], api_version: 'Accounting API 2.0', domains: ['api.xero.com'],
+    triggers: appPollTriggers('xero', { invoices: 'invoice', contacts: 'contact' }), searches: [], actions: [], limits: 'Up to 1,000 records and 2 MiB per complete poll' },
   { app: 'typeform', name: 'Typeform', clauses: ['CONN-012'], auth: ['installation-owned bearer'], domains: ['api.typeform.com'], scopes: ['responses:read'], triggers: [], actions: [], searches: [op('find_response', 'Find one completed response by exact ID', { step: 'typeform.find_response', no_match: ['halt','continue'], read_only: true })], restrictions: ['One fixed selected form and one exact response ID; at most one result', 'Declared text, number, boolean and hidden string values only; no upload URLs or bytes', 'The Responses API can delay recently submitted responses; not found does not establish that a submission never occurred. This lookup does not detect submissions instantly.'] },
   {app:'hubspot',name:'HubSpot',clauses:['CONN-006'],auth:['managed OAuth'],domains:['api.hubapi.com'],triggers:[],actions:[],searches:[op('find_contact','Find contact by exact email',{step:'hubspot.find_contact',...SEARCH_OUTCOMES,sort_fields:['id'],create_if_not_found:false})],scopes:['crm.objects.contacts.read'],restrictions:['Trim and lowercase the whole email for exact equality; no aliases or substring matching','Email and first and last names only; at most 20 pages of 100 contacts and 1 MiB projected scan','Incomplete scans cannot establish absence or first match','Current selected-connection consent and per-connection admission; provider account identity is unverified']},
   { app: 'gmail', name: 'Gmail', clauses: ['CONN-003'], auth: ['managed Google OAuth'], domains: ['gmail.googleapis.com'], triggers: [], actions: [], searches: [op('search_threads', 'Search thread metadata', { step: 'gmail.search_threads', ...SEARCH_OUTCOMES, sort_fields: ['id', 'latest_internal_date'], create_if_not_found: false })], scopes: ['https://www.googleapis.com/auth/gmail.readonly'], restrictions: ['Selected managed mailbox only; already-consented Gmail read scope', 'Declared metadata headers only; no message bodies or attachment bytes', 'At most 10 pages and 100 threads; incomplete scans never imply absence or first match'] },
@@ -40,14 +66,7 @@ export const CATALOG = [
     request_limit: HTTP_REQUEST_LIMIT, retry_policy: { read_attempts: RETRY_POLICY.read_attempts, write_attempts: 1, elapsed_ms: RETRY_POLICY.elapsed_ms, base_delay_ms: RETRY_POLICY.base_delay_ms, jitter_ms: RETRY_POLICY.jitter_ms },
     scopes: ['chat:write', 'chat:write.customize', 'im:write', 'users:read', 'users:read.email', 'channels:read', 'groups:read', 'channels:history', 'channels:manage', 'reactions:write'],
     triggers: [op('new_message', 'New message posted to a channel', { trigger: 'slack_event', event: 'message' }), op('new_mention', 'New mention of a chosen user', { trigger: 'slack_event', event: 'mention' }), op('app_mention', 'New mention of the connection', { trigger: 'slack_event', event: 'app_mention' }), op('new_reaction', 'New reaction added', { trigger: 'slack_event', event: 'reaction_added' })],
-    actions: [
-      op('send_channel_message', 'Send channel message', {
-        step: 'slack.send_channel_message', aliases: ['Post a message to a channel'],
-        scopes: ['chat:write'],
-        restrictions: ['Channel names require channels:read or groups:read for the selected channel. Email mentions require users:read.email, and a custom name or icon needs chat:write.customize.'],
-      }),
-      ...['send_direct_message', 'reply_in_thread', 'update_message', 'delete_message', 'add_reaction'].map(name => op(name, name.replace(/_/g, ' '), { step: 'slack.' + name })),
-    ],
+    actions: ['send_channel_message', 'send_direct_message', 'reply_in_thread', 'update_message', 'delete_message', 'add_reaction'].map(name => op(name, name.replace(/_/g, ' '), { step: 'slack.' + name })),
     searches: ['find_user_by_email', 'find_user_by_name', 'find_channel_by_name', 'find_message'].map(name => op(name, name.replace(/_/g, ' '), { step: 'slack.' + name, ...SEARCH_OUTCOMES, create_if_not_found: name === 'find_channel_by_name' })),
     pagination: 'cursor', limits: 'Slack tier rate limits; Retry-After honored', restrictions: ['Messages from bots never start Slack triggers', 'Custom name and icon need chat:write.customize'], needs_account: true },
 ]
@@ -77,6 +96,16 @@ export const CATALOG_QUERY_LIMIT = 160
 const operationKinds = ['triggers', 'searches', 'actions'] as const
 type CatalogEntry = { app: string; name: string } & Partial<Record<typeof operationKinds[number], CatalogOperation[]>>
 
+// Workflow samples hash the native catalog. Add display metadata only to search results.
+const operationListings: Record<string, Partial<CatalogOperation>> = {
+  'slack.send_channel_message': {
+    name: 'Send channel message',
+    aliases: ['Post a message to a channel'],
+    scopes: ['chat:write'],
+    restrictions: ['Channel names require channels:read or groups:read for the selected channel. Email mentions require users:read.email, and a custom name or icon needs chat:write.customize.'],
+  },
+}
+
 const words = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? []
 
 export function searchCatalog(query: string) {
@@ -86,20 +115,22 @@ export function searchCatalog(query: string) {
     const candidates = words(fields.join(' '))
     return terms.every(term => candidates.some(word => word.startsWith(term)))
   }
-  const result = (entry: CatalogEntry, aliases: string[] = []) => {
-    const appNames = [entry.app, entry.name, ...aliases]
+  const result = (entry: CatalogEntry, planned?: typeof PLANNED[string]) => {
+    const appNames = [entry.app, entry.name, planned?.name ?? '']
     const appMatches = matches(appNames)
+    const findOperations = (items: CatalogOperation[] = []) => items.filter(operation =>
+      appMatches || matches([...appNames, operation.id, operation.name, String(operation.step ?? ''), ...(operation.aliases ?? [])]))
     const operations = operationKinds.map(kind => ({
       kind,
-      items: entry[kind]?.filter(operation =>
-        appMatches || matches([...appNames, operation.id, operation.name, String(operation.step ?? ''), ...(operation.aliases ?? [])])) ?? [],
+      items: findOperations(entry[kind]?.map(operation => ({ ...operation, ...operationListings[String(operation.step ?? '')] }))),
     })).filter(group => group.items.length)
-    return { operations, matches: appMatches || operations.length > 0 }
+    const unavailableActions = findOperations(planned?.actions?.filter(action => !entry.actions?.some(shipped => shipped.id === action.id)))
+    return { operations, unavailableActions, matches: appMatches || operations.length > 0 || unavailableActions.length > 0 }
   }
-  const shipped = CATALOG.map(entry => ({ entry, ...result(entry, PLANNED[entry.app] ? [PLANNED[entry.app].name] : []) }))
+  const shipped = CATALOG.map(entry => ({ entry, ...result(entry, PLANNED[entry.app]) }))
     .filter(item => item.matches).sort((a, b) => a.entry.name.localeCompare(b.entry.name))
   const unavailable = Object.entries(PLANNED).filter(([app]) => !CATALOG.some(entry => entry.app === app))
-    .map(([app, planned]) => ({ entry: { app, ...planned }, ...result({ app, ...planned }) }))
+    .map(([app, planned]) => ({ entry: { app, name: planned.name }, ...result({ app, name: planned.name }, planned) }))
     .filter(item => item.matches).sort((a, b) => a.entry.name.localeCompare(b.entry.name))
   return { shipped, unavailable }
 }

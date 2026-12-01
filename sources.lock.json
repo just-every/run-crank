@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "76c5983878298793ba5de9c4ef3f39b45a08f6c1299f77520bbb1950b47b8ac7",
+      "sha256": "8e31c35d673305b699a02740b2ec6ed10f6fa03b5d8fb60f83a992e1794d1ab7",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "91bf1d2fdec3b96a914719b4a51aa6b1e84ae529bd86ffba02186042ce0f5082",
+      "sha256": "8195360cc68529001cfb260fcf3dad55dbd28172a45de2ddba0f2a1f7ea4ecf8",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "dfa34d3c4d93ab28a841b592c2299776af928c16b5eb0c491aa0e5cdac47e654",
+      "sha256": "ea38333041848271673faf1da7012fdd6ad38682bfd73608713f03139bdf0dc9",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -3192,7 +3192,7 @@
       "executable": false
     },
     "src/crank/connections/catalog.ts": {
-      "sha256": "0b84bdb95d555d49aa68b4bf3e06e976aeb40d07d949b5f6bc64ded3aba0a880",
+      "sha256": "8995f0a1840669724c5d1528802fb69ebf47d928ca3a57c16da551230b5bf176",
       "executable": false
     },
     "src/crank/connections/oauth.ts": {
@@ -4068,7 +4068,7 @@
       "executable": false
     },
     "src/crank/ui/connections.ts": {
-      "sha256": "b71617a36823d2ab3aa3a7bb6772a1d9e5cbfd8beac340b5d5701a64f4ff07a3",
+      "sha256": "dbfafa0f07cf5b91f25d9755c0e73b1e3249b1efabdd7281af3993f8933841e6",
       "executable": false
     },
     "src/crank/ui/custom-connectors.ts": {
@@ -7128,11 +7128,11 @@
       "executable": false
     },
     "tests/connections.test.mjs": {
-      "sha256": "8da162df92d4ba85ce68238aa642a7f4abca445d37a201b581ed866e22eb09b2",
+      "sha256": "68dd1ecdadf2d60057802231c2cbf5de5caa1cd24267056f064aa640dfa7e7e7",
       "executable": false
     },
     "tests/connector-catalog-browser.mjs": {
-      "sha256": "347a45b1d583c49765605d58f9612138bad3dc54fe26da6e491d410f8beae09a",
+      "sha256": "fb451cdb9fd207568aa32de5c82ab5fa2d809ca289c2368ab94f0db6827df544",
       "executable": false
     },
     "tests/crank.test.mjs": {

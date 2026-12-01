@@ -50,21 +50,23 @@ export function connectorCatalogView(rawQuery: string | null, canManage: boolean
       <button class="btn btn-secondary">Search</button>
       ${query ? '<a href="/app/connections#connector-catalog">Clear search</a>' : ''}
     </form></div>
-    ${shipped.length ? `<ul class="list">${shipped.map(({ entry, operations }) => `
+    ${shipped.length ? `<ul class="list">${shipped.map(({ entry, operations, unavailableActions }) => `
       <li class="history-item"><details class="inline-disclosure"${query ? ' open' : ''}>
         <summary>${esc(entry.name)}</summary>
         ${catalogFacts(entry)}
         ${operations.map(({ kind, items }) => `<h4>${GROUP_LABEL[kind]}</h4><ul>${items.map(operation =>
           `<li><strong>${esc(operation.name)}</strong>${catalogFacts(operation)}</li>`).join('')}</ul>`).join('')}
+        ${unavailableActions.length ? `<h4>Unavailable actions</h4><ul>${unavailableActions.map(operation =>
+          `<li>${esc(operation.name)} · ${chip('inactive', 'Unavailable')}</li>`).join('')}</ul><p class="muted">${customPath}</p>` : ''}
       </details></li>`).join('')}</ul>` : ''}
     ${unavailable.length ? `<details class="inline-disclosure"${query ? ' open' : ''}>
-      <summary>Unavailable apps</summary>
-      <p class="muted">These apps have no native connector in this installation. ${customPath}</p>
-      <ul class="list">${unavailable.map(({ entry, operations }) => `
+      <summary>Apps without listed operations</summary>
+      <p class="muted">${customPath}</p>
+      <ul class="list">${unavailable.map(({ entry, unavailableActions }) => `
         <li class="history-item"><h3>${esc(entry.name)}</h3>
-        ${operations.flatMap(({ items }) => items).map(operation => `<p>${esc(operation.name)} · ${chip('inactive', 'Unavailable')}</p>`).join('')}</li>`).join('')}</ul>
+        ${unavailableActions.map(operation => `<p>${esc(operation.name)} · ${chip('inactive', 'Unavailable')}</p>`).join('')}</li>`).join('')}</ul>
     </details>` : ''}
-    ${!shipped.length && !unavailable.length ? '<p>No connectors or operations match your search.</p>' : ''}
+    ${!shipped.length && !unavailable.length ? `<p>No connectors or operations match your search. ${customPath}</p>` : ''}
   </section>`
 }
 
