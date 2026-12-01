@@ -958,9 +958,9 @@ Status: partial.
 
 *Tier:* Agent surface **Requirement.** The seed emits a typed event for every record change and for every approval, review and policy decision. Each event carries a stable id, a type, the record URI, the actor (a person, or an agent acting for a person) and a time. Events never carry secrets or more than the subscriber may read. Agents can read events three ways: `subscriptions / listen`, an `events.list` tool with a cursor, and signed webhooks from Base `integrations` using the same ids. Every channel delivers at least once and filters by access at delivery. **Acceptance.** 1. A subscribed record changed in the UI produces a notification within 10 seconds. 2. `events.list` returns the same event id the webhook carries. 3. Replaying from a cursor returns the same ids in order. 4. After access is revoked, no channel delivers events about that record. 5. A failed webhook is visible and replays without duplicate effects. 6. `approval.pending`, `approval.decided`, `review.flagged` and `policy.adopted` carry the class and decision and nothing the subscriber may not read.
 
-Current evidence: rer 0.2.91 hosted CORE conformance: 1,021/1,021 points (29 Oct 2026); `agent-surface.json`; `tests/agent-door/journey.mjs`; `docs/AGENT-DOOR.md`.
+Current evidence: `agent-surface.json`; `docs/AGENT-DOOR.md`; `tests/agent-door/journey.mjs` proves native publication and run completion, typed events and cursor replay on both MCP routes; `tests/agent-door/recovery-journey.mjs` proves draft-event durability, current team access and foreign company refusal; `tests/platform.test.mjs` proves restart replay, erasure fencing and portable event metadata.
 
-Remaining gap: Undeclared families: events and subscriptions. Feed/listen are typed-refused; no event handoff or cursor claim.
+Remaining gap: The workflow feed covers publications, engine run completions and agent draft saves. Wider record and decision coverage, subscriptions/listen, signed webhook delivery and failed webhook replay remain open.
 
 ## BASE-AGENT-011 — Limits are policy, and Pause stops everything
 

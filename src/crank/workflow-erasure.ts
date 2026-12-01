@@ -43,6 +43,7 @@ export async function eraseWorkflowRun(env: CrankEnv, actor: Actor | null, porta
     entity: 'workflow-run', root: { table: 'crank_wf_runs' },
     edges: [
       { table: 'crank_intake_submissions', from: 'crank_wf_runs', on: { run_id: 'id' } },
+      { table: 'agent_door_events', from: 'crank_wf_runs', where: "json_extract(event,'$.type')='run.completed' AND json_extract(event,'$.run_id')=?", params: ['id'] },
       { table: 'crank_email_receipts', from: 'crank_wf_runs', on: { run_id: 'id' } },
       { table:'crank_digest_entries',from:'crank_wf_runs',on:{source_run_id:'id'} },
       { table:'crank_digest_operations',from:'crank_wf_runs',where:'run_id=? OR instr(result_json,?)>0',params:['id','id'] },

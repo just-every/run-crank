@@ -1,4 +1,5 @@
 import { mappingTables } from '../tables/mapping'
+import { runCompletionEventStatement } from '../agent-door/events'
 import { text as transformText } from './transforms/args'
 import { assertDriftWriteAllowed, recordDriftFailure } from '../agents/drift-step'
 import { draftDriftFromChangelog } from '../agents/drift-draft'
@@ -379,11 +380,17 @@ export async function executeRun(env: CrankEnv, runId: string, time = Date.now()
   // A callback/approval can resolve while another item is still running. Queue
   // only waits whose child checkpoint remains waiting, so old completed waits
   // cannot spin an otherwise parked run.
+  const finishedAt = terminal ? now() : null
   const settle = stmt(env, `UPDATE crank_wf_runs SET status=CASE WHEN ? IN ('waiting','awaiting_approval') AND EXISTS(
     SELECT 1 FROM crank_waits w JOIN crank_wf_steps s ON s.run_id=w.run_id AND s.path=w.path
     WHERE w.run_id=crank_wf_runs.id AND w.resolved_at IS NOT NULL AND s.status='waiting' AND json_extract(s.trace_json,'$.retry_attempt_id') IS NULL AND json_extract(s.trace_json,'$.gateway_task_id') IS NULL
-  ) THEN 'queued' ELSE ? END,finished_at=?,error_json=?,lease_id=NULL,lease_expires_at=NULL WHERE id=? AND lease_id=?`, status, status, terminal ? now() : null, error ? await sealText(await targetFor(env, run.workflow_id), JSON.stringify(error)) : null, runId, lease)
-  if (run.mode === 'production') await env.DB.batch([settle, ...retryOutageStatements(env)])
+  ) THEN 'queued' ELSE ? END,finished_at=?,error_json=?,lease_id=NULL,lease_expires_at=NULL WHERE id=? AND lease_id=?`, status, status, finishedAt, error ? await sealText(await targetFor(env, run.workflow_id), JSON.stringify(error)) : null, runId, lease)
+  const effects = []
+  if (finishedAt) effects.push(runCompletionEventStatement(env, {
+    type: 'run.completed', workflow_id: run.workflow_id, version_id: run.version_id, run_id: run.id, status,
+  }, finishedAt))
+  if (run.mode === 'production') effects.push(...retryOutageStatements(env))
+  if (effects.length) await env.DB.batch([settle, ...effects])
   else await settle.run()
   const settled = (await getWfRun(env, runId))!
   // Page payloads are continuation state, not a second permanent copy of run data.

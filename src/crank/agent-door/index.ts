@@ -7,8 +7,9 @@ import surface from '../../../agent-surface.json'
 import { agentDocumentation, documentationResponse, describeAgentResponse } from './documentation'
 import { crankPrompts } from './prompts'
 import { crankResources } from './resources'
+import { nativeEventVisibility } from './events'
 
-export const capabilities = ['tools', 'policy', 'pause', 'audit', 'idempotency', 'resources', 'prompts'] as const
+export const capabilities = ['tools', 'policy', 'pause', 'audit', 'idempotency', 'resources', 'prompts', 'events'] as const
 
 function installationTrust(env: Bindings): Trust | null {
   const issuer = env.RER_OWNER_CLAIM_ISSUER
@@ -28,6 +29,7 @@ export function crankAgentDoor(bindings: Bindings) {
     db: env.DB, origin: env.AUTH_ORIGIN, trust: installationTrust(env),
     capabilities: [...capabilities], people: peopleAdapter(env),
     tools, prompts: crankPrompts(tools), resources: crankResources(env), currentScopes: principal => currentScopes(env, principal),
+    eventVisibility: (events, principal) => nativeEventVisibility(env, events, principal),
     paths: ['/api/crank/v1/mcp'], limits: surface.documentation.limits,
     localCredentials: request => localCredentials(env, request),
     notTools: [

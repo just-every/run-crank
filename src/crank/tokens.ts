@@ -1,5 +1,5 @@
 import { guardedBatch, requireOwner } from './access'
-import { LOCAL_AGENT_PREFIX, preparationScopes, scopeList } from './agent-door/scope-grants'
+import { LOCAL_AGENT_PREFIX, defaultPreparationScopes, scopeList } from './agent-door/scope-grants'
 import { getFlow } from './flows'
 import { auditStatement, auditStatementWhen } from './ops/audit'
 import { digest, id, now, requireValue, stmt, text, type Actor, type CrankEnv } from './model'
@@ -13,7 +13,7 @@ export async function mintToken(env: CrankEnv, actor: Actor, input: Record<strin
   requireValue(scope !== 'agent' || input.flow_id === undefined || input.flow_id === null, 'Agent scope cannot specify flow_id')
   if (flowId) await getFlow(env, flowId)
   requireValue(scope === 'agent' || input.tool_scopes === undefined, 'Trigger credentials cannot carry tool scopes')
-  const scopes = scope === 'agent' ? scopeList(input.tool_scopes ?? preparationScopes) : []
+  const scopes = scope === 'agent' ? scopeList(input.tool_scopes ?? defaultPreparationScopes) : []
   const bytes = crypto.getRandomValues(new Uint8Array(32))
   const token = 'crk_' + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   const tokenId = id(), label = text(input.label, 'label'), at = now()

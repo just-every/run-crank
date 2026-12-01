@@ -12,6 +12,7 @@ import { isTableSource, tableSourceGuard } from '../triggers/table-source'
 import { workflowScope, connectionScope } from '../team/policy'
 import { publishUsageStatements, readWorkflowEstimate } from '../ops/usage'
 import { guardedBatch, requireOwner, requirePrepare, requirePublish } from '../access'
+import { draftEventStatements, nativeEventStatement } from '../agent-door/events'
 import { getConnection } from '../connections/store'
 import { StepError } from '../engine/errors'
 import { validateGraph, type Graph } from '../engine/graph'
@@ -102,6 +103,7 @@ async function createWorkflowDraft(env: CrankEnv, actor: Actor, input: Record<st
     stmt(env, `INSERT INTO crank_workflows(id,name,description,folder,owner_id,draft_json,draft_updated_at,status,settings_json,created_by,created_at,environment) SELECT ?,?,?,?,?,?,?,'draft',?,?,?,? WHERE ${condition.sql}`,
       workflowId, metadata.name, metadata.description, metadata.folder, actor.id, JSON.stringify(graph), at, JSON.stringify(metadata.settings), actor.id, at, metadata.environment, ...condition.args),
     await savedDraft(env, actor, workflowId, draftId, null, graph, metadata, at, command),
+    ...await draftEventStatements(env, actor, workflowId, at),
     auditStatementWhen(env, condition.sql, condition.args, actor.id, 'workflow.create', 'workflow', workflowId, actor.team ? {team_revision:actor.team.revision} : {}),
     ...freezeCommand(env, command, command?.recovery ? await workflowView({
       id: workflowId, ...metadata, owner: { id: actor.id }, draft: graph, draft_updated_at: at,
@@ -148,6 +150,7 @@ export async function updateDraft(env: CrankEnv, actor: Actor, workflowId: strin
     stmt(env, `UPDATE crank_workflows SET name=?,description=?,folder=?,draft_json=?,draft_updated_at=?,settings_json=? WHERE id=? AND ${condition.sql}`,
       metadata.name, metadata.description, metadata.folder, JSON.stringify(graph), at, JSON.stringify(metadata.settings), workflowId, ...condition.args),
     await savedDraft(env, actor, workflowId, draftId, current.published_version_id, graph, metadata, at, command),
+    ...await draftEventStatements(env, actor, workflowId, at),
     auditStatementWhen(env, condition.sql, condition.args, actor.id, 'workflow.draft', 'workflow', workflowId, { draft_digest: await digest(JSON.stringify(graph)), changed }, current.published_version_id),
     ...(extraAudit?[auditStatementWhen(env,condition.sql,condition.args,actor.id,extraAudit.action,'workflow',workflowId,extraAudit.detail)]:[]),
     ...(draftGuard ? [stmt(env,'DELETE FROM crank_authority_guards WHERE id=?',draftGuard)] : []),
@@ -269,6 +272,8 @@ async function publishVersion(env: CrankEnv, actor: Actor, workflowId: string, i
     stmt(env, 'UPDATE crank_workflow_versions SET retired_at=? WHERE workflow_id=? AND retired_at IS NULL', at, workflowId),
     stmt(env, 'INSERT INTO crank_workflow_versions(id,workflow_id,number,graph_json,graph_digest,declared_json,published_by,published_at,retry_policy_json) VALUES(?,?,?,?,?,?,?,?,?)', versionId, workflowId, number, graphJson, await digest(graphJson), JSON.stringify(authority), actor.id, at, canonical(rollback?.retryPolicy ?? RETRY_POLICY)),
     stmt(env, "UPDATE crank_workflows SET status='published',published_version_id=? WHERE id=?", versionId, workflowId),
+    await nativeEventStatement(env, { type: 'workflow.published', workflow_id: workflowId, version_id: versionId, version_number: number },
+      { kind: 'person', person: { id: actor.id, name: actor.name } }, at),
     stmt(env, 'DELETE FROM crank_polls WHERE workflow_id=?', workflowId),
     stmt(env, 'DELETE FROM crank_schedules WHERE workflow_id=?', workflowId),
     auditStatement(env, actor.id, 'workflow.publish', 'workflow', workflowId, authority, versionId),

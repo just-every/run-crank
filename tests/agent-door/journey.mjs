@@ -23,6 +23,7 @@ const output = answer => { assert.equal(answer.status, 200); assert.ok(!answer.r
 export default async function journey({request, origin, cookie, tool}) {
  await recoveryJourney();
  await documentationJourney({request, origin, cookie});
+ await eventFeedJourney({request, origin, cookie});
  await promptGuards({request, origin, cookie});
  await namedApprovalsJourney();
  const person = async (path, body) => {
@@ -69,6 +70,73 @@ export default async function journey({request, origin, cookie, tool}) {
  }
  assert.equal(output(await tool('crank.workflows.create', args)).id, created.id);
  await narrowingJourney({request,origin,cookie});
+}
+
+export async function eventFeedJourney({request, origin, cookie, restart}) {
+ const api = async (path, body, status, headers = {}) => {
+  const response = await request(origin + '/api/crank/' + path, {
+   method: 'POST', headers: {cookie, origin, 'content-type': 'application/json', ...headers}, body: JSON.stringify(body),
+  });
+  assert.equal(response.status, status, path);
+  return response.json();
+ };
+ const credential = await api('tokens', {label: 'Workflow change feed', scope: 'agent'}, 201);
+ const feed = async (args, path = '/mcp') => {
+  const response = await request(origin + path, {
+   method: 'POST',
+   headers: {authorization: 'Bearer ' + credential.token, 'content-type': 'application/json', 'mcp-protocol-version': '2025-11-25'},
+   body: JSON.stringify({jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: {name: 'crank.events.list', arguments: args}}),
+  });
+  const body = await response.json();
+  return {status: response.status, body, result: body.result};
+ };
+ const graph = {trigger: {type: 'manual'}, steps: [{id: 'shape', type: 'map', input: {value: 'synthetic event output'}}]};
+ const workflow = await api('workflows', {name: 'Workflow change feed fixture', graph}, 201);
+ const path = 'workflows/' + workflow.id;
+ await api(path + '/estimate', {cost: {components: ['orchestration', 'connectors', 'models', 'executors'].map(kind =>
+  ({kind, usd_per_run: '0', assumption: 'The local mapping fixture makes no provider calls'}))}}, 200);
+ const first = await api(path + '/publish', {}, 201);
+ const baseline = output(await feed({limit: 200}));
+ assert.ok(baseline.events.some(event => event.type === 'workflow.published' && event.version_id === first.version.id));
+ const publishHeaders = {'Idempotency-Key': crypto.randomUUID()};
+ const published = await api(path + '/publish', {}, 201, publishHeaders);
+ assert.equal((await api(path + '/publish', {}, 201, publishHeaders)).version.id, published.version.id);
+ const run = await api(path + '/run', {input: {private: 'synthetic event input'}}, 201);
+ assert.equal(run.status, 'succeeded');
+ const args = {after: baseline.cursor, limit: 2};
+ const page = output(await feed(args));
+ const [publication, completion] = page.events;
+ assert.deepEqual(page.events.map(event => event.type), ['workflow.published', 'run.completed']);
+ assert.deepEqual(publication, {id: publication.id, uri: origin + '/api/crank/' + path, actor: publication.actor,
+  at: publication.at, type: 'workflow.published', workflow_id: workflow.id, version_id: published.version.id, version_number: published.version.number});
+ assert.deepEqual(completion, {id: completion.id, uri: origin + '/api/crank/workflow-runs/' + run.id, actor: publication.actor,
+  at: run.finished_at, type: 'run.completed', workflow_id: workflow.id, version_id: published.version.id, run_id: run.id, status: run.status});
+ for (const event of page.events) {
+  assert.match(event.id, /^[0-9a-f-]{36}$/);
+  assert.equal(event.actor.kind, 'person');
+  assert.equal(typeof event.actor.person.id, 'string');
+  assert.equal(typeof event.actor.person.name, 'string');
+  assert.ok(Number.isFinite(Date.parse(event.at)));
+ }
+ assert.notEqual(publication.id, completion.id);
+ assert.equal(page.cursor, completion.id);
+ await restart?.();
+ assert.deepEqual(output(await feed(args, '/api/crank/v1/mcp')), page);
+ const single = output(await feed({...args, limit: 1}));
+ assert.deepEqual(single, {events: [publication], cursor: publication.id});
+ assert.deepEqual(output(await feed({after: single.cursor})), {events: [completion], cursor: completion.id});
+ assert.deepEqual(output(await feed({after: page.cursor})), {events: [], cursor: page.cursor});
+
+ const access = 'agent-access/' + encodeURIComponent(credential.agent_access.agent_id);
+ await api(access, {scopes: ['events:read', 'workflows:read'], revision: 0}, 200);
+ assert.deepEqual(output(await feed(args)), {events: [publication], cursor: publication.id});
+ await api(access, {scopes: ['events:read'], revision: 1}, 200);
+ assert.deepEqual(output(await feed(args)), {events: [], cursor: args.after});
+ await api('tokens/' + credential.id + '/revoke', {}, 200);
+ const revoked = await feed(args);
+ assert.equal(revoked.status, 401);
+ assert.equal(revoked.result?.structuredContent, undefined);
+ return {workflow, publication, completion};
 }
 
 
@@ -138,7 +206,7 @@ export async function documentationJourney({request, origin, cookie, token}) {
   }
  }
  assert.deepEqual(doc.resourceTemplates.map(template=>template.uriTemplate).sort(),[...surface.resources].sort());
- assert.deepEqual(doc.eventTypes,[]);assert.deepEqual(doc.subscriptions,[]);
+ assert.deepEqual(doc.eventTypes,['workflow.published','run.completed','workflow.draft.saved']);assert.deepEqual(doc.subscriptions,[]);
  return {doc,html};
 }
 
@@ -439,18 +507,17 @@ export async function contentionJourney({h: existing, observe = async () => {}} 
   assert.deepEqual(await person('/api/crank/workflows'), nativeWorkflows);
   assert.deepEqual(await person('/api/crank/workflow-runs'), baselineRuns);
   assert.deepEqual(await person('/api/crank/reports/usage'), nativeUsage);
-  const witness = await person('/api/crank/workflows');
-  await h.post('tokens/' + token.id + '/revoke', {});
-  assert.equal((await call('crank.workflows.list', {}, 'synthetic-crank-revoked')).status, 401);
-  assert.deepEqual(await person('/api/crank/workflows'), witness);
   await observe({status: results.every(row => JSON.stringify(row.classes) === JSON.stringify(row.expected)) ? 'pass' : 'fail',
    results, refused: refusedRows.length, admitted: admittedCount, controls: ['success', 'invalid', 'inaccessible', 'unknown', 'classification-refused', 'revoked'],
    restart: 'identical audit and usage readback', nativeEffects: 'only admitted inert drafts', usage: 'only admitted calls'});
   for (const row of results) assert.deepEqual(row.classes, row.expected, 'Contention audit retains exact completed native classification');
   const answers = new Map([...controls, ...batches.flatMap(batch => batch.answers)].map(answer => [answer.trace, answer]));
   const points = [];
+  const surface = JSON.parse(await readFile(new URL('../../agent-surface.json', import.meta.url), 'utf8'));
   await (await import('../../src/modules/agent-door/conformance/audit.mjs')).auditPhase({
-   agentId: rows[0].agent.id, surface: JSON.parse(await readFile(new URL('../../agent-surface.json', import.meta.url), 'utf8')),
+   // This local policy fixture checks the captured contention audit. Hosted
+   // conformance exercises policy adoption and the complete shared event phase.
+   agentId: rows[0].agent.id, surface: {...surface, capabilities: surface.capabilities.filter(capability => capability !== 'events')},
    calls: rows.map(row => { const answer = answers.get(row.trace); assert.ok(answer); return {
     kind: 'tools/call', name: row.tool, decision: answer.decision, code: code(answer), result: answer.result,
     principal: {agent: row.agent, consent: row.consent, sponsor: row.sponsor.id, clientId: row.client_id},
@@ -458,6 +525,14 @@ export async function contentionJourney({h: existing, observe = async () => {}} 
    personJson: person, add: (id, ok, detail) => points.push({id, ok, detail}),
   });
   assert.deepEqual(points.filter(point => !point.ok), [], 'Shared conformance accepts completed classification only for undecided contention');
+  const drafts = batches.find(batch => batch.kind === 'inert').answers.filter(answer => !answer.result?.isError);
+  const feed = output(await call('crank.events.list', {}, 'synthetic-crank-audit-events'));
+  assert.deepEqual(feed.events.filter(event => event.type === 'workflow.draft.saved').map(event => event.workflow_id).sort(),
+   drafts.map(answer => output(answer).id).sort(), 'Only committed preparations emit draft events');
+  const witness = await person('/api/crank/workflows');
+  await h.post('tokens/' + token.id + '/revoke', {});
+  assert.equal((await call('crank.workflows.list', {}, 'synthetic-crank-revoked')).status, 401);
+  assert.deepEqual(await person('/api/crank/workflows'), witness);
 
   console.log('PROBE BASE-AGENT-006 6: concurrent metadata and inert MCP calls -> computed standard facts, decision_busy, no decision, rule, approval, claim or usage reservation; durable restart readback');
   return {refused: refusedRows.length, admitted: admittedCount};

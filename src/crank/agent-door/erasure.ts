@@ -17,7 +17,13 @@ function anonymous(value: unknown, person: string, label: string): unknown {
   if (Array.isArray(value)) return value.map(item => anonymous(item, person, label))
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>, identity = record.id === person || record.person === person
-    return Object.fromEntries(Object.entries(record).map(([key, item]) => [key, identity && key === 'name' ? 'Removed person' : anonymous(item, person, label)]))
+    const anonymousRecord = Object.fromEntries(Object.entries(record).map(([key, item]) => [key, identity && key === 'name' ? 'Removed person' : anonymous(item, person, label)]))
+    const sponsor = record.for as { id?: string } | undefined
+    const agent = record.agent as { name?: string } | undefined
+    if (sponsor?.id === person && typeof agent?.name === 'string' && typeof record.label === 'string') {
+      anonymousRecord.label = `${agent.name} for Removed person`
+    }
+    return anonymousRecord
   }
   return value
 }
@@ -42,6 +48,14 @@ export async function reviewerErasureStatements(env: CrankEnv, person: string, l
       )
     }
   }
-  statements.push(stmt(env, 'UPDATE agent_door_reviews SET marked_by=? WHERE marked_by=?', label, person))
+  // A native event can commit after the snapshot read and before this batch.
+  statements.push(
+    stmt(env, `UPDATE agent_door_events SET event=json_set(event,'$.actor.person.id',?,'$.actor.person.name','Removed person')
+      WHERE json_extract(event,'$.actor.person.id')=?`, label, person),
+    stmt(env, `UPDATE agent_door_events SET event=json_set(event,'$.actor.for.id',?,'$.actor.for.name','Removed person',
+      '$.actor.label',json_extract(event,'$.actor.agent.name')||' for Removed person')
+      WHERE json_extract(event,'$.actor.for.id')=?`, label, person),
+    stmt(env, 'UPDATE agent_door_reviews SET marked_by=? WHERE marked_by=?', label, person),
+  )
   return statements
 }

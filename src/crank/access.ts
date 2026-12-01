@@ -4,7 +4,7 @@ import { operatorAuth, runtimeBindings } from '../auth.server'
 import { devGate } from '../modules/operator-auth/index.mjs'
 import { CrankError, digest, id, requireValue, stmt, type Actor, type CrankEnv } from './model'
 import { authorizeGrant, grantFence } from './grants/authority'
-import { currentScopes, LOCAL_AGENT_PREFIX, preparationScopes, scopeFence } from './agent-door/scope-grants'
+import { currentScopes, LOCAL_AGENT_PREFIX, scopeFence, toolScopes } from './agent-door/scope-grants'
 import { agentDoorFence, nativeRequestActor } from './agent-door/native'
 
 export type AuthorityMode = 'read' | 'prepare' | 'publish' | 'operate' | 'owner' | 'trigger'
@@ -43,7 +43,7 @@ export async function authorize(request: Request, original: CrankEnv): Promise<A
       const gate = devGate({ key: env.RER_DEV_KEY, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true' })
       requireValue(gate && await gate.admits(request), 'Local development gate is required', 401)
     }
-    const scopes = token.scope === 'agent' ? await currentScopes(env, { agent: { id: LOCAL_AGENT_PREFIX + token.id, name: '' }, person: { id: token.created_by } as never, scopes: [...preparationScopes, 'agents:narrow'] }) : []
+    const scopes = token.scope === 'agent' ? await currentScopes(env, { agent: { id: LOCAL_AGENT_PREFIX + token.id, name: '' }, person: { id: token.created_by } as never, scopes: toolScopes }) : []
     if (token.scope === 'agent' && !['/mcp', '/api/crank/v1/mcp'].includes(new URL(request.url).pathname)) {
       const path = new URL(request.url).pathname
       const family = path.includes('/connections') ? 'connections:read' : path.includes('/catalog') || path.includes('/coverage') ? 'catalog:read' : /\/(?:workflow-runs|runs)(?:\/|$)/.test(path) ? 'runs:read' : 'workflows:read'

@@ -1,4 +1,4 @@
-import { preparationScopes, narrowingScope, agentAccessApi } from '../agent-door/scope-grants'
+import { defaultPreparationScopes, narrowingScope, agentAccessApi } from '../agent-door/scope-grants'
 import { editNative, EditError } from './editor/native'
 import type { EditFeedback } from './editor/native-view'
 import { watchedFieldsPanel } from './watched-fields'
@@ -385,7 +385,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         if(form.business_meaning_confirmed) input.business_meaning_confirmed=form.business_meaning_confirmed==='true'
         try { for(const key of ['bindings','scopes']) if(form[key]) input[key]=JSON.parse(form[key]) } catch { return page('Invalid repair choices','<p>Review the account bindings and scopes.</p>',{},422) }
       }
-      if(path==='/api/crank/tokens' && form.allow_narrowing==='true' && form.scope==='agent') input.tool_scopes=[...preparationScopes,narrowingScope]
+      if(path==='/api/crank/tokens' && form.allow_narrowing==='true' && form.scope==='agent') input.tool_scopes=[...defaultPreparationScopes,narrowingScope]
       delete input.allow_narrowing
       if(form.scope_form==='true') {
         input.scopes=Object.keys(form).filter(key=>key.startsWith('retain_')&&form[key]==='true').map(key=>key.slice(7))
