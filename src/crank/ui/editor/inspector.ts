@@ -97,10 +97,14 @@ function data(ctx: InspectorContext) {
   return `<section class="inspector-block"><h3>Input</h3>${found.record.input === undefined ? '<p class="muted">Restricted for your role.</p>' : `<pre>${json(found.record.input)}</pre>`}</section>${found.record.output !== undefined && found.record.output !== null ? `<section class="inspector-block"><h3>Output</h3><pre>${json(found.record.output)}</pre></section>` : ''}${found.record.error ? `<section class="inspector-block"><h3>Error</h3><pre>${json(found.record.error)}</pre></section>` : ''}`
 }
 
-function test(ctx: InspectorContext) {
-  const results = ctx.preview ? `<section class="inspector-block"><h3>Preview result</h3><p class="inspector-note">On a ${esc(ctx.preview.sample_source)}; nothing was sent.</p><ol class="preview-list">${(ctx.preview.steps as any[]).map(s => { const at = findNode(ctx.graph, s.path), outcome = String(s.outcome ?? 'mapped'), matched = (s.matched as string[] | undefined)?.map(id => at?.branches?.find(b => b.id === id)?.name ?? id)
+function previewResults(ctx: InspectorContext) {
+  return ctx.preview ? `<section class="inspector-block"><h3>Preview result</h3><p class="inspector-note">On a ${esc(ctx.preview.sample_source)}; nothing was sent.</p><ol class="preview-list">${(ctx.preview.steps as any[]).map(s => { const at = findNode(ctx.graph, s.path), outcome = String(s.outcome ?? 'mapped'), matched = (s.matched as string[] | undefined)?.map(id => at?.branches?.find(b => b.id === id)?.name ?? id)
     return `<li data-outcome="${esc(outcome)}"><strong>${esc(at ? `${appOf(at, ctx.connections).title} · ${summaryOf(at)}` : s.path)}</strong><span>${esc(outcome.charAt(0).toUpperCase() + outcome.slice(1))}${matched?.length ? ` · ${esc(matched.join(', '))}` : ''}</span><p class="inspector-note">Sources: ${esc((s.sources ?? [s.source]).filter(Boolean).map((source:any)=>source.label).join(' + '))}</p>${s.output !== undefined ? `<pre>${json(s.output)}</pre>` : ''}${s.trace ? `<details><summary>Condition details</summary><pre>${json(s.trace)}</pre></details>` : ''}${s.error ? `<small>${causeHtml(s.error, null)}</small>` : ''}</li>` }).join('')}</ol></section>` : ''
+}
+
+function test(ctx: InspectorContext) {
   if (!ctx.canPrepare) return '<section class="inspector-block"><p class="muted">Owners and admins can preview a flow on a sample.</p></section>'
+  const results = previewResults(ctx)
   const base = `/api/crank/workflows/${ctx.workflowId}/samples`, back = `/app/workflows/${ctx.workflowId}?step=${encodeURIComponent(ctx.node.path)}&tab=test`
   const allSamples = ctx.sampleData?.samples ?? [], samples = allSamples.filter((s:any)=>s.step_path===ctx.node.path), selected = samples.find((s:any)=>s.selected), trigger = allSamples.find((s:any)=>s.selected && s.step_path==='trigger')
   const actionForm = (suffix:string, title:string, fields:string) => `<form method="post" action="/app/action">${hidden('path',base+suffix)}${hidden('return_to',back)}${fields}<button class="btn btn-secondary">${title}</button></form>`
@@ -117,7 +121,7 @@ function test(ctx: InspectorContext) {
 export function inspector(ctx: InspectorContext) {
   const app = appOf(ctx.node, ctx.connections), tabs = [['setup', 'Settings'], ['data', 'Data'], ['test', 'Test']]
   const link = (tab: string) => `?step=${encodeURIComponent(ctx.node.path)}&amp;tab=${tab}`
-  const triggerSample = ctx.sampleData?.samples?.find((s: {step_path: string; selected: boolean}) => s.step_path === 'trigger' && s.selected)?.payload
-  const body = ctx.tab === 'data' ? data(ctx) : ctx.tab === 'test' ? test(ctx) : (ctx.canPrepare ? nativeSettings({workflowId:ctx.workflowId,graph:ctx.graph,digest:ctx.draftDigest,feedback:ctx.editFeedback,triggerSample},ctx.node.step) : '') + setup(ctx) + lastResult(ctx)
+  const triggerSample = ctx.sampleData?.samples?.find((s: {step_path: string; selected: boolean}) => s.step_path === 'trigger' && s.selected)
+  const body = ctx.tab === 'data' ? data(ctx) : ctx.tab === 'test' ? test(ctx) : (ctx.canPrepare ? nativeSettings({workflowId:ctx.workflowId,graph:ctx.graph,digest:ctx.draftDigest,feedback:ctx.editFeedback,triggerSample,fieldPreview:previewResults(ctx)},ctx.node.step) : '') + setup(ctx) + lastResult(ctx)
   return `<section class="panel inspector" aria-label="Selected step"><div class="inspector-head">${tile(app)}<div><h2>${esc(app.title)}</h2><p>${esc(summaryOf(ctx.node))}</p></div></div><nav class="tabs" aria-label="Step details">${tabs.map(([id, name]) => `<a href="${link(id)}"${ctx.tab === id ? ' aria-current="page"' : ''}>${name}</a>`).join('')}</nav><div class="inspector-body">${body}</div></section>`
 }

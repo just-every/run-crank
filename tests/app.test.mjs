@@ -145,6 +145,14 @@ test('Native visual drafting builds named branches, fences stale and unauthorize
   await h.post('workflows/'+workflowId+'/draft',{graph:before.draft,draft_digest:frozen.draft_digest},viewer,403);
   const refused=await h.mf.dispatchFetch(h.origin+'/app/workflows/'+workflowId+'/edit',{method:'POST',headers:{origin:h.origin,cookie:viewer,'content-type':['application','x-www-form-urlencoded'].join('/')},body:new URLSearchParams({operation:'remove',step:paths.id,draft_digest:frozen.draft_digest}).toString()});
   assert.equal(refused.status,403);
+  const other=await h.post('workflows',{name:'Separate workflow sample',graph:{trigger:{type:'manual'},steps:[]}},h.owner,201);
+  const {samples}=await h.post(`workflows/${other.id}/samples`,{source:'manual',sample:{input:{amount:'separate-workflow-value'}}},h.owner,201);
+  const previewFields={operation:'field',step:values.id,key:'',field_name:'sample_amount',value_kind:'field',reference:'trigger.input.amount',intent:'preview',sample_id:samples[0].id,draft_digest:frozen.draft_digest};
+  const foreignPreview=await form(previewFields,`/app/workflows/${workflowId}/edit`);
+  assert.equal(foreignPreview.status,422);
+  assert.doesNotMatch(await foreignPreview.text(),/separate-workflow-value/);
+  const viewerPreview=await h.mf.dispatchFetch(h.origin+`/app/workflows/${workflowId}/edit`,{method:'POST',headers:{origin:h.origin,cookie:viewer,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(previewFields)});
+  assert.equal(viewerPreview.status,403);
   assert.deepEqual((await read()).draft,frozen.draft);
   assert.equal((await h.get('workflow-runs?workflow='+workflowId)).runs.length,0);
   assert.equal(edge.requests.length,startRequests,'draft editing sends no provider request');

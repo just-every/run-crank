@@ -4,8 +4,8 @@ import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { ARITHMETIC, destinations, EDIT_OPERATORS, fieldFormat, isRunInputField, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, ROUNDING, runInputFields, type NamedField } from './native'
 
-export interface EditFeedback { form: Record<string,string>; field: string; message: string }
-export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback; triggerSample?: unknown }
+export interface EditFeedback { form: Record<string,string>; field?: string; message?: string }
+export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback; triggerSample?: {id: string; payload: unknown}; fieldPreview?: string }
 type Values = Record<string, unknown>
 let serial = 0
 function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
@@ -22,7 +22,7 @@ function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
     const invalid = error?.field === key, errorId = formId + '-' + key + '-error'
     return `<label for="${formId}-${key}">${esc(label)}</label><select id="${formId}-${key}" name="${key}"${invalid ? ` aria-invalid="true" aria-describedby="${errorId}"` : ''}>${options.map(o=>`<option value="${esc(o.value)}"${String(value(key,initial))===o.value?' selected':''}>${esc(o.label)}</option>`).join('')}</select>${invalid ? `<p class="field-error" id="${errorId}">${esc(error.message)}</p>` : ''}`
   }
-  const form = (body: string, label: string, danger=false) => `<form class="native-form" method="post" action="/app/workflows/${esc(ctx.workflowId)}/edit" novalidate>${hidden('draft_digest',ctx.digest)}${Object.entries(fields).map(([k,v])=>hidden(k,v)).join('')}${error && !body.includes('aria-invalid') ? `<p role="alert" class="field-error">${esc(error.message)}</p>` : ''}${body}<button class="btn btn-${danger?'danger':'secondary'} btn-small">${esc(label)}</button></form>`
+  const form = (body: string, label: string, danger=false, extra='') => `<form class="native-form" method="post" action="/app/workflows/${esc(ctx.workflowId)}/edit" novalidate>${hidden('draft_digest',value('draft_digest', ctx.digest))}${Object.entries(fields).map(([k,v])=>hidden(k,v)).join('')}${error?.message && !body.includes('aria-invalid') ? `<p role="alert" class="field-error">${esc(error.message)}</p>` : ''}${body}<button class="btn btn-${danger?'danger':'secondary'} btn-small">${esc(label)}</button>${extra}</form>`
   return {input,select,form}
 }
 const options = (items: Record<string,string>) => Object.entries(items).map(([value,label])=>({value,label}))
@@ -78,11 +78,15 @@ export function nativeSettings(ctx: NativeContext, step: Step | null) {
   if(step.type==='paths')body+=b.select('mode','Matching routes',step.mode,options({exclusive:'First matching route',parallel:'All matching routes'}))+b.select('otherwise','Extra route',step.fallback?'fallback':step.always?'always':'none',options({fallback:'Fallback when none match',always:'Always run',none:'No extra route'}))
   let settings=b.form(body,'Save step')
   if(step.type==='map' && isObject(step.input)) {
-    const sampleFields = runInputFields(ctx.triggerSample), sources = [...sampleFields, ...fields]
+    const sampleFields = runInputFields(ctx.triggerSample?.payload), sources = [...sampleFields, ...fields]
+    const previewButton = ctx.triggerSample ? hidden('sample_id',ctx.triggerSample.id) + '<button class="btn btn-secondary btn-small" name="intent" value="preview">Preview mapping</button>' : ''
     const row=(key:string,value:unknown) => {
       const b=builder(ctx,'field',{step:step.id,key}), remove=builder(ctx,'remove-field',{step:step.id,key})
-      const supported=value===null || typeof value!=='object' || reference(value) || fieldFormat(value) || isObject(value)&&'$literal' in value && (value.$literal===null || typeof value.$literal!=='object')
-      return `<details${ctx.feedback?.form.operation==='field' && ctx.feedback.form.key===key?' open':''}><summary>${esc(key||'Add a field')}</summary>${supported?b.form(b.input('field_name','Field name',key,'maxlength="40" required')+valueControls(b,value,sources,true),key?'Save field':'Add field'):'<p>Existing structured mapping preserved.</p>'}${key?remove.form('','Remove field',true):''}</details>`
+      const format=fieldFormat(value), ref=format?.source ?? reference(value)
+      const sourceAvailable=(path: string) => isRunInputField(path) || sources.some(field=>field.ref===path)
+      const supported=ref ? sourceAvailable(ref) && (format?.kind!=='arithmetic' || !format.rightRef || sourceAvailable(format.rightRef)) : value===null || (typeof value!=='object' && !(typeof value==='string' && value.includes('{{'))) || isObject(value)&&Object.keys(value).length===1&&'$literal' in value && (value.$literal===null || typeof value.$literal!=='object')
+      const active=ctx.feedback?.form.operation==='field' && ctx.feedback.form.key===key
+      return `<details${active?' open':''}><summary>${esc(key||'Add a field')}</summary>${supported?b.form(b.input('field_name','Field name',key,'maxlength="40" required')+valueControls(b,value,sources,true),key?'Save field':'Add field',false,previewButton):'<p>This mapping uses options outside the visual controls.</p>'}${active ? ctx.fieldPreview ?? '' : ''}${key?remove.form('','Remove field',true):''}</details>`
     }
     settings+=`<h3>Mapped output fields</h3>${sampleFields.length?'':'<p><a href="?step=trigger&amp;tab=test">Save a trigger sample</a> to pick fields from run input.</p>'}${Object.entries(step.input).map(([k,v])=>row(k,v)).join('')}${row('','')}`
   }

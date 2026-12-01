@@ -51,6 +51,7 @@ import { skillsView, skillView } from './skills'
 import { recurringApi } from '../agents/recurring-api'
 import { recurringPanel, recurringTaskView } from './recurring'
 import { authoringCreateView, authoringInput, authoringPath, authoringView } from './authoring'
+import { evaluatePreview } from '../workflows/runs'
 
 const redirect = (location:string) => new Response(null,{status:303,headers:{location,'cache-control':'no-store'}})
 // A form may name where to return after its action: a path inside the app, nothing else.
@@ -127,6 +128,10 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         if(form.draft_digest!==workflow.draft_digest)return page('Draft changed',`<p class="notice">The draft changed. Reload it before saving; your changes were not applied.</p><a href="/app/workflows/${esc(workflowId)}">Reload draft</a>`,{},409)
         try {
           const edited=editNative(workflow.draft,form)
+          if (form.operation === 'field' && form.intent === 'preview') {
+            const {result} = await evaluatePreview(env, actor, workflowId, {sample_id: form.sample_id}, {editedStep: {graph: edited.graph, path: edited.selected}})
+            return editorPage(workflowId, new URLSearchParams({step: edited.selected, tab: 'setup'}), result, {form})
+          }
           const response=await call('/api/crank/workflows/'+encodeURIComponent(workflowId)+'/draft',{graph:edited.graph,draft_digest:form.draft_digest}), result:any=await response.json()
           if(!response.ok)return page('Save refused',`<p class="notice">${esc(result.error)}</p><a href="/app/workflows/${esc(workflowId)}">Reload draft</a>`,{},response.status)
           return redirect('/app/workflows/'+encodeURIComponent(workflowId)+'?step='+encodeURIComponent(edited.selected))

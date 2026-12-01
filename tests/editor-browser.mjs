@@ -6,6 +6,8 @@ import {join} from 'node:path';
 import {chromium,expect} from '@playwright/test';
 import {customBrowserRuntime} from './custom-browser-runtime.mjs';
 import {fakeEdge} from './kit.mjs';
+import {harness} from './harness.mjs';
+import {archive,inventory} from './restore-journey.mjs';
 
 const evidence=process.env.CRANK_EVIDENCE;
 assert.ok(evidence,'Set CRANK_EVIDENCE outside the repository');
@@ -235,6 +237,9 @@ try {
   await saveSample.getByRole('button',{name:'Save sample',exact:true}).click();
   await expect(page.getByText('Selected: manual sample',{exact:true})).toBeVisible();
   await page.goto(mappingUrl);
+  const paymentApi='workflows/'+paymentId;
+  const emptyMapping=await h.get(paymentApi);
+  const paymentMapId=emptyMapping.draft.steps[0].id;
   const moneyForm=await newFieldForm();
   await moneyForm.getByLabel('Field name',{exact:true}).fill('amount_usd');
   await moneyForm.getByLabel('Value type',{exact:true}).selectOption({label:'Decimal arithmetic'});
@@ -249,6 +254,16 @@ try {
   await expect(moneyForm.getByText('The divisor must be nonzero.',{exact:true})).toBeVisible();
   await expect(moneyForm.getByLabel('Named source field',{exact:true})).toHaveValue('trigger.input.amount');
   await moneyForm.getByLabel('Decimal operand',{exact:true}).fill('100');
+  const retainedOutput=await h.post(paymentApi+'/samples',{step_path:paymentMapId,source:'manual',sample:{amount_usd:999}},h.owner,201);
+  await moneyForm.getByRole('button',{name:'Preview mapping',exact:true}).click();
+  const draftPreview=page.locator('.preview-list li').filter({hasText:'Payment fields'});
+  await expect(draftPreview).toContainText('manual sample');
+  assert.deepEqual(JSON.parse(await draftPreview.locator('pre').textContent()),{amount_usd:480.05});
+  assert.equal((await h.get(paymentApi)).draft_digest,emptyMapping.draft_digest);
+  assert.equal((await h.get('workflow-runs?workflow='+paymentId)).runs.length,0);
+  await expect(moneyForm.getByLabel('Decimal operand',{exact:true})).toHaveValue('100');
+  await shot('payment-unsaved-preview');
+  await h.post(paymentApi+'/samples/delete',{sample_id:retainedOutput.samples.find(sample=>sample.step_path===paymentMapId).id});
   await submit(moneyForm,'Add field');
   await field('customer','Named field','','Run input · customer.name · text');
   const poForm=await newFieldForm();
@@ -256,6 +271,10 @@ try {
   await poForm.getByLabel('Value type',{exact:true}).selectOption({label:'Default when blank'});
   await poForm.getByLabel('Named source field',{exact:true}).selectOption({label:'Run input · metadata.po · text'});
   await poForm.getByLabel('Default text',{exact:true}).fill('none');
+  await poForm.getByRole('button',{name:'Preview mapping',exact:true}).click();
+  await expect(draftPreview.locator('pre')).toContainText('none');
+  assert.deepEqual(JSON.parse(await draftPreview.locator('pre').textContent()),expected);
+  assert.equal(Object.hasOwn((await h.get(paymentApi)).draft.steps[0].input,'po'),false);
   await submit(poForm,'Add field');
 
   const amountSettings=currentSettings().locator('details').filter({has:page.locator('summary').filter({hasText:/^amount_usd$/})});
@@ -277,6 +296,12 @@ try {
   await unsavedPreview.getByRole('button',{name:'Run preview',exact:true}).click();
   await expect(preview.locator('pre')).toContainText('PO-42');
   assert.deepEqual(JSON.parse(await preview.locator('pre').textContent()),{...expected,amount_usd:480.04,po:'PO-42'});
+  await open(unsavedPreview);
+  await unsavedPreview.locator('textarea[name="sample"]').fill(JSON.stringify({input:{...payment,amount:'invalid'}}));
+  await unsavedPreview.getByRole('button',{name:'Run preview',exact:true}).click();
+  await expect(preview).toHaveAttribute('data-outcome','validation failure');
+  await expect(preview).toContainText('is not a number');
+  await expect(preview.locator('pre')).toHaveCount(0);
 
   const paymentBase=paymentUrl.origin+paymentUrl.pathname;
   await quoteNativeWork(paymentBase);
@@ -296,6 +321,14 @@ try {
   await expect(paymentStep).toContainText('480.05');
   await expect(paymentStep).toContainText('none');
   await shot('payment-published-output');
+  const exported=await archive(h), receiving=await harness('http://127.0.0.1:9',{edge:edge.edge});
+  try {
+    const portableRecords=text=>inventory(text).map(JSON.parse).filter(({table})=>['crank_workflow_versions','crank_workflow_samples'].includes(table)).filter(({row})=>row.workflow_id===paymentId);
+    await receiving.post('data/restore',{archive:exported,confirm:'RESTORE'});
+    assert.deepEqual(portableRecords(await archive(receiving)),portableRecords(exported));
+    assert.equal((await receiving.get(paymentApi)).status,'paused');
+    await receiving.post(paymentApi+'/run',{input:payment},receiving.owner,409);
+  } finally {await receiving.close()}
   assert.equal(edge.requests.length,0,'payment formatting uses only local inputs');
   console.log('WORK-012 PASS: visual payment mapping, retained sample preview, and matching published output.');
 } finally {await browser?.close();await runtime.close()}

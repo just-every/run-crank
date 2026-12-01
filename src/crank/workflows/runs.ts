@@ -228,8 +228,8 @@ export async function startRun(env: CrankEnv, actor: Actor, workflowId: string, 
 
 /** Pure previews carry retained source provenance. An app step can supply a saved
  * output, but preview never calls the app or starts a run. */
-export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>, stopBefore?: string) {
-  const workflow = await getWorkflow(env, workflowId), graph = JSON.parse(workflow.draft_json) as Graph
+export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>, options: {stopBefore?: string; editedStep?: {graph: Graph; path: string}} = {}) {
+  const graph = options.editedStep?.graph ?? JSON.parse((await getWorkflow(env, workflowId)).draft_json) as Graph
   const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone)
   const selected = await previewSample(env, actor, workflowId, input)
   const saved = await previewStepSamples(env, actor, workflowId)
@@ -243,10 +243,10 @@ export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: s
   const walk = async (steps: Step[], prefix: string): Promise<PreviewOutcome> => {
     for (const step of steps) {
       const path = prefix + step.id
-      if (path === stopBefore) { reached = true; return 'blocked' }
+      if (path === options.stopBefore) { reached = true; return 'blocked' }
       try {
         const sample = saved.get(path)
-        if (sample && !['approval','collect','delay','wait_for_callback','join','loop','subflow','filter','paths'].includes(step.type)) {
+        if (sample && path !== options.editedStep?.path && !['approval','collect','delay','wait_for_callback','join','loop','subflow','filter','paths'].includes(step.type)) {
           scope.steps[step.id] = sample.payload
           sources.push(sample.source)
           record({ path, type: step.type, output: sample.payload, outcome: 'saved sample; step not run' })
@@ -280,6 +280,7 @@ export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: s
           const output = step.type === 'map' ? resolved : runTransform(String(step.fn), resolved)
           scope.steps[step.id] = output
           record({ path, type: step.type, output })
+          if (path === options.editedStep?.path) return 'blocked'
           continue
         }
         record({ path, type: step.type, outcome: 'not run in preview', note: `${step.type} would act on an app or wait; test it from a run` })
