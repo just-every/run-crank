@@ -30,7 +30,7 @@ import { liveTestProposal } from './test-authority'
 import { branchesOf, type Graph } from './graph'
 import { executeLoop } from './loop'
 import { requireFields, resolve, type Scope } from './mapping'
-import { getWfRun, insertWait, loadRecords, loadReplays, loadWaits, saveRecord, type Replay, type StepRecord } from './records'
+import { getWfRun, insertWait, loadRecords, loadReplays, loadWaits, refreshApproval, saveRecord, type Replay, type StepRecord } from './records'
 import { STEP_TYPES } from './steps'
 import type { ExecutionOutcome as Outcome, RunRow, Step, StepContext, StepResult, WaitRow } from './types'
 import { isObject } from './values'
@@ -265,6 +265,19 @@ class Execution {
       const reviewed = JSON.parse(wait.proposal_json ?? '{}')
       if (canonical(reviewed.input) !== canonical(input) || wait.proposal_digest !== await digest(canonical(reviewed)))
         throw new StepError('authority','The proposed effect changed; a fresh review is required')
+      if (step.type === 'email.send') {
+        const capped = cappedProposal(step, input, this.scope, (await workspaceSettings(this.env)).caps)
+        const liveTest = await liveTestProposal(this.env, this.run, step, input)
+        const changedCap = capped && reviewed.recipient_cap !== capped.proposal.recipient_cap
+        const changedRelay = liveTest && (!reviewed.account || canonical(reviewed.account) !== canonical(liveTest.proposal.account))
+        if (changedCap || changedRelay) {
+          const proposal = { ...reviewed, ...capped?.proposal, ...liveTest?.proposal }
+          const reason = [capped?.reason, liveTest?.reason].filter(Boolean).join('; ')
+          await refreshApproval(this.env, this.run, wait, proposal, reason)
+          await this.save(step, path, 'waiting', { input })
+          return { kind: 'waiting', approval: true }
+        }
+      }
       await grantProposal(this.env,this.run,step,path,input,true)
       return null
     }

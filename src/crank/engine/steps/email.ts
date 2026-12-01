@@ -4,7 +4,9 @@ import { assertDriftWriteAllowed } from '../../agents/drift-step'
 import { acquireRequest } from '../../connectors/rate-limit'
 import { digest, now, stmt } from '../../model'
 import { assertReportedBudget } from '../../ops/usage-transport'
+import { workspaceSettings } from '../../ops/settings'
 import { assertDispatchAuthority } from '../authority'
+import { cappedProposal } from '../caps'
 import { StepError } from '../errors'
 import type { StepType } from '../types'
 import { isObject } from '../values'
@@ -24,11 +26,13 @@ export const sendEmail: StepType = {
   validate(step) {
     if (!isObject(step.input) || Object.keys(step.input).some(field => !fields.includes(field)))
       throw new StepError('validation', `Step ${step.id}: Send Email maps recipients, subject and text`)
+    if (step.gateway_id !== undefined)
+      throw new StepError('validation', `Step ${step.id}: Send Email uses the installation SMTP relay`)
   },
-  async execute(_step, ctx) {
+  async execute(step, ctx) {
     const { recipients, subject, text } = ctx.input as { recipients: string[]; subject: string; text: string }
     const relay = workflowMail(ctx.env)
-    if (!relay) throw new StepError('config', 'Configure the installation SMTP relay before running Send Email')
+    if (!relay) throw new StepError('config', 'Configure CRANK_SMTP_URL and CRANK_SMTP_FROM before running Send Email')
     const { env, run } = ctx
     const deadline = Date.now() + TIMEOUT_MS
     const authorize = async () => {
@@ -36,6 +40,10 @@ export const sendEmail: StepType = {
       await assertDriftWriteAllowed(env, run.id)
       await assertReportedBudget(env, run.id)
       await ctx.beforeRequest?.()
+      const cap = cappedProposal(step, ctx.input, ctx.scope, (await workspaceSettings(env)).caps)
+      const reviewed = ctx.wait?.resolved_at ? JSON.parse(ctx.wait.proposal_json ?? '{}') : {}
+      if (cap && reviewed.recipient_cap !== cap.proposal.recipient_cap)
+        throw new StepError('authority', 'The recipient cap changed before dispatch. Resume the run to review the send under the current cap.')
       const held = await stmt(env, `SELECT 1 FROM crank_wf_runs r JOIN crank_workflows w ON w.id=r.workflow_id
         JOIN crank_workflow_versions v ON v.id=r.version_id
         WHERE r.id=? AND r.status='running' AND r.lease_id=? AND r.lease_expires_at>?

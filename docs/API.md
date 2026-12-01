@@ -738,15 +738,18 @@ webhooks, use the relevant payload path, such as `trigger.body.recipients`.
 The subject is limited to 200 characters and the plain-text body to 65,536
 characters. If the workspace has a `mail` recipient cap, the stricter of that
 cap and the optional step cap applies. Counts include duplicates. Approval is
-digest-bound to the frozen input and uses the existing workflow-run decision
-route.
+digest-bound to the frozen input and effective cap and uses the existing
+workflow-run decision route. A draft live test also binds the approval to the
+sender and relay origin. Sandbox workflows have no SMTP relay.
 
 Run history records SMTP acceptance with `status: "accepted"`, `smtp_code`,
 `message_id` and `recipient_count`. A refusal records the SMTP reply code.
 SMTP acceptance means the relay took responsibility for the message. A missing
-reply after DATA is uncertain and requires checking the receiver before replay.
-Each dispatch makes one bounded SMTP attempt. Relay settings stay outside
-workflow graphs and archives. See [the relay setup](../RUN-LOCALLY.md#send-email-workflow-steps).
+reply after DATA is uncertain and remains ineligible for replay. Check the
+receiver with the recorded Message-ID. Each dispatch makes one bounded SMTP
+attempt. Relay bindings and credentials stay installation-local. A live test's
+review history retains the sender and credential-free relay origin.
+See [the relay setup](../RUN-LOCALLY.md#send-email-workflow-steps).
 
 ### Run failure and approval notices (EXEC-003)
 

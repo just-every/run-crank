@@ -163,9 +163,9 @@ function editEmail(step: Step, form: Record<string, string>) {
   const previous = step.input as typeof EMAIL_INPUT
   const input: Record<string, unknown> = {}
   for (const field of Object.keys(EMAIL_INPUT) as (keyof typeof EMAIL_INPUT)[]) {
-    const value = (form[field] ?? '').replace(/\r\n/g, '\n')
+    const value = (form[field] ?? '').replace(/\r\n?/g, '\n')
     if (!value.trim()) return fail(field, 'Enter a value or a workflow mapping.')
-    if (value === emailMappingText(previous[field]).replace(/\r\n/g, '\n')) {
+    if (value === emailMappingText(previous[field]).replace(/\r\n?/g, '\n')) {
       input[field] = previous[field]
     } else if (field === 'recipients' && !reference(value.trim())) {
       input[field] = value.split('\n').map(line => line.trim()).filter(Boolean)

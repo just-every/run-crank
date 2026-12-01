@@ -24,7 +24,7 @@ function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
   }
   const textarea = (key: string, label: string, initial: string, rows: number) => {
     const invalid = error?.field === key, errorId = formId + '-' + key + '-error'
-    return `<label for="${formId}-${key}">${esc(label)}</label><textarea id="${formId}-${key}" name="${key}" rows="${rows}"${invalid ? ` aria-invalid="true" aria-describedby="${errorId}"` : ''}>${esc(value(key,initial))}</textarea>${invalid ? `<p class="field-error" id="${errorId}">${esc(error.message)}</p>` : ''}`
+    return `<label for="${formId}-${key}">${esc(label)}</label><textarea id="${formId}-${key}" name="${key}" rows="${rows}"${invalid ? ` aria-invalid="true" aria-describedby="${errorId}"` : ''}>\n${esc(value(key,initial))}</textarea>${invalid ? `<p class="field-error" id="${errorId}">${esc(error.message)}</p>` : ''}`
   }
   const form = (body: string, label: string, danger=false) => `<form class="native-form" method="post" action="/app/workflows/${esc(ctx.workflowId)}/edit" novalidate>${hidden('draft_digest',ctx.digest)}${Object.entries(fields).map(([k,v])=>hidden(k,v)).join('')}${error && !body.includes('aria-invalid') ? `<p role="alert" class="field-error">${esc(error.message)}</p>` : ''}${body}<button class="btn btn-${danger?'danger':'secondary'} btn-small">${esc(label)}</button></form>`
   return {input,select,textarea,form}

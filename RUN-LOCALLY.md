@@ -275,8 +275,12 @@ loopback with authentication turned off.
 In a manual workflow, choose **Add step → Send Email**. Enter one address per
 line or map an array of addresses, then fill in the subject and plain-text body.
 The step and workspace `mail` recipient caps both apply. Excess sends wait for
-review of the exact input in Approvals. Run history shows SMTP acceptance,
-refusal or uncertainty. Check the receiver before replaying an uncertain send.
+review of the exact input in Approvals. If the effective cap changes and the
+send still exceeds it, the reviewer gets a fresh proposal. A draft live test
+names the sender and relay and requires an independent owner's confirmation.
+Sandbox workflows cannot send through the production relay. Run history shows
+SMTP acceptance, refusal or uncertainty. Check the receiver using the recorded
+Message-ID if the relay did not confirm the send.
 
 ## The front door (opt-in)
 

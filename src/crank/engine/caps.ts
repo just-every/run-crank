@@ -27,7 +27,7 @@ export function validateCap(step: Step) {
 export function cappedProposal(step: Step, input: Record<string, unknown>, scope: Scope, caps: WorkspaceSettings['caps']) {
   const email = step.type === 'email.send', category = email ? 'mail' : step.category
   const own = isObject(step.cap) ? step.cap : {}, workspace = caps.filter(cap => cap.category === category)
-  const usd = [own.max_usd, ...workspace.map(cap => cap.max_usd)].filter(value => value !== undefined)
+  const usd = email ? [] : [own.max_usd, ...workspace.map(cap => cap.max_usd)].filter(value => value !== undefined)
   const recipientLimits = [own.max_recipients, ...workspace.map(cap => cap.max_recipients)].filter(value => value !== undefined) as number[]
   const proposal: Record<string, unknown> = {step: step.id, type: step.type, input}, reasons: string[] = []
   if (usd.length) {

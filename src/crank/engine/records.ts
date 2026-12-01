@@ -3,6 +3,7 @@ import type { RunRow, WaitRow, WaitSpec } from './types'
 import { isObject } from './values'
 import { StepError } from './errors'
 import { indexStatement, openRow, sealText, targetFor } from '../ops/payload-seal'
+import { auditStatementWhen } from '../ops/audit'
 
 export interface StepRecord {
   run_id: string; path: string; step_id: string; type: string; status: 'running' | 'succeeded' | 'failed' | 'skipped' | 'waiting' | 'stopped' | 'uncertain'
@@ -57,6 +58,21 @@ export async function insertWait(env: CrankEnv, run: RunRow, path: string, spec:
     if (spec.queue && String(error).includes('queue_spacing_conflict')) throw new StepError('validation', `Delay queue "${spec.queue.name}" already uses a different spacing; choose the same spacing or a new queue name`)
     throw error
   }
+}
+
+/** Revoke a decision whose dispatch terms changed, keeping its prior approval in the audit. */
+export async function refreshApproval(env: CrankEnv, run: RunRow, wait: WaitRow, proposal: unknown, reason: string) {
+  const plain = canonical(proposal), proposalDigest = await digest(plain)
+  const sealed = await sealText(await targetFor(env, run.workflow_id), plain)
+  const [updated] = await env.DB.batch([
+    stmt(env, `UPDATE crank_waits SET proposal_json=?,proposal_digest=?,reason=?,resolved_at=NULL,resolution_json=NULL,decided_by=NULL
+      WHERE id=? AND run_id=? AND kind='approval' AND resolution_json IS NOT NULL AND proposal_digest=?
+      AND EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=? AND status='running' AND lease_id=?)`,
+    sealed, proposalDigest, reason, wait.id, run.id, wait.proposal_digest, run.id, run.lease_id),
+    auditStatementWhen(env, 'changes()=1', [], 'system:dispatch', 'run.approval_refresh', 'run', run.id,
+      { path: wait.path, prior_digest: wait.proposal_digest, digest: proposalDigest }, run.version_id),
+  ])
+  if (!updated.meta.changes) throw new StepError('authority', 'The run or approval changed before review could be refreshed')
 }
 
 /** Resolves a wait exactly once and queues its run; a second resolution changes nothing. */

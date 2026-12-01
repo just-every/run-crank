@@ -164,10 +164,19 @@ test('EXEC-007: published Send Email survives restart and only sends the exact a
   await h.post(approval, { ...decision, digest: '0'.repeat(64) }, h.owner, 409);
   await h.post(approval, { ...decision, edits: { recipients: ['changed@example.test'] } }, h.owner, 422);
   assert.equal(inbox.attempts, 1);
-  const approved = await h.post(approval, decision);
+  await h.post('settings', { caps: [{ category: 'mail', max_recipients: 0 }] });
+  const changed = await h.post(approval, decision);
+  assert.equal(changed.status, 'awaiting_approval');
+  assert.equal(changed.waits[0].proposal.recipient_cap, 0);
+  assert.deepEqual(changed.waits[0].proposal.input.recipients, recipients);
+  assert.notEqual(changed.waits[0].proposal_digest, decision.digest);
+  assert.equal(inbox.attempts, 1, 'an approval under the old cap cannot dispatch');
+  await h.post(approval, decision, h.owner, 409);
+  const currentDecision = { ...decision, digest: changed.waits[0].proposal_digest };
+  const approved = await h.post(approval, currentDecision);
   assert.equal(approved.status, 'succeeded', JSON.stringify(approved.error));
   assert.deepEqual(inbox.messages.map(message => message.recipients), [alone, recipients]);
-  await h.post(approval, decision, h.owner, 409);
+  await h.post(approval, currentDecision, h.owner, 409);
 
   await h.post('settings', { caps: [{ category: 'mail', max_recipients: 5 }] });
   const extra = await run(['first@example.test', 'second@example.test', 'third@example.test']);
@@ -188,10 +197,48 @@ test('EXEC-007: published Send Email survives restart and only sends the exact a
   assert.ok(!archive.text.includes(inbox.bindings.CRANK_SMTP_URL));
   const restored = await harness('https://receiving.example.test', { bindings: inbox.bindings });
   t.after(() => restored.close());
+  await restored.get('workflow-runs/' + approved.id, restored.owner, 404);
   await restored.post('data/restore', { archive: archive.text, confirm: 'RESTORE' });
   await restored.tick(Date.now() + 60_000);
-  assert.equal((await restored.get('workflows/' + workflow.id)).status, 'paused');
+  const restoredWorkflow = await restored.get('workflows/' + workflow.id);
+  const original = await h.get('workflows/' + workflow.id);
+  assert.equal(restoredWorkflow.status, 'paused');
+  assert.deepEqual(restoredWorkflow.draft, original.draft);
+  for (const source of [inclusive, approved, rejected]) {
+    const imported = await restored.get('workflow-runs/' + source.id);
+    const exported = await h.get('workflow-runs/' + source.id);
+    assert.deepEqual(imported.steps, exported.steps, 'the SMTP mapping, operation key and outcome survive restore');
+    assert.deepEqual(imported.waits, exported.waits, 'exact approval and rejection records survive restore');
+  }
   assert.equal(inbox.attempts, 2, 'restoration retains no dispatch authority even with a receiving relay');
+});
+
+test('EXEC-007: a draft live send names the owner relay and requires an independent approval', async t => {
+  const inbox = await smtpInbox();
+  t.after(() => inbox.close());
+  const h = await harness('https://receiver.example.test', { bindings: inbox.bindings });
+  t.after(() => h.close());
+  const input = { recipients: ['review@example.test'], subject: 'Draft sample', text: 'Testing a receipt.' };
+  const step = { id: 'send', type: 'email.send', input };
+  const graph = { trigger: { type: 'manual' }, steps: [step] };
+  await h.post('workflows', { name: 'Wrong relay', graph: { ...graph, steps: [{ ...step, gateway_id: 'unrelated' }] } }, h.owner, 422);
+  const sandbox = await h.post('workflows', { name: 'Sandbox SMTP', environment: 'sandbox', graph }, h.owner, 201);
+  const blocked = await h.post(`workflows/${sandbox.id}/test`, {}, h.owner, 201);
+  assert.equal(blocked.status, 'failed');
+  assert.match(stepOf(blocked, step.id).error.message, /no sandbox relay/);
+  assert.equal(inbox.attempts, 0);
+  const workflow = await h.post('workflows', { name: 'Draft SMTP', graph }, h.owner, 201);
+  const run = await h.post(`workflows/${workflow.id}/test`, {}, h.owner, 201);
+  assert.equal(run.status, 'awaiting_approval');
+  const [wait] = run.waits;
+  assert.deepEqual(wait.proposal.account, { label: 'Installation SMTP relay', origin: inbox.bindings.CRANK_SMTP_URL, sender: inbox.from });
+  assert.deepEqual(wait.proposal.input, input);
+  assert.equal(inbox.attempts, 0);
+  const approval = `workflow-runs/${run.id}/approve`, decision = { path: step.id, digest: wait.proposal_digest };
+  await h.post(approval, decision, h.owner, 403);
+  const approved = await h.post(approval, decision, await h.independentStarter());
+  assert.equal(approved.status, 'succeeded', JSON.stringify(approved.error));
+  assert.deepEqual(inbox.messages.map(message => message.recipients), [input.recipients]);
 });
 
 test('EXEC-007: invalid input and SMTP refusal send nothing, and lost DATA confirmation stays uncertain', async t => {

@@ -6,6 +6,7 @@ export function workflowMail(env) {
   if (!relay) return undefined
   return {
     origin: relay.origin,
+    sender: relay.from,
     domain: relay.from.split('@')[1],
     send: (message, timeout, authorize) => sendSmtp(relay, message, timeout, authorize),
   }
