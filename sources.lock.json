@@ -2116,7 +2116,7 @@
       "executable": false
     },
     "scripts/archive-migrations.mjs": {
-      "sha256": "997c08d377177792d4ffc204a10d9cbdf2828e114f764d7c063b55ee0a55ae2f",
+      "sha256": "9a9a89760368a23abc6577fc764aa248f5d06ad6401ab885830ffff28cd26132",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
