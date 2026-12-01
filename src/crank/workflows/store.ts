@@ -235,6 +235,8 @@ async function publishVersion(env: CrankEnv, actor: Actor, workflowId: string, i
   requireValue(!actor.team || !pendingRestore(current), 'Only the native owner may adopt a restored workflow', 403)
   await requireAttested(env, workflowId)
   const { graph, declared, warnings } = checked(rollback ? rollback.graph : JSON.parse(current.draft_json))
+  if (declared.steps.some(step => step.type === 'ai.summarize'))
+    requireValue(env.CRANK_LOCAL_MODEL_ENABLED === 'true', 'The installation owner must enable local Ollama before publishing a Summarize step', 422)
   warnings.push(...await sampleWarnings(env, actor, workflowId, graph))
   const subflows = await subflowPublication(env, actor, graph)
   await checkCustomPublication(env,graph,actor)

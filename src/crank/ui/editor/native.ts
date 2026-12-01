@@ -1,9 +1,11 @@
 import { branchesOf, validateGraph, type Graph } from '../../engine/graph'
+import { SUMMARIZER } from '../../engine/steps/ai'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
 
-export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', respond: 'Respond' } as const
+export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', 'ai.summarize': 'Summarize', respond: 'Respond' } as const
+export const DEFAULT_SUMMARY_SOURCE = 'trigger.input.text'
 type NativeType = keyof typeof NATIVE_TYPES
 export class EditError extends Error {
   status = 422
@@ -56,6 +58,7 @@ export function namedFields(graph: Graph, target: string): NamedField[] {
       }
       if (step.type === 'filter') fields.push({ref:'steps.' + step.id + '.passed',label:name + ' · passed',kind:'boolean'})
       if (step.type === 'delay') for (const key of ['due_at','released_at']) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key.replaceAll('_',' '),kind:'text'})
+      if (step.type === 'ai.summarize') fields.push({ref:'steps.' + step.id + '.summary',label:name + ' · summary',kind:'text'})
       if (step.type === 'respond') for (const [key,kind] of [['status','number'],['body','object']] as const) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key,kind})
     }
     return false
@@ -150,7 +153,7 @@ const defaultRule = () => [[{field:'run.id',op:'exists'}]]
 
 /** Edits build a new graph only. The caller saves via the authorized draft API. */
 export function editNative(source: Graph, form: Record<string,string>): {graph: Graph; selected: string} {
-  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows with native map, filter, paths, delay and respond steps.')
+  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows with native map, filter, paths, delay, summarize and respond steps.')
   const graph = structuredClone(source), operation = form.operation
   const location = locations(graph).find(l => l.step.id === form.step)
   let selected = form.step ?? 'trigger'
@@ -161,6 +164,7 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
     if (type === 'filter') step.when = defaultRule()
     if (type === 'paths') { step.mode='exclusive'; step.branches=[{id:generated(),name:'Matching route',when:defaultRule(),steps:[]}]; step.fallback={steps:[]} }
     if (type === 'delay') { step.mode='for'; step.input={amount:0,unit:'seconds'} }
+    if (type === 'ai.summarize') { step.model = SUMMARIZER.model; step.input = { text: { $ref: DEFAULT_SUMMARY_SOURCE } } }
     if (type === 'respond') step.input={status:200,body:{$literal:''}}
     insert(graph,step,form.after)
     selected=step.id
@@ -177,6 +181,16 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
       ;[list[index],list[next]]=[list[next],list[index]]
     } else if (operation === 'save-step') {
       step.name=title(form.name)
+      if (step.type === 'ai.summarize') {
+        step.model = form.model?.trim()
+        const source = form.text_source?.trim()
+        const existing = (step.input as Record<string, unknown>).text
+        if (source || reference(existing)) {
+          if (!source || !/^trigger\.input(?:\.[\w-]+|\[\d+\])+$/.test(source) && !fields.some(f => f.ref === source && f.kind === 'text'))
+            return fail('text_source', 'Enter a run input field or choose an earlier text field on this route.')
+          step.input = { text: { $ref: source } }
+        }
+      }
       if (step.type === 'delay') {
         const amount=Number(form.amount), units:Record<string,number>={seconds:1,minutes:60,hours:3600,days:86400}
         if (!form.amount?.trim() || !Number.isSafeInteger(amount) || amount<0 || !units[form.unit] || amount*units[form.unit]>366*86400) return fail('amount','Choose a whole duration from zero to 366 days.')

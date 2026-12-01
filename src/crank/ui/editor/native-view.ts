@@ -2,7 +2,7 @@ import { esc, hidden } from '../document'
 import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
-import { destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
+import { DEFAULT_SUMMARY_SOURCE, destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
 
 export interface EditFeedback { form: Record<string,string>; field: string; message: string }
 export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback }
@@ -57,6 +57,14 @@ export function nativeSettings(ctx: NativeContext, step: Step | null) {
   if(!step || !nativeGraph(ctx.graph))return ''
   const fields=namedFields(ctx.graph,step.id), b=builder(ctx,'save-step',{step:step.id})
   let body=b.input('name','Step name',step.name??NATIVE_TYPES[step.type as keyof typeof NATIVE_TYPES],'maxlength="80" required')
+  if (step.type === 'ai.summarize') {
+    const sources = [{ref: DEFAULT_SUMMARY_SOURCE, label: 'Run input · text'}, ...fields.filter(f => f.kind === 'text')]
+    const list = 'summary-sources-' + step.id
+    body += b.input('model', 'Local Ollama model tag', step.model, 'maxlength="129" required')
+      + b.input('text_source', 'Text source', reference((step.input as Record<string, unknown>).text) ?? '', `list="${esc(list)}" spellcheck="false"`)
+      + `<datalist id="${esc(list)}">${sources.map(f => `<option value="${esc(f.ref)}">${esc(f.label)}</option>`).join('')}</datalist>`
+      + '<p class="form-help">Use a run input path such as <code>trigger.input.text</code> or select an earlier text field.</p>'
+  }
   if(step.type==='delay')body+=b.input('amount','Delay amount',(step.input as any)?.amount??0,'type="number" min="0" step="1" required')+b.select('unit','Delay unit',(step.input as any)?.unit??'seconds',options({seconds:'Seconds',minutes:'Minutes',hours:'Hours',days:'Days'}))
   if(step.type==='respond')body+=b.input('status','Response status',(step.input as any)?.status??200,'type="number" min="200" max="599" required')+valueControls(b,(step.input as any)?.body,fields)
   if(step.type==='paths')body+=b.select('mode','Matching routes',step.mode,options({exclusive:'First matching route',parallel:'All matching routes'}))+b.select('otherwise','Extra route',step.fallback?'fallback':step.always?'always':'none',options({fallback:'Fallback when none match',always:'Always run',none:'No extra route'}))
