@@ -1,7 +1,7 @@
 import { mappingTables } from '../tables/mapping'
 import { text as transformText } from './transforms/args'
 import { assertDriftWriteAllowed, recordDriftFailure } from '../agents/drift-step'
-import { draftDriftFromChangelog } from '../agents/drift-store'
+import { draftDriftFromChangelog } from '../agents/drift-draft'
 import { assertAuthoringStep } from './authoring-authority'
 import { settleRecurringRun } from '../agents/recurring-authority'
 import { SubflowWait } from '../workflows/subflow-calls'

@@ -3091,6 +3091,10 @@
       "sha256": "53153fa6c0085e71115be23d353073fd054f2fe24623c6768d68e8915ac6366b",
       "executable": false
     },
+    "src/crank/agents/drift-draft.ts": {
+      "sha256": "1bb67ef99b47012a4183fbc4a6c048f6053db1cd3ead1a937bc978bd3ac9d9fe",
+      "executable": false
+    },
     "src/crank/agents/drift-permission.ts": {
       "sha256": "c4fc0b01203090bfa63c4e59144caa455dfbf22952ebca060600c5c98e84fa5f",
       "executable": false
@@ -3100,7 +3104,7 @@
       "executable": false
     },
     "src/crank/agents/drift-store.ts": {
-      "sha256": "978fd86b94fefa631cd27543917f35861451d51f12a08a396d04f9856e4543e7",
+      "sha256": "de6990552cfa5c66e38ccc52a91826b1597ba5a85701293f3563e759783c77eb",
       "executable": false
     },
     "src/crank/agents/drift-testing.ts": {
@@ -3432,7 +3436,7 @@
       "executable": false
     },
     "src/crank/engine/executor.ts": {
-      "sha256": "4c3026acd14cc79adb1fd75f99e1e8a944d3174a71357c5954d0bc986e0cc22b",
+      "sha256": "f0cc0a3869bbb6b4ac9c6f5ab354260323da21fd94436d96ccb20a7c07159dbd",
       "executable": false
     },
     "src/crank/engine/graph.ts": {
