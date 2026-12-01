@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/API.md": {
-      "sha256": "0ebcd4a428b1c03e98148f124d2c3dbdda6e096e2fa97c89677fbf3d7ec2223a",
+      "sha256": "dbc88bcbebee94ea134f2123caaec12529e536ba24db8b0cd31b9edb6225db82",
       "executable": false
     },
     "docs/APP-TRIGGERS.md": {
@@ -216,7 +216,7 @@
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
-      "sha256": "94e89dd55f8613b79a4db66797043c16570a62747c7896d037c4e444325bfec0",
+      "sha256": "05b64ac0585a41fbfcf91073b4a86ffe60b2df2700fb25012dc632c87f53aa37",
       "executable": false
     },
     "docs/BATCH.md": {
@@ -3880,7 +3880,7 @@
       "executable": false
     },
     "src/crank/restore-policy.mjs": {
-      "sha256": "4f8760d7fd241e25d801ccd62cd845b07e01eb19d1d7055a6e2d524b50c7db03",
+      "sha256": "8b13335aeffcf2cdba78c7922e869aaac17c11ecc8f391403a62c76a474d137f",
       "executable": false
     },
     "src/crank/runs.ts": {
@@ -4248,7 +4248,7 @@
       "executable": false
     },
     "src/crank/ui/tables.ts": {
-      "sha256": "ca70471e0177b229dd29f96278bbe4cc115f9f48803aa1530cf63ed71b075645",
+      "sha256": "a7ae19f71d7884d9098fd19cca932754583956a6fac639c87e20eb69f19ac939",
       "executable": false
     },
     "src/crank/ui/team.ts": {
@@ -7436,7 +7436,7 @@
       "executable": false
     },
     "tests/logic.test.mjs": {
-      "sha256": "567163b1b2a03a0d3c9bdff32d478fbc882c92c29a0ae59cc8f41569d4e4dd80",
+      "sha256": "dcb1a47701e40da6912b2b490b9958750bb339ef8e25432c056243acc34a40a8",
       "executable": false
     },
     "tests/mcp-browser-runtime.mjs": {

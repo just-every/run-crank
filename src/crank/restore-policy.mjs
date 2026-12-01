@@ -133,7 +133,9 @@ export async function validateRestore({ read }) {
   const stateRecords = new Set();
   for (const row of await rows('crank_state_records')) {
     let value; try { value=JSON.parse(row.value_json); } catch { return false; }
-    if(!stateTables.has(row.table_id) || !/^[a-z][a-z0-9_]{0,59}$/.test(row.record_key) || !(Number.isSafeInteger(value) || Array.isArray(value)&&value.length<=1000&&value.every(Number.isSafeInteger)))return false;
+    if (!stateTables.has(row.table_id) || !/^[a-z][a-z0-9_]{0,59}$/.test(row.record_key) ||
+      !Number.isSafeInteger(row.revision) || row.revision < 1 ||
+      !(Number.isSafeInteger(value) || Array.isArray(value) && value.length <= 1000 && value.every(Number.isSafeInteger))) return false;
     stateRecords.add(row.id);
   }
   for(const row of await rows('crank_state_operations'))if(!stateRecords.has(row.record_id))return false;

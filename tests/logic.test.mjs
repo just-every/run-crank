@@ -5,7 +5,7 @@ test('AI classification retains uncertain billed identities without replay and r
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
-import { archive, inventory } from './restore-journey.mjs';
+import { archive, inventory, rewritten } from './restore-journey.mjs';
 import { estimateHold, connection, deliver, fakeEdge, fakeSecret, hookUrl, jsonResponse, publish, runs, settled, startRun, stepOf, until } from './kit.mjs';
 
 import { digestJourney } from './digest-journey.mjs';
@@ -535,6 +535,12 @@ test('WORK-007: the owner can run a configured workflow once per operational tab
     await restored.post(tablePath + '/records/dispatch/run', payload, restored.owner, 404);
     const original = await source.get(tablePath);
     const exported = await archive(source);
+    const malformed = await rewritten(exported, (table, row) => {
+      if (table === 'crank_state_records' && row.id === record.id) row.revision = 0;
+    });
+    const rejected = await restored.post('data/restore', { archive: malformed, confirm: 'RESTORE' }, restored.owner, 400);
+    assert.match(rejected.error, /staged_validation/);
+    await restored.get(tablePath, restored.owner, 404);
     await restored.post('data/restore', { archive: exported, confirm: 'RESTORE' });
     const received = await restored.get(tablePath);
     assert.deepEqual(received.table, { ...original.table, active: 0 });

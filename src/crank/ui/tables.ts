@@ -41,7 +41,7 @@ export function tableView({ table, records, digest }: Snapshot, choices: Choice[
     const run = canRun ? action(path + '/records/' + encodeURIComponent(record.key) + '/run', 'Run workflow', {
       workflow_id: workflow.id, click_id: id(), return_to: back,
     }, 'secondary') : ''
-    return `<tr><th scope="row">${esc(record.key)}</th><td>${esc(JSON.stringify(record.value))}</td><td>${record.revision}</td><td>${run}</td></tr>`
+    return `<tr><th scope="row">${esc(record.key)}</th><td>${esc(JSON.stringify(record.value))}</td><td>${esc(record.revision)}</td><td>${run}</td></tr>`
   }).join('')
   return `<section class="panel"><h2>Table workflow</h2>
     <p>${chip(table.active ? 'active' : 'paused')}${workflow ? ` ${esc(workflow.name)}` : ''}</p>
