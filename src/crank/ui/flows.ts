@@ -2,7 +2,7 @@ import { action, chip, esc, hidden, plural, timestamp } from './document'
 import { causeHtml } from './failure'
 import { tile } from './editor/canvas'
 import { appOf, type Connection } from './editor/model'
-import { RUN_STATE, duration, leadAndAmount } from './editor/runs'
+import { RUN_STATE, duration, runListCells } from './editor/runs'
 import type { Graph } from '../engine/graph'
 import { icon } from './icons'
 
@@ -57,10 +57,29 @@ export function runsView(state: any, flow: string | null, wf: { runs: any[]; nex
   // Each run leads with what its own version declares (Customer and Amount on the demo flow); a run
   // with no such column leads with its workflow, and one with no amount shows its run ID in that place,
   // so phone rows stay tellable apart.
-  const cells = wf.runs.map(r => leadAndAmount(r, wf.graphs.get(r.version_id), wf.live.get(r.workflow_id) ?? null))
-  const leads = cells.some(c => c.lead), amounts = cells.some(c => c.amount)
-  const workflowRuns = wf.runs.length ? `<div class="table-scroll"><table class="runs-table compact-rows"><thead><tr><th>Run</th><th>Workflow</th>${leads ? `<th>${esc(heading(cells.map(c => c.lead), 'Customer'))}</th>` : ''}${amounts ? `<th class="num">${esc(heading(cells.map(c => c.amount), 'Amount'))}</th>` : ''}<th>Duration</th><th>Received</th><th>Status</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>${wf.runs.map((r, i) => { const { lead, amount } = cells[i]
-    return `<tr><td class="${amount ? 'cell-aside' : 'cell-amount'}" data-label="Run"><a class="mono" href="/app/workflow-runs/${esc(r.id)}">${esc(r.id.slice(0, 8))}</a></td><td class="${lead ? 'cell-aside' : 'cell-lead'}" data-label="Workflow">${esc(names.get(r.workflow_id) ?? r.workflow_id)}</td>${leads ? `<td class="${lead ? 'cell-lead' : 'cell-aside'}" data-label="${esc(lead?.label ?? 'Customer')}">${cellText(lead)}</td>` : ''}${amounts ? `<td class="num ${amount ? 'cell-amount' : 'cell-aside'}" data-label="${esc(amount?.label ?? 'Amount')}">${cellText(amount)}</td>` : ''}<td class="cell-aside" data-label="Duration">${duration(r.received_at, r.finished_at)}</td><td class="cell-time" data-label="Received">${timestamp(r.received_at)}</td><td class="run-status" data-label="Status"><span class="status" data-tone="${r.status === 'succeeded' ? 'good' : r.status === 'failed' || r.status === 'rejected' ? 'bad' : ['awaiting_approval', 'waiting', 'paused', 'queued', 'running'].includes(r.status) ? 'wait' : 'quiet'}">${r.mode === 'test' ? 'Test · ' : ''}${esc(r.mode === 'test' && r.status === 'awaiting_approval' ? 'Approval' : RUN_STATE[r.status] ?? r.status)}</span>${r.error?.message ? `<small>${causeHtml(r.error, null)}</small>` : ''}</td><td class="cell-open"><a class="row-open control-tooltip" href="/app/workflow-runs/${esc(r.id)}" aria-label="Open run ${esc(r.id.slice(0, 8))}" aria-describedby="run-tooltip-${esc(r.id)}"><span class="control-tooltip-label" role="tooltip" id="run-tooltip-${esc(r.id)}">Open run</span>${icon('chevron')}</a></td></tr>` }).join('')}</tbody></table></div>${wf.next ? `<a class="strip-more" href="/app/runs?${esc(new URLSearchParams([...wf.params.entries()].filter(([key]) => key !== 'before').concat([['before',wf.next]])).toString())}">Older runs</a>` : ''}`
+  const cells = wf.runs.map(r => runListCells(r, wf.graphs.get(r.version_id), wf.live.get(r.workflow_id) ?? null))
+  const mixed = [
+    { label: 'Customer', numeric: false, values: cells.map(c => c.lead) },
+    { label: 'Amount', numeric: true, values: cells.map(c => c.amount) },
+  ]
+  const columns = wf.workflow
+    ? [...new Set(cells.flatMap(c => c.values.map(v => v.label)))].map(label => {
+        const values = cells.map(c => c.values.find(v => v.label === label))
+        return { label, values, numeric: values.every(v => !v || v.numeric) }
+      })
+    : mixed.filter(c => c.values.some(Boolean)).map(c => ({ ...c, label: heading(c.values, c.label) }))
+  const workflowRuns = wf.runs.length ? `<div class="table-scroll"><table class="runs-table compact-rows"><thead><tr><th>Run</th><th>Workflow</th>${columns.map(c => `<th${c.numeric ? ' class="num"' : ''}>${esc(c.label)}</th>`).join('')}<th>Duration</th><th>Received</th><th>Status</th><th><span class="sr-only">Open</span></th></tr></thead><tbody>${wf.runs.map((r, i) => { const { lead, amount } = cells[i]
+    const dataCells = columns.map(c => {
+      const cell = c.values[i]
+      let kind = 'cell-aside'
+      if (cell) {
+        if (cell === lead) kind = 'cell-lead'
+        else if (cell === amount) kind = 'cell-amount'
+        else kind = 'cell-field'
+      }
+      return `<td class="${c.numeric ? 'num ' : ''}${kind}" data-label="${esc(cell?.label ?? c.label)}">${cellText(cell)}</td>`
+    }).join('')
+    return `<tr><td class="${amount ? 'cell-aside' : 'cell-amount'}" data-label="Run"><a class="mono" href="/app/workflow-runs/${esc(r.id)}">${esc(r.id.slice(0, 8))}</a></td><td class="${lead ? 'cell-aside' : 'cell-lead'}" data-label="Workflow">${esc(names.get(r.workflow_id) ?? r.workflow_id)}</td>${dataCells}<td class="cell-aside" data-label="Duration">${duration(r.received_at, r.finished_at)}</td><td class="cell-time" data-label="Received">${timestamp(r.received_at)}</td><td class="run-status" data-label="Status"><span class="status" data-tone="${r.status === 'succeeded' ? 'good' : r.status === 'failed' || r.status === 'rejected' ? 'bad' : ['awaiting_approval', 'waiting', 'paused', 'queued', 'running'].includes(r.status) ? 'wait' : 'quiet'}">${r.mode === 'test' ? 'Test · ' : ''}${esc(r.mode === 'test' && r.status === 'awaiting_approval' ? 'Approval' : RUN_STATE[r.status] ?? r.status)}</span>${r.error?.message ? `<small>${causeHtml(r.error, null)}</small>` : ''}</td><td class="cell-open"><a class="row-open control-tooltip" href="/app/workflow-runs/${esc(r.id)}" aria-label="Open run ${esc(r.id.slice(0, 8))}" aria-describedby="run-tooltip-${esc(r.id)}"><span class="control-tooltip-label" role="tooltip" id="run-tooltip-${esc(r.id)}">Open run</span>${icon('chevron')}</a></td></tr>` }).join('')}</tbody></table></div>${wf.next ? `<a class="strip-more" href="/app/runs?${esc(new URLSearchParams([...wf.params.entries()].filter(([key]) => key !== 'before').concat([['before',wf.next]])).toString())}">Older runs</a>` : ''}`
     : `<div class="empty-state compact"><h3>${wf.q || wf.status || wf.workflow ? 'No runs match this search' : 'No workflow runs yet'}</h3><p>${wf.q || wf.status || wf.workflow ? 'Change the search or clear a filter.' : 'Publish a workflow; its runs appear here as events arrive.'}</p></div>`
   return `<section class="panel" aria-labelledby="wf-runs-title"><div class="panel-head"><h2 id="wf-runs-title">Workflow runs</h2>${search}</div>${workflowRuns}</section>
   <section class="panel" aria-labelledby="approval-runs-title"><div class="panel-head"><h2 id="approval-runs-title">Approval flow runs</h2><span class="muted">Review inputs, approve an action, then follow its delivery. Failed delivery may be replayed once.</span></div>${rows.length ? `<ul class="list">${rows.map((r: any) => `<li><a class="list-row" href="/app/runs/${esc(r.id)}">${tile({ tile: 'tool', glyph: r.state === 'pending' ? 'clock' : 'approval' })}<span class="row-main"><strong>${esc(r.event_id ?? 'Restricted run')}</strong><span class="muted">${r.payload === 'restricted' ? 'Details restricted for your role' : `${esc(r.source_app)} → ${esc(r.destination_app)}`}</span></span><span class="row-meta">${timestamp(r.created_at)} · ${r.replay_count ? 'Replay used' : r.state === 'failed' ? 'One replay available' : r.state === 'pending' || r.state === 'running' ? 'Awaiting outcome' : 'Delivery closed'}</span>${chip(r.state)}${icon('chevron', 'icon row-chevron')}</a></li>`).join('')}</ul>` : `<div class="empty-state compact"><h3>No runs yet</h3><p>Activate a flow, then prepare its first event from the Flows page.</p><a class="btn btn-secondary" href="/app">Open flows</a></div>`}</section>`

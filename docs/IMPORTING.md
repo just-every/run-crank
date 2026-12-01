@@ -79,7 +79,8 @@ small manual backlog, assign one dispatcher, reconcile each exact source ID in
 **Runs**, and record its Crank run ID before advancing. A manual submission
 starts a new run on each click, including after an uncertain response.
 Retain completed history in the incumbent archive and invite people in
-[Access](ACCESS.md).
+[Access](ACCESS.md). The [Fernleaf handoff](../examples/fernleaf-field-services/RUNBOOK.md)
+includes the original n8n graph, three open records and the expected outcomes.
 
 ## Compare a draft with captured source events
 
@@ -121,20 +122,22 @@ that comparison. A stale digest returns HTTP 409.
 
 ## Review and move in
 
-1. Sign in as an owner, open **Move in** (`/app/import`), and select **n8n**.
-   Select **Download the n8n example** if you want to inspect the accepted
+1. Sign in as an owner, open **Move in** (`/app/import`) and find **Move from n8n**.
+   Select **Download the documented-shape example** if you want to inspect the accepted
    format first. The example targets the local Operations inbox; it is not a
    customer export.
 2. Paste your export into **Workflow export JSON** and select **Upload and
    plan**. Crank uploads the original bytes to Base's shared import door and
-   plans them. Planning changes no data.
+   plans them. The review retains the upload and creates zero workflows.
 3. On **Review before importing**, check the counts (new, replaced, unchanged,
    gone from the source), any rejected or noted records and the new drafts.
-   Select **Cancel** to return without importing, or **Approve this plan** to
+   Select **Cancel plan** to return without importing, or **Approve this plan** to
    apply exactly that plan. Crank then reconciles the drafts against the plan.
 4. Check **Import history** for the approving person, time and result. In
-   **Flows**, review each imported draft before selecting **Activate flow**.
-5. In **Access**, create a **Trigger — one flow only** credential for the new
+   **Flows**, open a native draft to preview and publish it. For a two-node
+   approval flow, review it and select **Activate flow**.
+5. For that two-node approval flow, open **Access** and create a
+   **Trigger — one flow only** credential for the new
    flow. Point your source at `/api/crank/flows/FLOW_ID/trigger` on your Crank
    origin and use the [event envelope and authentication](ACCESS.md#connect-a-source-app).
    The old n8n webhook address is not a live Crank endpoint. Each event still

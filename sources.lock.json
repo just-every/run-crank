@@ -160,7 +160,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3dc833d9727bc80a09ae8928908b822881b9a2f46305043c074d8b727af7a185",
+      "sha256": "3efc703a245fd517574f8bedf51d9155e3b66a4d849b9a14abc9acbb04ce2ea1",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "c3dd48435611e9d54fe4708193c70c34da11aee6f6fa50e7e54f8f95ea74768f",
+      "sha256": "4a580e79c94221bf973670f8570b83a8566adbda4d3e0cde41a8eb1110045665",
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
@@ -256,7 +256,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "6cbc245e831a3e857efb062bc7151fb1e26cb7b9c65abc05219e8c365b4b7d00",
+      "sha256": "1fc0741827a99c658168997bd6eeab069aa8a6ac4d76e37bd8d5e56b3152d782",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -1211,6 +1211,10 @@
       "sha256": "d7d81b0f1d6535c6ed3a9956b7fb22b6560a4768a6e93cd44c1d90f5378ddaad",
       "executable": false
     },
+    "examples/fernleaf-field-services/dispatch.graph.json": {
+      "sha256": "24704020b418ca4a4da676b88d26834d0e0e2526d6cc6c0348bf4c81bb4f84c3",
+      "executable": false
+    },
     "examples/fernleaf-field-services/n8n-dispatch.json": {
       "sha256": "68c8d4690db8d4ec18454381c18a11f3758b127317d0de9f6035034d76292004",
       "executable": false
@@ -1219,12 +1223,16 @@
       "sha256": "5051ab01042c01a9d0511065b8aa6f65da754257075b7c14afd389ebf8aa4666",
       "executable": false
     },
+    "examples/fernleaf-field-services/RUNBOOK.md": {
+      "sha256": "719a6c64b74da77f00e63c04a4d3728ecaa0544539c40a59f33d2a668a78c63f",
+      "executable": false
+    },
     "examples/fernleaf-field-services/workspace.patch": {
       "sha256": "c74168aefdb70bb1a4a12bb08336e1e89f468891b9e63e98162ea2b8c3ad56f3",
       "executable": false
     },
     "examples/harbour-and-vine/branding.patch": {
-      "sha256": "fc6832f10cc0175f83e32534f05cd657d8e4fcf66ce8a3e21b47039b24ce08c1",
+      "sha256": "63f455c3b972f77fafe54fcf368014c86b617163bd3ef3929c4531e1aa8f9082",
       "executable": false
     },
     "examples/harbour-and-vine/README.md": {
@@ -2108,7 +2116,7 @@
       "executable": false
     },
     "public/ui/shell.css": {
-      "sha256": "2387c8e1f53e66d43f0c265e142853f1565310614e07b224c60aae11bd703d6a",
+      "sha256": "79d41bbe8d9bd426d950c2defaaf993c168854b8849b5866c5121ae4d9737d4b",
       "executable": false
     },
     "public/ui/tooltips.css": {
@@ -2120,7 +2128,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "6025c44f57c4bbea1556a1e4ac215f168bade8fcca860aec6d726d976e5644bf",
+      "sha256": "2065ea75bd4768cc8d79a892b03bc7193510aff697ea8e613280a216dc241294",
       "executable": false
     },
     "RELEASE.json": {
@@ -2136,7 +2144,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "8c0861ca9313577a556f6aee5efa9f2937624c039b8b82ab0496ec507c7268a1",
+      "sha256": "0e2803324568b7330c270db221dbf2d22b2a824fc213205248041341d5332913",
       "executable": false
     },
     "scripts/archive-migrations.d.mts": {
@@ -4288,7 +4296,7 @@
       "executable": false
     },
     "src/crank/ui/editor/runs.ts": {
-      "sha256": "328a6129a3400f72cb891c98132c29478f6993fc55500bc7040a741f289cf999",
+      "sha256": "17edb73f003e9f7c711c63732fd64ce2e7352b6e45ffe893f72a65d67b389926",
       "executable": false
     },
     "src/crank/ui/email.ts": {
@@ -4308,7 +4316,7 @@
       "executable": false
     },
     "src/crank/ui/flows.ts": {
-      "sha256": "2821db249d0dd5f696de6542a723e4a2b7f82b70d5380fcda0e4ed2122373fc8",
+      "sha256": "bd227bdca94d792e6f72b76c4e80b9def2897d160dcf9fc8bb6e5d00c7cca612",
       "executable": false
     },
     "src/crank/ui/followups.ts": {
@@ -7304,7 +7312,7 @@
       "executable": false
     },
     "tests/app.test.mjs": {
-      "sha256": "8c4c80d80696313690c9139afddca5340a4218b2a71f0cd0dbbe67a25ed3209a",
+      "sha256": "3cbf86d7575469dd6f92915bf26643ea65bda9f9e0dd7374a80e8cc3a96e4374",
       "executable": false
     },
     "tests/approval-deadline-journey.mjs": {

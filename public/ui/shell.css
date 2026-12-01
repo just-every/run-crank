@@ -235,6 +235,8 @@ a.list-row:hover { background: var(--row); border-radius: 10px; }
   .runs-table tr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 11px 26px 11px 0; border-bottom: 1px solid var(--line); }
   .runs-table td { padding: 0 !important; border: 0; min-width: 0; overflow-wrap: anywhere; }
   .runs-table .cell-aside { display: none; }
+  .runs-table .cell-field { grid-column: 1 / -1; color: var(--body); }
+  .runs-table .cell-field::before { content: attr(data-label) " · "; font-weight: 600; }
   .runs-table .cell-lead { grid-column: 1; grid-row: 1; color: var(--ink); font-size: 14px; font-weight: 650; }
   .runs-table .cell-amount { grid-column: 2; grid-row: 1; font-size: 14px; font-weight: 600; color: var(--ink); text-align: right; }
   .runs-table .run-status { grid-column: 1; grid-row: 2; }

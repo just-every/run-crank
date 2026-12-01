@@ -77,6 +77,19 @@ the same checkout with a process reaper installed by your environment:
 tini -s -- rer dev --foreground
 ```
 
+If Tini is missing on a Debian amd64 Cloud worker without root or an apt
+index, extract this Debian package in your own directory. The checksum is
+for these exact package bytes. Run the last command from the checkout.
+
+```sh
+tools_dir="$HOME/.local/share/crank-tini"
+mkdir -p "$tools_dir"
+curl -fsSLo "$tools_dir/tini.deb" https://deb.debian.org/debian/pool/main/t/tini/tini_0.19.0-1_amd64.deb
+(cd "$tools_dir" && echo 'de5c1090fdb767c6c826b23e1248f4644546697ac4a5bc50b3823901881d4607  tini.deb' | sha256sum -c -) &&
+  dpkg-deb -x "$tools_dir/tini.deb" "$tools_dir"
+"$tools_dir/usr/bin/tini" -s -- rer dev --foreground
+```
+
 Run `rer dev --stop` in a second terminal when finished. Keep the checkout's
 data and settings so the next launch can reuse the claimed owner.
 

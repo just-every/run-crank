@@ -2,7 +2,7 @@ import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { harness } from './harness.mjs';
-import { fakeEdge, jsonResponse, publish, startRun } from './kit.mjs';
+import { doorImport, fakeEdge, jsonResponse, publish, startRun } from './kit.mjs';
 import { archive, inventory, rewritten } from './restore-journey.mjs';
 
 // The app's pages through their HTTP doors: the Flow editor reads a published
@@ -399,3 +399,47 @@ async function saltmarshJourney() {
     assert.deepEqual(await restored.get('team'), []);
   } finally { await restored.close(); }
 }
+
+test('Fernleaf revises the imported dispatch draft and reconciles the open work orders', async () => {
+  await form({ confirm: 'yes' }, '/setup');
+  const fixture = name => readFile(new URL('../examples/fernleaf-field-services/' + name, import.meta.url), 'utf8');
+  const source = await fixture('n8n-dispatch.json');
+  await doorImport(h, source);
+  const listed = (await h.get('workflows')).find(w => w.name === JSON.parse(source).name);
+  const path = 'workflows/' + listed.id;
+  const editor = '/app/' + path;
+  const imported = await h.get(path);
+  assert.equal(imported.status, 'draft');
+  const graph = JSON.parse(await fixture('dispatch.graph.json'));
+  for (const [key, value] of Object.entries(imported.draft.settings)) assert.deepEqual(graph.settings[key], value);
+  assert.deepEqual(graph.steps.slice(0, imported.draft.steps.length), imported.draft.steps);
+  assert.match(await page(editor), /<summary>Edit draft graph<\/summary>/);
+  const change = { path: '/api/crank/' + path + '/draft', return_to: editor, draft_digest: imported.draft_digest, graph: JSON.stringify(graph) };
+  assert.equal((await form(change)).headers.get('location'), editor);
+  assert.equal((await form(change)).status, 409);
+  assert.deepEqual((await h.get(path)).draft, graph);
+  await h.post(path + '/estimate', { cost: { components: ['orchestration', 'connectors', 'models', 'executors'].map(kind => ({ kind, usd_per_run: '0', assumption: 'Local dispatch rehearsal' })) } });
+  await h.post(path + '/publish', {}, h.owner, 201);
+
+  const orders = JSON.parse(await fixture('open-work-orders.json'));
+  const runs = [];
+  for (const order of orders) {
+    const run = await h.post(path + '/run', { input: order }, h.owner, 201);
+    assert.equal(run.status, order.minutes >= 240 ? 'awaiting_approval' : 'succeeded');
+    assert.deepEqual(run.trigger.input, order);
+    assert.deepEqual((await h.get('workflow-runs?workflow=' + listed.id + '&q=' + order.crew)).runs.map(r => r.id), [run.id]);
+    const filtered = await page('/app/runs?workflow=' + listed.id + '&q=' + order.crew);
+    assert.ok(filtered.includes('data-label="Work order">' + order.work_order + '</td>'));
+    assert.ok(filtered.includes('data-label="Assigned crew">' + order.crew + '</td>'));
+    runs.push(run);
+  }
+  const invalid = { ...orders[0], crew: 'unassigned' };
+  await h.post(path + '/run', { input: invalid }, h.owner, 422);
+  const rows = inventory(await archive(h)).map(JSON.parse);
+  for (const run of runs) {
+    const item = rows.find(r => r.table === 'crank_wf_runs' && r.row.id === run.id);
+    assert.deepEqual(JSON.parse(item.row.trigger_json).input, run.trigger.input);
+  }
+  const version = rows.find(r => r.table === 'crank_workflow_versions' && r.row.id === runs[0].version_id);
+  assert.deepEqual(JSON.parse(version.row.graph_json), graph);
+});

@@ -1,0 +1,198 @@
+{
+  "trigger": {
+    "type": "manual",
+    "name": "Enter a Portland work order",
+    "input_choices": {
+      "crew": {
+        "label": "Assigned crew",
+        "options": [
+          {
+            "value": "eastbank",
+            "label": "Eastbank"
+          },
+          {
+            "value": "west-hills",
+            "label": "West Hills"
+          },
+          {
+            "value": "north-loop",
+            "label": "North Loop"
+          }
+        ]
+      }
+    }
+  },
+  "settings": {
+    "n8n_connections": {
+      "Dispatch desk": {
+        "main": [
+          [
+            {
+              "index": 0,
+              "node": "Record visit ticket",
+              "type": "main"
+            }
+          ]
+        ]
+      }
+    },
+    "n8n_conversion_dispositions": [],
+    "n8n_conversions": {},
+    "n8n_layout": [
+      {
+        "id": "n0",
+        "name": "Dispatch desk",
+        "position": [
+          0,
+          0
+        ],
+        "source_id": "start"
+      },
+      {
+        "id": "n1",
+        "name": "Record visit ticket",
+        "position": [
+          240,
+          0
+        ],
+        "source_id": "ticket"
+      }
+    ],
+    "n8n_output": "steps.n1",
+    "n8n_subflow_pins": [],
+    "timezone": "America/Los_Angeles",
+    "run_columns": [
+      {
+        "label": "Work order",
+        "value": "{{trigger.input.work_order}}"
+      },
+      {
+        "label": "Assigned crew",
+        "value": "{{trigger.input.crew}}"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "n1",
+      "input": {
+        "minutes": {
+          "$fn": "utility.assert_type",
+          "args": {
+            "type": {
+              "$literal": "number"
+            },
+            "value": {
+              "$ref": "trigger.input.minutes"
+            }
+          }
+        },
+        "site": {
+          "$fn": "utility.assert_type",
+          "args": {
+            "type": {
+              "$literal": "string"
+            },
+            "value": {
+              "$ref": "trigger.input.site"
+            }
+          }
+        },
+        "work_order": {
+          "$fn": "utility.assert_type",
+          "args": {
+            "type": {
+              "$literal": "string"
+            },
+            "value": {
+              "$ref": "trigger.input.work_order"
+            }
+          }
+        }
+      },
+      "name": "Record visit ticket",
+      "type": "map"
+    },
+    {
+      "id": "check_ticket",
+      "name": "Check ticket and visit length",
+      "type": "filter",
+      "when": [
+        [
+          {
+            "field": "trigger.input.work_order",
+            "op": "text.matches",
+            "value": "^FL-[0-9]{4}$"
+          },
+          {
+            "field": "trigger.input.site",
+            "op": "not_empty",
+            "value_type": "string"
+          },
+          {
+            "field": "trigger.input.minutes",
+            "op": "text.matches",
+            "value": "^[1-9][0-9]*$"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "dispatch",
+      "name": "Review visits of four hours or longer",
+      "type": "paths",
+      "mode": "exclusive",
+      "branches": [
+        {
+          "id": "long_visit",
+          "when": [
+            [
+              {
+                "field": "trigger.input.minutes",
+                "op": "number.gte",
+                "value": 240
+              }
+            ]
+          ],
+          "steps": [
+            {
+              "id": "supervisor",
+              "type": "approval",
+              "name": "Confirm the crew has a half-day slot",
+              "instructions": "Check the crew schedule and travel time before releasing this visit.",
+              "on_reject": "stop",
+              "input": {
+                "ticket": "{{steps.n1}}",
+                "crew": "{{trigger.input.crew}}"
+              }
+            }
+          ]
+        }
+      ],
+      "fallback": {
+        "steps": [
+          {
+            "id": "routine",
+            "type": "map",
+            "name": "Record routine dispatch",
+            "input": {
+              "review": "routine"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "release",
+      "type": "map",
+      "name": "Release visit to crew board",
+      "input": {
+        "work_order": "{{trigger.input.work_order}}",
+        "site": "{{trigger.input.site}}",
+        "crew": "{{trigger.input.crew}}",
+        "minutes": "{{trigger.input.minutes}}",
+        "dispatch_status": "released"
+      }
+    }
+  ]
+}

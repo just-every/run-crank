@@ -29,5 +29,5 @@
 +  "purpose": "{deployment} records stock transfers between venues.",
 +  "tagline": "Request bottle transfers between Fitzroy and Carlton.",
 +  "flowsIntro": "Record inter-site transfers and review requests for a case or more.",
-+  "footer": "Venue stock transfers"
++  "footer": "Venue stock transfers and approvals"
  }

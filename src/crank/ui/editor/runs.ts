@@ -45,12 +45,11 @@ function columnValues(run: RunDetail, graph: Graph | undefined, live: { graph: G
   })
 }
 
-/** A run's lead column (its version's first that is not a number, such as Customer) and its amount
- * (the first that is), with their labels, for lists that mix workflows. */
-export function leadAndAmount(run: RunDetail, graph: Graph | undefined, live: { graph: Graph; number: number } | null) {
+/** Resolve the named cells once. Mixed workflow lists use the first text and numeric cells. */
+export function runListCells(run: RunDetail, graph: Graph | undefined, live: { graph: Graph; number: number } | null) {
   const labels = (((live?.graph ?? graph)?.settings?.run_columns ?? []) as { label: string }[]).map(c => c.label)
-  const values = columnValues(run, graph, live, labels).map((v, i) => ({ ...v, label: labels[i] })).filter(v => v.text)
-  return { lead: values.find(v => !NUMERIC.test(v.text)), amount: values.find(v => NUMERIC.test(v.text)) }
+  const values = columnValues(run, graph, live, labels).map((v, i) => ({ ...v, label: labels[i], numeric: NUMERIC.test(v.text) })).filter(v => v.text)
+  return { values, lead: values.find(v => !v.numeric), amount: values.find(v => v.numeric) }
 }
 
 function note(run: RunDetail, graph: Graph | undefined, live: { graph: Graph; number: number } | null, changes: string) {

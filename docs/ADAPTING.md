@@ -7,6 +7,8 @@ for pinned runtime downloads and container process cleanup. Use synthetic
 samples when testing. Keep live event payloads, credentials and `.rer` archives
 in private storage.
 
+The [Fernleaf runbook](../examples/fernleaf-field-services/RUNBOOK.md) follows
+one imported dispatch workflow from incumbent export through a staffed crew board.
 The [Harbour & Vine edition](../examples/harbour-and-vine/README.md) uses these
 steps for a two-site wine bar's stock transfers.
 
@@ -51,7 +53,9 @@ the entry is `{"label":"Sending venue","value":"{{trigger.input.venue}}"}`.
 Use a stable field name and slug in rules and mappings. Changing a label
 keeps the stored slug. Use a new slug when the business meaning changes.
 
-In **Runs**, select the workflow and search for the slug, or use
+In **Runs**, select one workflow to see its populated named columns. The
+all-workflow view shows one text value and one numeric value per run.
+Search for the stored slug, or use
 `GET /api/crank/workflow-runs?workflow=ID&q=carlton`. Search matches text in
 the readable trigger payload and other run metadata. A column can display
 mapped text or a label that does not occur in that payload. Search does not
