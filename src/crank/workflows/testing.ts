@@ -47,6 +47,9 @@ export async function testWorkflow(env: CrankEnv, actor: Actor, workflowId: stri
   const workflow = await getWorkflow(env, workflowId)
   requireValue(workflow.status !== 'paused' && !pendingRestore(workflow), 'Resume or adopt the workflow before testing its draft', 409)
   const currentDraft = validateGraph(JSON.parse(workflow.draft_json))
+  if (input.draft_digest !== undefined) {
+    requireValue(input.draft_digest === await digest(canonical(currentDraft.graph)), 'The draft changed. Reload it before testing.', 409)
+  }
   // Internal callers may freeze a selected read without editing the saved draft.
   // HTTP test routes pass only the first four arguments, never a request graph.
   if (snapshotGraph !== undefined) requireOwner(actor)

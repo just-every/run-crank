@@ -1,9 +1,10 @@
 import { branchesOf, validateGraph, type Graph } from '../../engine/graph'
+import { checkEgress } from '../../engine/egress'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
 
-export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', respond: 'Respond' } as const
+export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', delay: 'Delay', respond: 'Respond', http: 'HTTP request' } as const
 type NativeType = keyof typeof NATIVE_TYPES
 export class EditError extends Error {
   status = 422
@@ -23,16 +24,54 @@ export function locations(graph: Graph): Location[] {
   ])
   return walk(graph.steps)
 }
-export const nativeGraph = (graph: Graph) => graph.trigger.type === 'manual' && locations(graph).every(({step}) => Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for'))
+function nativeHttp(step: Step) {
+  const input = step.input
+  return isObject(input) && ['GET', 'POST'].includes(String(input.method)) && typeof input.url === 'string' && !input.url.includes('{{') &&
+    Object.keys(input).every(key => ['method', 'url', 'query', 'body'].includes(key)) &&
+    (input.query === undefined || isObject(input.query)) &&
+    (input.body === undefined || input.method === 'POST' && isObject(input.body)) &&
+    Object.keys(step).every(key => ['id', 'type', 'name', 'input', 'body_kind'].includes(key)) &&
+    (step.body_kind === undefined || step.body_kind === 'json')
+}
+export const nativeGraph = (graph: Graph) => graph.trigger.type === 'manual' && locations(graph).every(({step,list}) =>
+  Object.hasOwn(NATIVE_TYPES,step.type) && (step.type !== 'delay' || step.mode === 'for') &&
+  (step.type !== 'http' || list === graph.steps && nativeHttp(step)))
 
 type Kind = 'text' | 'number' | 'boolean' | 'null' | 'object' | 'list'
 export interface NamedField { ref: string; label: string; kind: Kind }
+export interface EditorSample { id: string; step_path: string; source: string; selected: boolean; payload: unknown }
+type ResponseFields = ReadonlyMap<string, NamedField[]>
 const kindOf = (value: unknown): Kind => value === null ? 'null' : Array.isArray(value) ? 'list' : typeof value === 'number' ? 'number' : typeof value === 'boolean' ? 'boolean' : typeof value === 'object' ? 'object' : 'text'
 export const reference = (value: unknown): string | null => isObject(value) && typeof value.$ref === 'string' ? value.$ref : typeof value === 'string' ? /^\{\{\s*([\w.\-[\]]+)\s*\}\}$/.exec(value)?.[1] ?? null : null
 
+/** Offer field names and types from retained action tests. Values stay in the sample store. */
+export function httpResponseFields(graph: Graph, samples: EditorSample[]): ResponseFields {
+  const responses = new Map<string, NamedField[]>()
+  for (const step of graph.steps.filter(step => step.type === 'http')) {
+    const sample = samples.find(sample => sample.selected && sample.step_path === step.id && sample.source === 'history' && sample.id.startsWith('test-sample:'))
+    if (!sample || !isObject(sample.payload) || !Object.hasOwn(sample.payload, 'body')) continue
+    const fields: NamedField[] = []
+    const visit = (value: unknown, suffix: string, depth: number) => {
+      if (depth > 8 || fields.length >= 100) return
+      fields.push({ ref: 'steps.' + step.id + '.' + suffix, label: suffix, kind: kindOf(value) })
+      if (Array.isArray(value)) {
+        value.slice(0, 10).forEach((item, index) => visit(item, suffix + '[' + index + ']', depth + 1))
+      } else if (isObject(value)) {
+        for (const [key, item] of Object.entries(value)) {
+          if (fields.length >= 100) break
+          if (/^[\w-]{1,80}$/.test(key)) visit(item, suffix + '.' + key, depth + 1)
+        }
+      }
+    }
+    visit(sample.payload.body, 'body', 0)
+    responses.set(step.id, fields)
+  }
+  return responses
+}
+
 /** Only declared outputs that are guaranteed earlier on this route are offered.
  * A sibling route never supplies an unconditional mapping source. */
-export function namedFields(graph: Graph, target: string): NamedField[] {
+export function namedFields(graph: Graph, target: string, responses?: ResponseFields): NamedField[] {
   let found: NamedField[] = []
   const walk = (steps: Step[], incoming: NamedField[]) => {
     const fields = [...incoming]
@@ -57,6 +96,10 @@ export function namedFields(graph: Graph, target: string): NamedField[] {
       if (step.type === 'filter') fields.push({ref:'steps.' + step.id + '.passed',label:name + ' · passed',kind:'boolean'})
       if (step.type === 'delay') for (const key of ['due_at','released_at']) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key.replaceAll('_',' '),kind:'text'})
       if (step.type === 'respond') for (const [key,kind] of [['status','number'],['body','object']] as const) fields.push({ref:'steps.' + step.id + '.' + key,label:name + ' · ' + key,kind})
+      if (step.type === 'http') {
+        fields.push({ ref: 'steps.' + step.id + '.status', label: name + ' · status', kind: 'number' })
+        for (const field of responses?.get(step.id) ?? []) fields.push({ ...field, label: name + ' · ' + field.label })
+      }
     }
     return false
   }
@@ -74,6 +117,9 @@ export function destinations(graph: Graph, exclude?: string) {
     if (step.type === 'paths') for (const branch of branchesOf(step)) out.push({value:'branch:' + step.id + ':' + branch.id,label:String(step.name ?? 'Paths') + ' → ' + branch.name + ' · start'})
   }
   return out
+}
+function httpPosition(graph: Graph, destination: string) {
+  return destination === 'start' || graph.steps.some(step => 'after:' + step.id === destination)
 }
 export function positionOf(graph: Graph, target: string) {
   const l = locations(graph).find(l => l.step.id === target)!
@@ -95,9 +141,9 @@ export const EDIT_OPERATORS: Record<string, string> = {
   'number.eq':'Number equals', 'number.gt':'Number greater than', 'number.gte':'Number at least', 'number.lt':'Number less than', 'number.lte':'Number at most',
   'boolean.is_true':'Boolean is true', 'boolean.is_false':'Boolean is false', exists:'Has a value', not_exists:'Has no value', is_empty:'Is empty', not_empty:'Is not empty',
 }
-function valueOf(form: Record<string,string>, fields: NamedField[]): unknown {
+function valueOf(form: Record<string,string>, fields: NamedField[], previous?: unknown): unknown {
   if (form.value_kind === 'field') {
-    if (!fields.some(f => f.ref === form.reference)) return fail('reference', 'Choose an earlier named field on this route.')
+    if (!fields.some(f => f.ref === form.reference) && reference(previous) !== form.reference) return fail('reference', 'Choose an earlier named field on this route.')
     return {$ref:form.reference}
   }
   if (form.value_kind === 'null') return null
@@ -128,18 +174,25 @@ function ruleOf(form: Record<string,string>, fields: NamedField[]) {
   return {field:source.ref,op,value,value_type:family === 'text' ? 'string' : 'number'}
 }
 function links(graph: Graph) {
+  const http = new Set(graph.steps.filter(step => step.type === 'http').map(step => step.id))
   for (const {step} of locations(graph)) {
     const available = new Set(namedFields(graph, step.id).map(f => f.ref))
+    const connected = (ref: string) => {
+      if (available.has(ref)) return true
+      // An established response mapping survives sample replacement or retention expiry.
+      const response = /^steps\.([\w-]+)\.body(?:$|\.|\[)/.exec(ref)
+      return !!response && http.has(response[1]) && available.has('steps.' + response[1] + '.status')
+    }
     const check = (value: unknown) => {
       if (Array.isArray(value)) { value.forEach(check); return }
       if (isObject(value) && '$literal' in value) return
       const ref = reference(value)
-      if (ref?.startsWith('steps.') && !available.has(ref)) fail('after', 'This change disconnects a field used by ' + String(step.name ?? step.type) + '. Reconnect its mapping first.')
+      if (ref?.startsWith('steps.') && !connected(ref)) fail('after', 'This change disconnects a field used by ' + String(step.name ?? step.type) + '. Reconnect its mapping first.')
       if (isObject(value)) {
-        if (typeof value.field === 'string' && value.field.startsWith('steps.') && !available.has(value.field)) fail('after','This change disconnects a condition in ' + String(step.name ?? step.type) + '.')
+        if (typeof value.field === 'string' && typeof value.op === 'string' && value.field.startsWith('steps.') && !connected(value.field)) fail('after','This change disconnects a condition in ' + String(step.name ?? step.type) + '.')
         Object.values(value).forEach(check)
       }
-      if (typeof value === 'string') for (const match of value.matchAll(/\{\{\s*(steps\.[\w.\-[\]]+)\s*\}\}/g)) if (!available.has(match[1])) fail('after', 'This change disconnects a mapped field. Reconnect it first.')
+      if (typeof value === 'string') for (const match of value.matchAll(/\{\{\s*(steps\.[\w.\-[\]]+)\s*\}\}/g)) if (!connected(match[1])) fail('after', 'This change disconnects a mapped field. Reconnect it first.')
     }
     check(step.input)
     check(step.when)
@@ -149,8 +202,8 @@ function links(graph: Graph) {
 const defaultRule = () => [[{field:'run.id',op:'exists'}]]
 
 /** Edits build a new graph only. The caller saves via the authorized draft API. */
-export function editNative(source: Graph, form: Record<string,string>): {graph: Graph; selected: string} {
-  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows with native map, filter, paths, delay and respond steps.')
+export function editNative(source: Graph, form: Record<string,string>, responses?: ResponseFields): {graph: Graph; selected: string} {
+  if (!nativeGraph(source)) return fail('operation', 'This editor supports manual workflows with native map, filter, paths, delay, respond and simple HTTP request steps.')
   const graph = structuredClone(source), operation = form.operation
   const location = locations(graph).find(l => l.step.id === form.step)
   let selected = form.step ?? 'trigger'
@@ -162,14 +215,19 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
     if (type === 'paths') { step.mode='exclusive'; step.branches=[{id:generated(),name:'Matching route',when:defaultRule(),steps:[]}]; step.fallback={steps:[]} }
     if (type === 'delay') { step.mode='for'; step.input={amount:0,unit:'seconds'} }
     if (type === 'respond') step.input={status:200,body:{$literal:''}}
+    if (type === 'http') {
+      if (!httpPosition(graph, form.after)) return fail('after', 'Connect HTTP requests on the main workflow route.')
+      step.input = { method: 'GET', url: '' }
+    }
     insert(graph,step,form.after)
     selected=step.id
   } else {
     if (!location) return fail('step','Select a current step.')
-    const {step,list,index} = location, fields = namedFields(graph,step.id)
+    const {step,list,index} = location, fields = namedFields(graph,step.id,responses)
     if (operation === 'remove') { list.splice(index,1); selected='trigger' }
     else if (operation === 'move') {
       if (!destinations(graph, step.id).some(d=>d.value===form.after)) return fail('after','A step cannot connect to itself or one of its descendants.')
+      if (step.type === 'http' && !httpPosition(graph, form.after)) return fail('after', 'Connect HTTP requests on the main workflow route.')
       list.splice(index,1);insert(graph,step,form.after)
     } else if (operation === 'up' || operation === 'down') {
       const next=index+(operation==='up'?-1:1)
@@ -185,7 +243,18 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
       if (step.type === 'respond') {
         const status=Number(form.status)
         if (!/^\d{3}$/.test(form.status) || status<200 || status>599) return fail('status','Choose a response status from 200 to 599.')
-        step.input={...step.input as object,status,body:valueOf(form,fields)}
+        step.input={...step.input as object,status,body:valueOf(form,fields,isObject(step.input) ? step.input.body : undefined)}
+      }
+      if (step.type === 'http' && isObject(step.input)) {
+        const method = form.method, url = form.url?.trim() ?? ''
+        if (!['GET', 'POST'].includes(method)) return fail('method', 'Choose GET or JSON POST.')
+        if (method === 'GET' && isObject(step.input.body) && Object.keys(step.input.body).length) return fail('method', 'Remove the JSON body fields before changing this request to GET.')
+        if (url.length > 2048 || url.includes('{{')) return fail('url', 'Enter a fixed HTTP or HTTPS URL of up to 2048 characters.')
+        try { checkEgress(url) } catch (error) { return fail('url', (error as Error).message) }
+        step.input.method = method
+        step.input.url = url
+        if (method === 'POST') step.input.body ??= {}
+        else delete step.input.body
       }
       if (step.type === 'paths') {
         if (!['exclusive','parallel'].includes(form.mode)) return fail('mode','Choose first matching or all matching routes.')
@@ -197,15 +266,21 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
         step.mode=form.mode
       }
     } else if (operation === 'field' || operation === 'remove-field') {
-      if (step.type !== 'map' || !isObject(step.input)) return fail('operation','Choose a map step.')
-      const input=step.input
+      if (!isObject(step.input)) return fail('operation','Choose a step with editable fields.')
+      let input = step.input
+      if (step.type === 'http' && (form.part === 'query' || form.part === 'body' && input.method === 'POST')) {
+        const part = input[form.part] ?? {}
+        if (!isObject(part)) return fail('operation', 'Choose an editable request section.')
+        input[form.part] = part
+        input = part
+      } else if (step.type !== 'map') return fail('operation','Choose an editable request section or a map step.')
       if (form.key && !Object.hasOwn(input,form.key)) return fail('field_name','That field no longer exists.')
       if (operation==='remove-field') delete input[form.key]
       else {
         const key=form.field_name?.trim()
         if (!/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key??'') || ['__proto__','constructor','prototype'].includes(key)) return fail('field_name','Use a field name starting with a letter, with up to 40 letters, digits or underscores.')
         if (key!==form.key && Object.hasOwn(input,key)) return fail('field_name','That field name is already used.')
-        const value=valueOf(form,fields)
+        const value=valueOf(form,fields,input[form.key])
         if (form.key && form.key!==key) delete input[form.key]
         input[key]=value
       }

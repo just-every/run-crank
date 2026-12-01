@@ -5,7 +5,7 @@ import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium,expect} from '@playwright/test';
 import {customBrowserRuntime} from './custom-browser-runtime.mjs';
-import {fakeEdge} from './kit.mjs';
+import {fakeEdge,jsonResponse} from './kit.mjs';
 
 const evidence=process.env.CRANK_EVIDENCE;
 assert.ok(evidence,'Set CRANK_EVIDENCE outside the repository');
@@ -17,7 +17,8 @@ try {
   const context=await browser.newContext({viewport:{width:1440,height:1000}});
   const [cookieName,...cookieValue]=h.owner.split('=');
   await context.addCookies([{name:cookieName,value:cookieValue.join('='),url:h.origin}]);
-  const page=await context.newPage();
+  const ownerPage=await context.newPage();
+  let page=ownerPage;
   await page.goto(h.origin+'/setup');
   await page.getByRole('checkbox').check();
   await page.getByRole('button',{name:'Finish setup',exact:true}).click();
@@ -150,7 +151,6 @@ try {
   await builderPage.getByLabel('Step name',{exact:true}).fill('Unauthorized edit');await builderPage.getByRole('button',{name:'Save step',exact:true}).click();
   assert.equal((await revokedResponse).status(),403);
   assert.deepEqual((await read()).draft,beforeRefusal);
-  await builderContext.close();
   const saved=await read();
   await page.goto(base+'?step='+encodeURIComponent(saved.draft.steps.at(-1).id));
   assert.deepEqual((await read()).draft,saved.draft);
@@ -215,4 +215,105 @@ try {
   await searchForm.getByRole('button',{name:'Find workflows',exact:true}).click();
   await expect(page.locator('.list-row[href*="/app/workflows/"]')).toHaveCount(0);
   console.log('Native visual editor PASS: no-code construction, typed named mappings, field errors, stable graph, stale and revoked saves, deliberate publication, both exact branch outputs; proof at 1440 and 390.');
+
+  const host = 'visual-http.example', receipt = 'receipt/001 & west';
+  edge.routes.set(host, ({ method }) => method === 'POST'
+    ? jsonResponse({ receipt }, 201)
+    : jsonResponse({ records: [{ company: 'North & East', score: 42 }] }));
+  await create.getByLabel('Workflow name', { exact: true }).fill('Visual HTTP actions');
+  await create.getByRole('button', { name: 'Create manual workflow', exact: true }).click();
+  await page.waitForURL(/\/app\/workflows\/[^/?]+\?step=trigger$/);
+  const httpWorkflowId = new URL(page.url()).pathname.split('/').at(-1);
+  const httpWorkflow = 'workflows/' + httpWorkflowId;
+  await h.post('team/' + person.id, { role: 'builder', workflow_ids: [httpWorkflowId], connection_ids: [] });
+  await builderPage.goto(page.url());
+  page = builderPage;
+  const onCard = (name) => page.locator('.step-card').filter({ has: page.getByText(name, { exact: true }) }).click();
+  const testTab = () => page.getByRole('navigation', { name: 'Step details' }).getByRole('link', { name: 'Test', exact: true }).click();
+  async function namedRequestField(section, key, source) {
+    const details = currentSettings().getByRole('region', { name: section }).locator('details').filter({ hasText: 'Add a field' });
+    await open(details);
+    const form = details.locator('form');
+    await form.getByLabel('Field name', { exact: true }).fill(key);
+    await form.getByLabel('Value type', { exact: true }).selectOption({ label: 'Named field' });
+    await form.getByLabel('Named source field', { exact: true }).selectOption({ label: source });
+    await submit(form, 'Add field');
+  }
+  await testTab();
+  await page.getByRole('button', { name: 'Save sample', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Retained trigger samples', exact: true })).toBeVisible();
+  await add('Map fields', 'Start of workflow');
+  await nameStep('Company details');
+  await field('company', 'Text', 'North & East');
+  await field('active', 'Boolean', 'true');
+  await add('HTTP request', 'After Company details');
+  await nameStep('Create receipt', async form => {
+    await form.getByLabel('Request method', { exact: true }).selectOption({ label: 'JSON POST' });
+    await form.getByLabel('Request URL', { exact: true }).fill('https://' + host + '/receipts');
+  });
+  await namedRequestField('JSON body fields', 'active', 'Company details · active · boolean');
+  await namedRequestField('JSON body fields', 'company', 'Company details · company · text');
+  await page.reload();
+  await expect(page.getByLabel('Request method', { exact: true })).toHaveValue('POST');
+  await expect(page.getByRole('region', { name: 'JSON body fields' }).getByText('company', { exact: true }).first()).toBeVisible();
+  await shot('http-request-settings');
+  assert.equal(edge.to(host).length, 0, 'saving, sample setup and reopening send nothing');
+  assert.equal((await h.get('workflow-runs?workflow=' + httpWorkflowId)).runs.length, 0);
+  await testTab();
+  await page.getByRole('button', { name: 'Test this step', exact: true }).click();
+  await page.waitForURL(/\/app\/workflow-runs\//);
+  const postRun = new URL(page.url()).pathname.split('/').at(-1);
+  await expect(page.getByText('Confirm live test:', { exact: false }).first()).toContainText(host);
+  assert.equal(edge.to(host).length, 0, 'a direct JSON POST waits for approval');
+  await ownerPage.goto(page.url());
+  await ownerPage.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(ownerPage.getByText('Test · Success', { exact: true })).toBeVisible();
+  const postRequests = edge.to(host);
+  assert.equal(postRequests.length, 1);
+  assert.equal(postRequests[0].method, 'POST');
+  assert.equal(postRequests[0].url.href, 'https://' + host + '/receipts');
+  assert.equal(postRequests[0].headers['content-type'], 'application/json');
+  assert.equal(postRequests[0].body, '{"active":true,"company":"North & East"}');
+
+  await page.getByRole('link', { name: '← Visual HTTP actions', exact: true }).click();
+  await onCard('Create receipt');
+  await testTab();
+  await expect(page.getByText('Selected: action response from test run ' + postRun, { exact: false })).toBeVisible();
+  await add('HTTP request', 'After Create receipt');
+  await nameStep('Look up receipt', async form => {
+    await form.getByLabel('Request method', { exact: true }).selectOption({ label: 'GET' });
+    await form.getByLabel('Request URL', { exact: true }).fill('https://' + host + '/receipts');
+  });
+  await namedRequestField('Query parameters', 'receipt', 'Create receipt · body.receipt · text');
+  await page.reload();
+  await expect(page.getByLabel('Request method', { exact: true })).toHaveValue('GET');
+  assert.equal(edge.to(host).length, 1, 'saving a request mapped from a test response sends nothing');
+  await testTab();
+  await page.getByRole('button', { name: 'Test this step', exact: true }).click();
+  await page.waitForURL(/\/app\/workflow-runs\//);
+  await expect(page.getByText('Test · Success', { exact: true })).toBeVisible();
+  const getRun = new URL(page.url()).pathname.split('/').at(-1);
+  const requests = edge.to(host);
+  assert.equal(requests.length, 2, 'the GET test reuses the retained POST output');
+  assert.equal(requests[1].method, 'GET');
+  assert.equal(requests[1].url.href, 'https://' + host + '/receipts?receipt=receipt%2F001+%26+west');
+  assert.equal(requests[1].body, '');
+
+  await page.getByRole('link', { name: '← Visual HTTP actions', exact: true }).click();
+  await add('Map fields', 'After Look up receipt');
+  await nameStep('Use receipt details');
+  await field('score', 'Named field', '', 'Look up receipt · body.records[0].score · number');
+  await expect(page.locator('.step-lineage').filter({ hasText: 'Look up receipt · body.records[0].score' })).toBeVisible();
+  await testTab();
+  await page.getByRole('button', { name: 'Preview selected sample', exact: true }).click();
+  const mapped = page.locator('.preview-list li').filter({ hasText: 'Use receipt details' });
+  await expect(mapped).toContainText('action response from test run ' + getRun);
+  assert.deepEqual(JSON.parse(await mapped.locator('pre').innerText()), { score: 42 });
+  assert.equal(edge.to(host).length, 2, 'mapping and preview issue no further request');
+  const savedHttp = await h.get(httpWorkflow);
+  assert.equal(savedHttp.published_version_id, null);
+  assert.equal(JSON.stringify(savedHttp.draft).includes(receipt), false, 'the mapping stores a reference to the tested value');
+  await shot('http-mapped-response');
+  await builderContext.close();
+  console.log('Visual HTTP actions PASS: exact JSON POST after approval, exact GET using the saved response, and named downstream preview without additional requests.');
 } finally {await browser?.close();await runtime.close()}

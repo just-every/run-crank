@@ -1,5 +1,5 @@
 import { preparationScopes, narrowingScope, agentAccessApi } from '../agent-door/scope-grants'
-import { editNative, EditError } from './editor/native'
+import { editNative, EditError, httpResponseFields } from './editor/native'
 import type { EditFeedback } from './editor/native-view'
 import { watchedFieldsPanel } from './watched-fields'
 import { emailHistory, emailSettings } from './email'
@@ -26,6 +26,7 @@ import { usageView, usageHoldView } from './usage'
 import { operationsView } from './operations'
 import { crankApi } from '../api'
 import { workflowApi } from '../workflows/api'
+import { canReadPayload } from '../workflows/runs'
 import { versionedApi } from '../platform/versioned'
 import { importApi } from '../import-api'
 import { importDoor } from '../import-door'
@@ -126,7 +127,10 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         const workflowId=decodeURIComponent(nativeEdit[1]), workflow=await read('/api/crank/workflows/'+encodeURIComponent(workflowId))
         if(form.draft_digest!==workflow.draft_digest)return page('Draft changed',`<p class="notice">The draft changed. Reload it before saving; your changes were not applied.</p><a href="/app/workflows/${esc(workflowId)}">Reload draft</a>`,{},409)
         try {
-          const edited=editNative(workflow.draft,form)
+          const samples = form.value_kind === 'field' && form.reference?.startsWith('steps.') &&
+            workflow.draft.steps.some((step: {type: string}) => step.type === 'http') && canReadPayload(actor, workflowId)
+            ? (await read('/api/crank/workflows/'+encodeURIComponent(workflowId)+'/samples')).samples : []
+          const edited=editNative(workflow.draft,form,httpResponseFields(workflow.draft,samples))
           const response=await call('/api/crank/workflows/'+encodeURIComponent(workflowId)+'/draft',{graph:edited.graph,draft_digest:form.draft_digest}), result:any=await response.json()
           if(!response.ok)return page('Save refused',`<p class="notice">${esc(result.error)}</p><a href="/app/workflows/${esc(workflowId)}">Reload draft</a>`,{},response.status)
           return redirect('/app/workflows/'+encodeURIComponent(workflowId)+'?step='+encodeURIComponent(edited.selected))

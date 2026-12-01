@@ -4096,15 +4096,15 @@
       "executable": false
     },
     "src/crank/ui/editor/canvas.ts": {
-      "sha256": "8729c59a34cfa436e46bfc9e26dda87c1ef178aaef71c9bbef50c19c88bbad8e",
+      "sha256": "59d7d52e2eb4a170a1c69f91e5ec8e61718f41983252861dfc87e3479197e273",
       "executable": false
     },
     "src/crank/ui/editor/index.ts": {
-      "sha256": "b3b7805d95346b6406189122a3ea8c4d31a5c1ea170af3eca699335859a08801",
+      "sha256": "d0f35c94c7c3fd92805c26567848f393917ff7843f285b15660093f8af9835a9",
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
-      "sha256": "d190a00bee24345f1312ee986204422462e37374fa00fa26c75f19a427203011",
+      "sha256": "6f29e85c23200667b99b295c27b3780ff6485a478e99078202b35e1560be438c",
       "executable": false
     },
     "src/crank/ui/editor/model.ts": {
@@ -4112,11 +4112,11 @@
       "executable": false
     },
     "src/crank/ui/editor/native-view.ts": {
-      "sha256": "8788a610b7da04d37089ea6de145195783fbfb46019853a05b09ebff9f5cd281",
+      "sha256": "9271562e5eaedd1e59d81c4b2a5391611d6590d11e0e7f2c40e63fa35d6576eb",
       "executable": false
     },
     "src/crank/ui/editor/native.ts": {
-      "sha256": "59b644dad8959d2af9513067d743890ee068f3b52aa3949ffebe5dd4b102c24e",
+      "sha256": "c0d4ec63f443a536ff09a4a49cf993377243e1e7d2973a6cf47b4659f88213cb",
       "executable": false
     },
     "src/crank/ui/editor/restore.ts": {
@@ -4160,7 +4160,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "c28fd52613186820116519b33fa952f8b28afaba4e71d890f13bdda7b2056c46",
+      "sha256": "19709bc55154be9bce04dff1465faa3b52ba4bfe53e6a92bddbf612d623bdced",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4340,7 +4340,7 @@
       "executable": false
     },
     "src/crank/workflows/testing.ts": {
-      "sha256": "edd2edd886c49c208c6bc3ec6684bcb6699a73a36725ef4e81739c559312a4e0",
+      "sha256": "fb98c87cad44260995eb7ce13d1b55dd219116f4fc22885d764b60d97335e601",
       "executable": false
     },
     "src/demo-usage.ts": {
@@ -7228,7 +7228,7 @@
       "executable": false
     },
     "tests/editor-browser.mjs": {
-      "sha256": "470b52e8a7d188e80935d07c483cfdbcdcd37fee53d87eaa44129ebfa79e6522",
+      "sha256": "22cd1844bca0251d8f80f66558d2138fb31c58f9d4be2be3ad89aef6b07e6d1b",
       "executable": false
     },
     "tests/effect-readback-journey.mjs": {

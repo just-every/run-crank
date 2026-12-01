@@ -2,10 +2,10 @@ import { esc, hidden } from '../document'
 import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
-import { destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
+import { destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type httpResponseFields, type NamedField } from './native'
 
 export interface EditFeedback { form: Record<string,string>; field: string; message: string }
-export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback }
+export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback; responses?: ReturnType<typeof httpResponseFields> }
 type Values = Record<string, unknown>
 let serial = 0
 function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
@@ -31,7 +31,7 @@ function valueControls(b: ReturnType<typeof builder>, value: unknown, fields: Na
   const type=ref?'field':literal===null?'null':typeof literal==='number'?'number':typeof literal==='boolean'?'boolean':'text'
   return b.select('value_kind','Value type',type,options({text:'Text',number:'Number',boolean:'Boolean',null:'Null',field:'Named field'}))+
     b.input('value','Literal value',ref?'':literal===null?'':String(literal??''),'maxlength="4000"')+
-    b.select('reference','Named source field',ref??'',[{value:'',label:'Choose an earlier field'},...fields.map(f=>({value:f.ref,label:f.label+' · '+f.kind}))])
+    b.select('reference','Named source field',ref??'',[{value:'',label:'Choose an earlier field'},...fields.map(f=>({value:f.ref,label:f.label+' · '+f.kind})),...(ref && !fields.some(field=>field.ref===ref)?[{value:ref,label:'Previously mapped field'}]:[])])
 }
 export function addStepPanel(ctx: NativeContext) {
   if(!nativeGraph(ctx.graph))return ''
@@ -41,7 +41,7 @@ export function addStepPanel(ctx: NativeContext) {
     b.select('after','Connect after',destinations(ctx.graph).at(-1)!.value,destinations(ctx.graph)), 'Add step')}</details>`
 }
 function conditionControls(ctx: NativeContext, step: Step, holder: any, branch?: string) {
-  const fields=namedFields(ctx.graph,step.id), identity={step:step.id,...(branch?{branch}:{})}
+  const fields=namedFields(ctx.graph,step.id,ctx.responses), identity={step:step.id,...(branch?{branch}:{})}
   const groups=holder.when as any[][]
   return groups.map((group,g)=>`<fieldset class="native-rules"><legend>${g?'OR group '+(g+1):'When'}</legend>${group.map((rule,r)=>{
     const b=builder(ctx,'rule',{...identity,group:g,rule:r}), remove=builder(ctx,'remove-rule',{...identity,group:g,rule:r})
@@ -53,21 +53,34 @@ function conditionControls(ctx: NativeContext, step: Step, holder: any, branch?:
   }).join('')}${builder(ctx,'add-rule',{...identity,group:g}).form('','Add AND condition')}</fieldset>`).join('')+
     builder(ctx,'add-group',identity).form('','Add OR group')
 }
+function mappingControls(ctx: NativeContext, step: Step, fields: NamedField[], input: Values, heading: string, part?: 'query' | 'body') {
+  const row = (key: string, value: unknown) => {
+    const identity = {step:step.id,key,...(part?{part}:{})}
+    const b=builder(ctx,'field',identity), remove=builder(ctx,'remove-field',identity)
+    const supported=value===null || typeof value!=='object' || reference(value) || isObject(value)&&'$literal' in value && (value.$literal===null || typeof value.$literal!=='object')
+    const open=ctx.feedback?.form.operation==='field' && ctx.feedback.form.key===key && ctx.feedback.form.part===part
+    return `<details${open?' open':''}><summary>${esc(key||'Add a field')}</summary>${supported?b.form(b.input('field_name','Field name',key,'maxlength="40" required')+valueControls(b,value,fields),key?'Save field':'Add field'):'<p>Existing structured mapping preserved.</p>'}${key?remove.form('','Remove field',true):''}</details>`
+  }
+  return `<section aria-label="${esc(heading)}"><h3>${esc(heading)}</h3>${Object.entries(input).map(([key,value])=>row(key,value)).join('')}${row('','')}</section>`
+}
 export function nativeSettings(ctx: NativeContext, step: Step | null) {
   if(!step || !nativeGraph(ctx.graph))return ''
-  const fields=namedFields(ctx.graph,step.id), b=builder(ctx,'save-step',{step:step.id})
+  const fields=namedFields(ctx.graph,step.id,ctx.responses), b=builder(ctx,'save-step',{step:step.id})
   let body=b.input('name','Step name',step.name??NATIVE_TYPES[step.type as keyof typeof NATIVE_TYPES],'maxlength="80" required')
   if(step.type==='delay')body+=b.input('amount','Delay amount',(step.input as any)?.amount??0,'type="number" min="0" step="1" required')+b.select('unit','Delay unit',(step.input as any)?.unit??'seconds',options({seconds:'Seconds',minutes:'Minutes',hours:'Hours',days:'Days'}))
   if(step.type==='respond')body+=b.input('status','Response status',(step.input as any)?.status??200,'type="number" min="200" max="599" required')+valueControls(b,(step.input as any)?.body,fields)
   if(step.type==='paths')body+=b.select('mode','Matching routes',step.mode,options({exclusive:'First matching route',parallel:'All matching routes'}))+b.select('otherwise','Extra route',step.fallback?'fallback':step.always?'always':'none',options({fallback:'Fallback when none match',always:'Always run',none:'No extra route'}))
+  if (step.type === 'http' && isObject(step.input)) {
+    body += b.select('method','Request method',step.input.method,options({GET:'GET',POST:'JSON POST'})) +
+      b.input('url','Request URL',step.input.url,'type="url" maxlength="2048" required')
+  }
   let settings=b.form(body,'Save step')
   if(step.type==='map' && isObject(step.input)) {
-    const row=(key:string,value:unknown) => {
-      const b=builder(ctx,'field',{step:step.id,key}), remove=builder(ctx,'remove-field',{step:step.id,key})
-      const supported=value===null || typeof value!=='object' || reference(value) || isObject(value)&&'$literal' in value && (value.$literal===null || typeof value.$literal!=='object')
-      return `<details${ctx.feedback?.form.operation==='field' && ctx.feedback.form.key===key?' open':''}><summary>${esc(key||'Add a field')}</summary>${supported?b.form(b.input('field_name','Field name',key,'maxlength="40" required')+valueControls(b,value,fields),key?'Save field':'Add field'):'<p>Existing structured mapping preserved.</p>'}${key?remove.form('','Remove field',true):''}</details>`
-    }
-    settings+=`<h3>Mapped output fields</h3>${Object.entries(step.input).map(([k,v])=>row(k,v)).join('')}${row('','')}`
+    settings += mappingControls(ctx,step,fields,step.input,'Mapped output fields')
+  }
+  if (step.type === 'http' && isObject(step.input)) {
+    settings += mappingControls(ctx,step,fields,isObject(step.input.query)?step.input.query:{},'Query parameters','query')
+    if (step.input.method === 'POST') settings += mappingControls(ctx,step,fields,isObject(step.input.body)?step.input.body:{},'JSON body fields','body')
   }
   if(step.type==='filter')settings+=conditionControls(ctx,step,step)
   if(step.type==='paths') {
