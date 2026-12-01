@@ -129,7 +129,7 @@ export async function feedSampleJourney() {
 }
 
 export async function feedSampleUpgradeJourney() {
-  const legacy = await harness(target, { beforeMigration: '0098_feed_samples.sql' });
+  const legacy = await harness(target, { beforeMigration: '0103_feed_samples.sql' });
   try {
     const draft = await legacy.post('workflows', {
       name: 'Existing retained sample',

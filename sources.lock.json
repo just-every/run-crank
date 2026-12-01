@@ -7452,7 +7452,7 @@
       "executable": false
     },
     "tests/feed-sample-journey.mjs": {
-      "sha256": "b0763ef5ee59bc037584b916edc9e433a3e813fea74cb3b3e42078cdfe97f8e7",
+      "sha256": "8da335982165b9366449da5b1efbbd50c438c87456c3559e0c7b58767f8cb1a7",
       "executable": false
     },
     "tests/financial-browser.mjs": {
