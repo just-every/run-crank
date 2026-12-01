@@ -398,7 +398,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
     const assignedRequest = /^\/app\/inbox\/data-requests\/([^/]+)$/.exec(url.pathname)
     if(assignedRequest) {
       const assignmentId = decodeURIComponent(assignedRequest[1])
-      return page('Data request',collectRequestPanel(assignmentId,await read('/api/crank/inbox/data-requests/'+encodeURIComponent(assignmentId))),{state,crumbs:[['Inbox','/app/inbox']]})
+      return page('Data request',collectRequestPanel(assignmentId,await read('/api/crank/inbox/data-requests/'+encodeURIComponent(assignmentId))),{state,section:'Inbox',crumbs:[['Inbox','/app/inbox']]})
     }
     requireOwner(actor)
     if(url.pathname==='/app/authoring') {

@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/API.md": {
-      "sha256": "0ebcd4a428b1c03e98148f124d2c3dbdda6e096e2fa97c89677fbf3d7ec2223a",
+      "sha256": "93b212d2779f2303b1f36ab8bf8ba21a8d3c5c3c2983cc20f8def1299fcd2e54",
       "executable": false
     },
     "docs/APP-TRIGGERS.md": {
@@ -4160,7 +4160,7 @@
       "executable": false
     },
     "src/crank/ui/followups.ts": {
-      "sha256": "843f3dc3621dfde1f7735e31b4f7c2b1d7eaf664ba03a801397e00e27e95d4d2",
+      "sha256": "dd11c852afc635a77342ce7805aac144559f52cf21864843b3496db99a0e893b",
       "executable": false
     },
     "src/crank/ui/grants.ts": {
@@ -4168,7 +4168,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "1f03aeaef4e2e9e500330b668640f029bb174cf47eaa3078ed07d96cacc85c45",
+      "sha256": "30f61a9de412e868abf8276002f0b15753ae737cd57dde4a5a2648e10c3ced91",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4264,7 +4264,7 @@
       "executable": false
     },
     "src/crank/ui/workflow-run.ts": {
-      "sha256": "74a4937840a273290e81d5362f237a2c2beaa8eebbd119355ed6e813e095206f",
+      "sha256": "3aa2424da5ad5f49563c9cce1c00f948c4752c8c4a9fcf9efc2a76ffead13604",
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
