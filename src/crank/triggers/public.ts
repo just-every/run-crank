@@ -3,8 +3,9 @@ import { receiveCallback } from './callbacks'
 import { receiveSlackEvent } from './slack-events'
 import { receiveSample } from '../workflows/samples'
 import { receiveHook } from './webhook'
+import { receiveRelayEmail } from './email-relay'
 
-/** Unauthenticated inbound doors under /hooks/. Each admits events only. */
+/** Inbound doors under /hooks/. Each applies its own admission authority. */
 export async function publicHooks(request: Request, env: CrankEnv, defer?: (work: Promise<unknown>) => void): Promise<Response | null> {
   const path = new URL(request.url).pathname
   if (!path.startsWith('/hooks/')) return null
@@ -14,6 +15,7 @@ export async function publicHooks(request: Request, env: CrankEnv, defer?: (work
 async function route(request: Request, env: CrankEnv, path: string, defer?: (work: Promise<unknown>) => void): Promise<Response> {
   const [, , kind, token, extra] = path.split('/')
   if (!token || extra !== undefined || !/^[A-Za-z0-9_~-]{1,400}$/.test(token)) return Response.json({ error: 'Not found' }, { status: 404 })
+  if (kind === 'email' && token === 'relay') return receiveRelayEmail(request, env, defer)
   if (kind === 'sample') return receiveSample(request, env, token)
   if (kind === 'w') return receiveHook(request, env, token, defer)
   if (kind === 'resume') return receiveCallback(request, env, token, defer)

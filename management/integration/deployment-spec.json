@@ -628,7 +628,8 @@
   ],
   "optionalSecretNames": [
     "INSTALLATION_KEY_PREVIOUS",
-    "MAIL_API_KEY"
+    "MAIL_API_KEY",
+    "CRANK_INBOUND_RELAY_TOKEN"
   ],
   "schedules": [
     "* * * * *"

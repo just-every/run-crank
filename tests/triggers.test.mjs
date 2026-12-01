@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
 import { harness } from './harness.mjs';
 import {inboundEmailJourney,inboundEmailBoundsJourney,inboundEmailCustodyJourney} from './inbound-email-journey.mjs';
+import {smtpRelayJourney} from './smtp-relay-journey.mjs';
 import { estimateHold, connection, deliver, fakeEdge, fakeSecret, hookUrl, jsonResponse, publish, runs, settled, stepOf, until } from './kit.mjs';
 
 // Feeds, vendor APIs and mail are faked only at the network edge.
@@ -16,6 +17,7 @@ const form = (body, headers = {}) => ({ method: 'POST', headers: { 'content-type
 test('Inbound email admits forwarded fields and files once and refuses sender, authentication and alias authority failures',()=>inboundEmailJourney());
 test('Inbound email bounds raw streams and MIME and fences in-flight revocation and stale owner authority',()=>inboundEmailBoundsJourney());
 test('Inbound email restores complete inactive custody and erases files without replay or archive resurrection',()=>inboundEmailCustodyJourney());
+test('TRIG-006: the owner SMTP relay verifies and maps a forwarded PDF once, then rejects revoked mail', smtpRelayJourney);
 
 test('TRIG-001: a secret URL admits form posts once per dedup window, verifies Stripe signatures and rotates', async () => {
   const w = await publish(h, 'Quote requests', { trigger: { type: 'webhook', dedup: { window_minutes: 5 } }, steps: [{ id: 'lead', type: 'map', input: { customer: '{{trigger.body.customer}}', amount: '{{trigger.body.amount}}' } }] });
