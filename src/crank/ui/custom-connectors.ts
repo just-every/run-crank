@@ -81,7 +81,7 @@ function gatewayRow(gateway: any, grants: any[], connectors: any[], owner: boole
 
 /** Sparse owner controls reuse the Connections page's existing panels and forms. */
 export function customConnectionsPanel(connectors: any[], gateways: { gateways: any[]; grants: any[] }, owner: boolean): string {
-  return `<section class="panel"><h2>Custom connectors</h2><p class="muted">Versions retain their reviewed operations and scopes. Production use requires sandbox evidence for the exact version and current scope grant.</p>
+  return `<section class="panel" id="custom-connectors"><h2>Custom connectors</h2><p class="muted">Versions retain their reviewed operations and scopes. Production use requires sandbox evidence for the exact version and current scope grant.</p>
     ${connectors.length ? `<ul class="list">${connectors.map(c => connectorRow(c, owner)).join('')}</ul>` : '<p class="muted">No custom connector versions installed.</p>'}
     ${owner ? `<details><summary>Propose a connector from OpenAPI</summary>${proposalForm()}</details>` : ''}</section>
     <section class="panel"><h2>Private gateways</h2><p class="muted">Gateways receive only the typed private operations and concrete destinations you grant in one environment.</p>

@@ -32,3 +32,5 @@ try {
   console.log('custom-search-browser PASS: exact approval and created then found retained histories at 1440 and 390');
 }catch(error){if(page)await page.screenshot({path:join(evidence,'search-error.png'),fullPage:true});throw error}
 finally{await browser?.close();await restored?.close();await f.close()}
+
+await import('./connector-catalog-browser.mjs');
