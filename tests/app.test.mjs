@@ -174,3 +174,22 @@ test('Native visual drafting builds named branches, fences stale and unauthorize
   assert.ok(!detail.steps.some(s=>s.step_id===qualified.id));
   assert.equal(version.number,published.version.number);
 });
+
+test('Editing an imported loop policy preserves its original mappings and execution settings', async () => {
+  const loop = {
+    id: 'lines', type: 'loop', name: 'Invoice lines',
+    input: { items: '{{trigger.input.lines}}' }, result: '{{steps.line}}',
+    order: 'input', max_items: 12, concurrency: 2, empty: 'allow', item_errors: 'continue',
+    steps: [{ id: 'line', type: 'map', input: { price: '{{item.price}}' } }],
+  };
+  const graph = { trigger: { type: 'manual' }, steps: [loop] };
+  const workflow = await h.post('workflows', { name: 'Imported invoice', graph }, h.owner, 201);
+  const read = () => h.get('workflows/' + workflow.id);
+  const current = await read();
+  const response = await form({
+    draft_digest: current.draft_digest, operation: 'save-step', step: loop.id,
+    name: loop.name, list: 'trigger.input.lines', result: 'steps.line', max_items: '12', empty: 'error',
+  }, '/app/workflows/' + workflow.id + '/edit');
+  assert.equal(response.status, 303);
+  assert.deepEqual((await read()).draft, { ...graph, steps: [{ ...loop, empty: 'error' }] });
+});

@@ -6,6 +6,8 @@ import {join} from 'node:path';
 import {chromium,expect} from '@playwright/test';
 import {customBrowserRuntime} from './custom-browser-runtime.mjs';
 import {fakeEdge} from './kit.mjs';
+import {harness} from './harness.mjs';
+import {archive} from './restore-journey.mjs';
 
 const evidence=process.env.CRANK_EVIDENCE;
 assert.ok(evidence,'Set CRANK_EVIDENCE outside the repository');
@@ -226,16 +228,17 @@ try {
   await addPanel.getByLabel('Step type',{exact:true}).selectOption({label:'Loop'});
   await addPanel.getByRole('link',{name:'Save a trigger sample'}).click();
   await expect(page).toHaveURL(loopBase+'?step=trigger&tab=test');
-  const items=[{sku:'Z-17',quantity:2},{sku:'A-42',quantity:1}];
+  const items=[{sku:'Z-17',quantity:2},{sku:'A-42',quantity:1,'Gift note':'For Ana'}];
   const sampleForm=formFor('Save sample',page.locator('.inspector'));
-  await sampleForm.getByRole('textbox').fill(JSON.stringify({input:{batch:{lines:items,note:'synthetic'}}}));
+  const sample={input:{batch:{'Líneas de pedido':items,note:'synthetic'}}};
+  await sampleForm.getByRole('textbox').fill(JSON.stringify(sample));
   await sampleForm.getByRole('button',{name:'Save sample',exact:true}).click();
   await expect(page.getByText('Selected: manual sample',{exact:true})).toBeVisible();
   await open(addPanel);
   await addPanel.getByLabel('Step type',{exact:true}).selectOption({label:'Loop'});
   const list=addPanel.getByLabel('List from trigger sample',{exact:true});
-  await expect(list.locator('option')).toHaveText(['Choose a list','Trigger sample · batch · lines · list']);
-  await list.selectOption({label:'Trigger sample · batch · lines · list'});
+  await expect(list.locator('option')).toHaveText(['Choose a list','Trigger sample · batch · Líneas de pedido · list']);
+  await list.selectOption({label:'Trigger sample · batch · Líneas de pedido · list'});
   await addPanel.getByLabel('When the list is empty',{exact:true}).selectOption({label:'Continue with empty results'});
   await submit(addPanel,'Add step');
   await nameStep('Process order lines');
@@ -244,6 +247,7 @@ try {
   await expect(page.getByRole('region',{name:'Each item',exact:true})).toContainText('Select SKU and index');
   await field('sku','Named field','','Current item · sku · text');
   await field('index','Named field','','Current item index (zero-based) · number');
+  await field('gift','Named field','','Current item · Gift note · text');
   await page.locator('.step-card').filter({hasText:'Process order lines'}).click();
   await nameStep('Process order lines',async f=>{
     await f.getByLabel('Result for each item',{exact:true}).selectOption({label:'Select SKU and index · mapped output · object'});
@@ -259,7 +263,7 @@ try {
   const loopDraft=(await h.get('workflows/'+loopWorkflow)).draft;
   const [loop,collector]=loopDraft.steps;
   const child=loop.steps[1];
-  assert.deepEqual(loop.input,{items:{$ref:'trigger.input.batch.lines'}});
+  assert.deepEqual(loop.input,{items:{$ref:'trigger.input.batch.Líneas de pedido'}});
   assert.deepEqual(loop.result,{$ref:'steps.'+child.id});
   assert.equal((await h.get('workflow-runs?workflow='+loopWorkflow)).runs.length,0);
 
@@ -271,14 +275,14 @@ try {
   }
   async function runLoop(lines) {
     await page.locator('.run-menu > summary').click();
-    await page.locator('.run-menu').getByRole('textbox').fill(JSON.stringify({batch:{lines}}));
+    await page.locator('.run-menu').getByRole('textbox').fill(JSON.stringify({batch:{'Líneas de pedido':lines}}));
     await page.getByRole('button',{name:'Start run',exact:true}).click();
     await page.waitForURL(/\/app\/workflow-runs\//);
     return h.get('workflow-runs/'+new URL(page.url()).pathname.split('/').at(-1));
   }
   await publishLoop();
   const ordered=await runLoop(items);
-  const processed=[{sku:'Z-17',index:0},{sku:'A-42',index:1}];
+  const processed=[{sku:'Z-17',index:0},{sku:'A-42',index:1,gift:'For Ana'}];
   assert.equal(ordered.status,'succeeded');
   assert.deepEqual(ordered.steps.find(s=>s.path===loop.id).output.results,processed);
   assert.deepEqual(ordered.steps.find(s=>s.path===collector.id).output,{processed});
@@ -303,5 +307,24 @@ try {
   assert.equal(refused.steps.find(s=>s.path===loop.id).error.outcome,'empty loop input');
   assert.equal(refused.steps.some(s=>s.path===collector.id || s.path.startsWith(loop.id+'/items/')),false);
   await expect(page.locator('main')).toContainText('input is empty');
+  const receiving=await harness('http://127.0.0.1:9',{emitted:true,edge:edge.edge});
+  try {
+    const workflowPath='workflows/'+loopWorkflow;
+    await receiving.post('data/restore',{archive:await archive(h),confirm:'RESTORE'});
+    const restored=await receiving.get(workflowPath);
+    assert.equal(restored.status,'paused');
+    assert.deepEqual(restored.draft,(await h.get(workflowPath)).draft);
+    for (const version of [1,2]) {
+      const versionPath=workflowPath+'/versions/'+version;
+      assert.deepEqual((await receiving.get(versionPath)).graph,(await h.get(versionPath)).graph);
+    }
+    const restoredSamples=(await receiving.get(workflowPath+'/samples')).samples;
+    const sourceSamples=(await h.get(workflowPath+'/samples')).samples;
+    // The archive keeps payloads and provenance but clears active sample selection.
+    assert.deepEqual(restoredSamples,sourceSamples.map(s=>({...s,selected:false})));
+    const selectedId=sourceSamples.find(s=>s.selected && s.step_path==='trigger').id;
+    assert.deepEqual(restoredSamples.find(s=>s.id===selectedId).payload,sample);
+    assert.deepEqual((await receiving.get('workflow-runs/'+ordered.id)).steps,ordered.steps);
+  } finally {await receiving.close()}
   console.log('Visual loop PASS: saved list selection, per-item mapping, ordered published results, empty-list continuation and refusal.');
 } finally {await browser?.close();await runtime.close()}

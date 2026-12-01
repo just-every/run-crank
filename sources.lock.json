@@ -4116,7 +4116,7 @@
       "executable": false
     },
     "src/crank/ui/editor/native.ts": {
-      "sha256": "bcf780fadfc0463bb81b301882e5740e3ca7ba167b980f42f55ad72f7b93824e",
+      "sha256": "62f1d343dfa55d96641e6e80be4511f11356a8ed2163fa23b848dff11c124fa7",
       "executable": false
     },
     "src/crank/ui/editor/restore.ts": {
@@ -7100,7 +7100,7 @@
       "executable": false
     },
     "tests/app.test.mjs": {
-      "sha256": "71593df569ee6a5065fecaadfb398b720df3f411153452f95387a53f8012b09c",
+      "sha256": "603e044a4eb37bf61a49ffba4c9b26e97e4dd2d6d49e066ab4c3792177e96a48",
       "executable": false
     },
     "tests/authoring-browser.mjs": {
@@ -7228,7 +7228,7 @@
       "executable": false
     },
     "tests/editor-browser.mjs": {
-      "sha256": "c94adaa7f997565fc8cd6a52d5ea0d40921ea36f16e82da9eae6d681b216526a",
+      "sha256": "9b57f3426b8e85ab984d0b95224baaeb7db4d25fd224b1d118a8889d170ffa05",
       "executable": false
     },
     "tests/effect-readback-journey.mjs": {

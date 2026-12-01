@@ -1,6 +1,6 @@
 import { branchesOf, validateGraph, type Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
-import { isObject } from '../../engine/values'
+import { isObject, pathParts } from '../../engine/values'
 import { id } from '../../model'
 
 export const NATIVE_TYPES = { map: 'Map fields', filter: 'Filter', paths: 'Paths', loop: 'Loop', delay: 'Delay', respond: 'Respond' } as const
@@ -27,51 +27,65 @@ export function locations(graph: Graph): Location[] {
 }
 
 type Kind = 'text' | 'number' | 'boolean' | 'null' | 'object' | 'list' | 'unknown'
-export interface NamedField { ref: string; label: string; kind: Kind; sample?: unknown }
+export interface NamedField { ref: string; label: string; kind: Kind; items?: unknown[] }
 const kindOf = (value: unknown): Kind => value === null ? 'null' : Array.isArray(value) ? 'list' : typeof value === 'number' ? 'number' : typeof value === 'boolean' ? 'boolean' : typeof value === 'object' ? 'object' : 'text'
-export const reference = (value: unknown): string | null => isObject(value) && typeof value.$ref === 'string' ? value.$ref : typeof value === 'string' ? /^\{\{\s*([\w.\-[\]]+)\s*\}\}$/.exec(value)?.[1] ?? null : null
+export const reference = (value: unknown): string | null => isObject(value) && !('$literal' in value) && typeof value.$ref === 'string' ? value.$ref : typeof value === 'string' ? /^\{\{\s*([\w.\-[\]]+)\s*\}\}$/.exec(value)?.[1] ?? null : null
 const loopSource = (step: Step) => reference(isObject(step.input) ? step.input.items : undefined)
 export const nativeGraph = (graph: Graph) => graph.trigger.type === 'manual' && locations(graph).every(({step}) =>
   Object.hasOwn(NATIVE_TYPES,step.type) &&
   (step.type !== 'delay' || step.mode === 'for') &&
   (step.type !== 'loop' || (loopSource(step) && reference(step.result) && !step.empty_result)))
 
-function sampleFields(value: unknown, ref: string, label: string, depth = 0): NamedField[] {
-  const fields: NamedField[] = [{ref,label,kind:value === undefined ? 'unknown' : kindOf(value),sample:value}]
-  if (depth < 8 && isObject(value)) {
+function sampleFields(values: unknown[], ref: string, label: string, depth = 0): NamedField[] {
+  const firstKind = values.length ? kindOf(values[0]) : 'unknown'
+  const kind = values.every(value => kindOf(value) === firstKind) ? firstKind : 'unknown'
+  const field: NamedField = {ref, label, kind}
+  if (kind === 'list') field.items = values.length === 1 ? values[0] as unknown[] : (values as unknown[][]).flat()
+  const fields = [field]
+  if (depth >= 8) return fields
+
+  const children = new Map<string, unknown[]>()
+  for (const value of values) {
+    if (!isObject(value)) continue
     for (const [key, child] of Object.entries(value)) {
-      if (/^[\w-]+$/.test(key)) fields.push(...sampleFields(child, ref + '.' + key, label + ' · ' + key, depth + 1))
+      // Offer keys the engine can address as one property, including spaces and Unicode.
+      const parts = pathParts(key)
+      if (parts.length !== 1 || parts[0] !== key) continue
+      const observed = children.get(key)
+      if (observed) observed.push(child)
+      else children.set(key, [child])
     }
+  }
+  for (const [key, observed] of children) {
+    fields.push(...sampleFields(observed, ref + '.' + key, label + ' · ' + key, depth + 1))
   }
   return fields
 }
-export const triggerFields = (sample: unknown) => sample === undefined ? [] : sampleFields(sample, 'trigger.input', 'Trigger sample')
+export const triggerFields = (sample: unknown) => sample === undefined ? [] : sampleFields([sample], 'trigger.input', 'Trigger sample')
 const isItemRef = (ref: string) => ref === 'item_index' || /^item(?:$|\.|\[)/.test(ref)
 
 /** Only declared outputs that are guaranteed earlier on this route are offered.
  * A sibling route never supplies an unconditional mapping source. */
 export function namedFields(graph: Graph, target: string, sample?: unknown, endOfLoop = false): NamedField[] {
+  const location = locations(graph).find(({step}) => step.id === target)
+  if (!location) return []
   const withinLoop = (step: Step, fields: NamedField[]) => {
-    const list = fields.find(f => f.ref === loopSource(step))?.sample
+    const items = fields.find(f => f.ref === loopSource(step))?.items ?? []
     return [...fields.filter(f => !isItemRef(f.ref)),
-      ...sampleFields(Array.isArray(list) ? list[0] : undefined, 'item', 'Current item'),
+      ...sampleFields(items, 'item', 'Current item'),
       {ref:'item_index',label:'Current item index (zero-based)',kind:'number' as const}]
   }
-  const walk = (steps: Step[], incoming: NamedField[], collectEnd = false): NamedField[] | undefined => {
-    const fields = [...incoming]
+  // Follow only the selected route. Item samples in preceding or sibling loops
+  // do not contribute fields to this scope.
+  const walk = (steps: Step[], fields: NamedField[], path: string[]): NamedField[] => {
     for (const step of steps) {
-      if (step.id === target) {
-        return endOfLoop && step.type === 'loop' ? walk(itemSteps(step), withinLoop(step, fields), true) : fields
-      }
-      if (step.type === 'paths') {
-        for (const branch of branchesOf(step)) {
-          const found = walk(branch.steps, fields)
-          if (found) return found
+      if (step.id === path[0]) {
+        if (path.length === 1) {
+          return endOfLoop && step.type === 'loop' ? walk(itemSteps(step), withinLoop(step, fields), []) : fields
         }
-      }
-      if (step.type === 'loop') {
-        const found = walk(itemSteps(step), withinLoop(step, fields))
-        if (found) return found
+        if (step.type === 'loop') return walk(itemSteps(step), withinLoop(step, fields), path.slice(3))
+        const branch = branchesOf(step).find(b => b.id === path[1])!
+        return walk(branch.steps, fields, path.slice(2))
       }
       const name = String(step.name ?? NATIVE_TYPES[step.type as NativeType] ?? step.type)
       if (step.type === 'map' && isObject(step.input)) {
@@ -81,12 +95,12 @@ export function namedFields(graph: Graph, target: string, sample?: unknown, endO
           const ref = reference(value), literal = isObject(value) && '$literal' in value ? value.$literal : value
           if (ref) {
             const source = fields.find(f => f.ref === ref)
-            fields.push({ref:path,label,kind:source?.kind ?? 'text',sample:source?.sample})
+            fields.push({ref:path,label,kind:source?.kind ?? 'text',items:source?.items})
           }
           else if (isObject(literal) && !('$fn' in literal)) {
             fields.push({ref: path, label, kind: 'object'})
             for (const [key, item] of Object.entries(literal)) if (/^[\w-]+$/.test(key)) leaves(item, path + '.' + key, label + ' · ' + key, depth + 1)
-          } else fields.push({ref:path,label,kind:kindOf(literal),sample:literal})
+          } else fields.push({ref:path,label,kind:kindOf(literal),items:Array.isArray(literal) ? literal : undefined})
         }
         for (const [key, value] of Object.entries(step.input)) if (/^[\w-]+$/.test(key)) leaves(value, 'steps.' + step.id + '.' + key, name + ' · ' + key)
       }
@@ -97,9 +111,9 @@ export function namedFields(graph: Graph, target: string, sample?: unknown, endO
         {ref:'steps.' + step.id + '.results',label:name + ' · ordered results',kind:'list'},
         {ref:'steps.' + step.id + '.total',label:name + ' · item count',kind:'number'})
     }
-    return collectEnd ? fields : undefined
+    return fields
   }
-  return walk(graph.steps, [{ref:'run.id',label:'Run · identifier',kind:'text'},...triggerFields(sample)]) ?? []
+  return walk(graph.steps, [{ref:'run.id',label:'Run · identifier',kind:'text'},...triggerFields(sample)], location.path.split('/'))
 }
 export function destinations(graph: Graph, exclude?: string) {
   const out = [{value:'start',label:'Start of workflow'}]
@@ -198,8 +212,8 @@ export const LOOP_EMPTY = {allow:'Continue with empty results',error:'Fail the r
 const validateEmpty = (empty: string) => {
   if (!Object.hasOwn(LOOP_EMPTY,empty)) fail('empty','Choose what happens when the list is empty.')
 }
-const listMapping = (ref: string, fields: NamedField[], current?: string | null) => {
-  if (!ref || (ref !== current && !fields.some(field => field.ref === ref && field.kind === 'list')))
+const listMapping = (ref: string, fields: NamedField[]) => {
+  if (!ref || !fields.some(field => field.ref === ref && field.kind === 'list'))
     return fail('list','Choose an available list field.')
   return {$ref:ref}
 }
@@ -248,11 +262,15 @@ export function editNative(source: Graph, form: Record<string,string>, sample?: 
         validateEmpty(form.empty)
         const maxItems = Number(form.max_items)
         if (!Number.isInteger(maxItems) || maxItems < 1 || maxItems > 1000) return fail('max_items','Enter a whole item limit from 1 to 1000.')
-        step.input = {...step.input as object,items:listMapping(form.list,fields,loopSource(step))}
-        const resultFields = namedFields(graph,step.id,sample,true)
-        if (!form.result || (form.result !== reference(step.result) && !resultFields.some(field => field.ref === form.result)))
-          return fail('result','Choose a result available after the steps for each item.')
-        step.result = {$ref:form.result}
+        if (form.list !== loopSource(step)) {
+          step.input = {...step.input as object,items:listMapping(form.list,fields)}
+        }
+        if (form.result !== reference(step.result)) {
+          const resultFields = namedFields(graph,step.id,sample,true)
+          if (!resultFields.some(field => field.ref === form.result))
+            return fail('result','Choose a result available after the steps for each item.')
+          step.result = {$ref:form.result}
+        }
         step.max_items = maxItems
         step.empty = form.empty
       }
