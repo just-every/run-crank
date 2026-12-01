@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/API.md": {
-      "sha256": "6defa46de3bbccfb1677c5023ea9280352083734e8798b298e4661bc24246524",
+      "sha256": "5bcf4ef5b210f78dd9af2b1a1f6c2c15b1880a066662fc3bf80da5e89644d3a7",
       "executable": false
     },
     "docs/APP-TRIGGERS.md": {
@@ -1220,11 +1220,11 @@
       "executable": false
     },
     "executors/linux/README.md": {
-      "sha256": "0ca3b6ed1db5287145fabdcf5393347f5addaa09b0d5a1af542e31e95a799c13",
+      "sha256": "ce3148a133d62e5c6da8c80b883bc7104abb16d79a13f7aed50c6e4f10afb8c9",
       "executable": false
     },
     "executors/linux/sandbox.mjs": {
-      "sha256": "8e36f8e27975caca3f3530e3c758b65816091209b9839b629d390c3520ddae93",
+      "sha256": "8d73d8a1bc5d639d5bcb53ce9b95e9a9077258c1c0dbc81bfb8b0b50db0999d5",
       "executable": false
     },
     "executors/linux/server.mjs": {
@@ -7280,7 +7280,7 @@
       "executable": false
     },
     "tests/executor-python-dependencies.mjs": {
-      "sha256": "05094b3cc95f361d8fee2a017fd126d8260d8b168c77691f4d984521b6a5514c",
+      "sha256": "7baa9aba8e9175e79d366db96bc189a117cffa74d57af57b7a78de831616dc7c",
       "executable": false
     },
     "tests/executor-schema-browser.mjs": {

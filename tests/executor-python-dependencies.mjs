@@ -7,11 +7,21 @@ import {harness} from './harness.mjs';
 import {connection,publish,startRun,stepOf,until} from './kit.mjs';
 
 const executor=await linuxExecutor({quota:false,async provisionPythonBundle(bundle){
- for(const version of ['1.2.3','2.0.0']){
-  const pkg=join(bundle,'crank-fixture',version,'crank_fixture');
+ for(const [name,targetVersion,installedVersion] of [
+  ['crank-fixture','1.2.3','1.2.3'],
+  ['crank-fixture','2.0.0','2.0.0'],
+  ['crank-fixture','4.0.0','2.0.0'],
+  ['unselected-fixture','1.2.3','1.2.3'],
+ ]){
+  const moduleName=name.replaceAll('-','_');
+  const pkg=join(bundle,name,targetVersion,moduleName);
+  const info=join(bundle,name,targetVersion,`${moduleName}-${installedVersion}.dist-info`);
   await mkdir(pkg,{recursive:true});
-  await writeFile(join(pkg,'__init__.py'),`VERSION = "${version}"\ndef normalize(value):\n    return value.strip()\n`);
+  await mkdir(info);
+  await writeFile(join(pkg,'__init__.py'),`VERSION = "${installedVersion}"\ndef normalize(value):\n    return value.strip()\n`);
+  await writeFile(join(info,'METADATA'),`Metadata-Version: 2.1\nName: ${name}\nVersion: ${installedVersion}\n`);
  }
+ await mkdir(join(bundle,'crank-fixture','5.0.0'));
  await symlink('1.2.3',join(bundle,'crank-fixture','3.0.0'));
 }});
 const submitted=[];
@@ -87,12 +97,12 @@ def main(input):
  assert.deepEqual(submitted.map(task=>task.path),[path],'restart polls the original task without submitting again');
  assert.deepEqual((await executor.call(path,submitted[0].job)).value,remote);
  assert.equal((await executor.call(path,{...submitted[0].job,dependencies:{'crank-fixture':'2.0.0'}})).status,409);
- for(const version of ['9.0.0','3.0.0']){
+ for(const version of ['9.0.0','3.0.0','4.0.0','5.0.0']){
   const unavailable=await publish(h,'Harbour Workshop — unavailable Python version '+version,graph({'crank-fixture':version},'def main(input): return {"ran": True}'));
   const rejected=await startRun(h,unavailable,input);
   const rejectedPath='/tasks/'+rejected.executor_tasks[0].id;
   const failure=await terminal(rejectedPath);
-  assert.equal(failure.status,'failed');
+  assert.equal(failure.status,'failed',`Python pin ${version} should be unavailable`);
   assert.equal(failure.error.category,'dependency_unavailable');
   assert.equal(Object.hasOwn(failure,'output'),false,'the source would return output if run');
   await h.tick(Date.now()+61000);

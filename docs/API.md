@@ -559,8 +559,9 @@ template expressions, duplicate normalized distribution names and nonempty
 dependencies on JavaScript or TypeScript steps are rejected during authoring.
 The pins are frozen at publication and shown in the step inspector. The Linux
 service mounts the requested versions from its owner-provisioned offline bundle.
-An unavailable pin fails the task with `dependency_unavailable` before executing
-the source. Cron reads back that task under the same ID after restart.
+A missing, unreadable, incomplete or mismatched installation fails the task
+with `dependency_unavailable` before executing the source. Cron reads back that
+task under the same ID after restart.
 
 Wall time is in milliseconds (100–60000); memory is MiB of virtual
 address space **per process** (Python 64–2048; JavaScript/TypeScript 512–2048),

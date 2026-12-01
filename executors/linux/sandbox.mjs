@@ -60,8 +60,25 @@ export function dependencyMounts(bundle, payload) {
     const directory = path.join(distribution, version);
     // Select only real subdirectories of the owner's bundle, never a symlink
     // to another version or a path outside it.
-    if (!fs.lstatSync(distribution, { throwIfNoEntry: false })?.isDirectory() ||
-        !fs.lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) return null;
+    try {
+      if (!fs.lstatSync(distribution).isDirectory() || !fs.lstatSync(directory).isDirectory()) return null;
+      // A target directory can exist after an incomplete install or contain a
+      // different wheel. Check the installed distribution before exposing it.
+      const installed = fs.readdirSync(directory).filter(entry => entry.endsWith('.dist-info'));
+      if (installed.length !== 1) return null;
+      const info = installed[0];
+      const dist = info.slice(0, -'.dist-info'.length);
+      const separator = dist.lastIndexOf('-');
+      if (separator < 0 || dist.slice(0, separator).toLowerCase().replace(/[-_.]+/g, '-') !== name ||
+          dist.slice(separator + 1) !== version) return null;
+      const infoPath = path.join(directory, info);
+      const metadata = path.join(infoPath, 'METADATA');
+      if (!fs.lstatSync(infoPath).isDirectory() || !fs.lstatSync(metadata).isFile()) return null;
+      fs.accessSync(metadata, fs.constants.R_OK);
+    } catch (error) {
+      if (['EACCES', 'EPERM', 'ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) return null;
+      throw error;
+    }
     mounts.push([directory, `/dependencies/${name}`]);
   }
   return mounts;

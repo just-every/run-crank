@@ -118,12 +118,16 @@ python3 -m pip install --no-index --no-deps \
 
 Declare each required distribution separately, including transitive
 dependencies. Keep provisioned versions immutable and use real directories for
-both the distribution and the version. The service mounts only declared targets
-read-only and adds them to Python's import path after the standard library,
-in normalized distribution-name order. Python startup still skips `.pth` files
-and site configuration. Jobs do not install or download packages. A missing
-bundle or exact version yields a durable `dependency_unavailable` error before
-the source runs. For a 202 response, poll the same task ID for that result.
+both the distribution and the version. Keep the wheel's installed `.dist-info`
+directory and `METADATA` file in each target. Each target must contain a single
+installed distribution whose name and version match the pin. Keep a separate
+executor and bundle for each independent Crank installation. The service mounts
+only declared targets read-only and adds them to Python's import path after the
+standard library, in normalized distribution-name order. Python startup still
+skips `.pth` files and site configuration. Jobs do not install or download packages. A missing,
+unreadable, incomplete or mismatched installation yields a durable
+`dependency_unavailable` error before the source runs. For a 202 response, poll
+the same task ID for that result.
 
 ## Isolation, limits and lifecycle
 
