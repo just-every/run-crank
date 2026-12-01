@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "7e65158d4b71af644b83cbcfc4b278f50b98aa70f2c3b5367ce0f61417e83712",
+      "sha256": "746c2ce1464170077c9f8944286395f25cf04401de16cbc87a438e17b16556fb",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -4176,7 +4176,7 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "cad3ba7ffef27b370383511ac4af52bf73449dbc8c1bc69b2183a5503ceb41d3",
+      "sha256": "416029d771564644e597f717cb5dcd77325764c93733e5085f34a3fadbba08d3",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
@@ -4344,7 +4344,7 @@
       "executable": false
     },
     "src/crank/zapier.ts": {
-      "sha256": "afe1689adccb9354d9136018b7ddda3e514d91ab0241192400986579bbe32980",
+      "sha256": "82d97a4beb2f0c3b993ea97006564152cc3155bf075fd341b700a5e3513ec9c9",
       "executable": false
     },
     "src/demo-usage.ts": {
@@ -7760,7 +7760,7 @@
       "executable": false
     },
     "tests/zapier-import-journey.mjs": {
-      "sha256": "794420d82f5ddb1b3e29b7efdc3ff9515f30eaddf88bf656b3a5e7bc85f82214",
+      "sha256": "4251d1358efdf3e231e7338c4aac6298e8c45943d5dc491f4415b04db839abe3",
       "executable": false
     },
     "tsconfig.json": {

@@ -32,7 +32,8 @@ function hasPrivateWebhookData(value: Json): boolean {
 const webhookApp = (value: Json | undefined) => typeof value === 'string' && /^WebHookCLIAPI(?:@\d+\.\d+\.\d+)?$/.test(value)
 const fieldName = (key: string) => /^[A-Za-z_][A-Za-z0-9_-]*$/.test(key) && !['__proto__', 'constructor', 'prototype'].includes(key)
 const manual = (field: string, reason: string): MappingResult => ({ effects: [], unmapped: [{ field, reason }] })
-const zapFields = new Set(['id', 'title', 'status', 'nodes'])
+const zapFields = new Set(['id', 'title', 'status', 'nodes', 'folder', 'folder_id', 'description',
+  'account_id', 'customuser_id', 'created_at', 'last_changed'])
 const stepFields = new Set(['id', 'title', 'account_id', 'customuser_id', 'paused', 'type_of', 'params', 'parent_id',
   'root_id', 'action', 'selected_api', 'authentication_id', 'created_at', 'last_changed'])
 

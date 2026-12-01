@@ -6,8 +6,9 @@ In Zapier, open **Settings → Security and data → Download my Zap workflows**
 and save the JSON. Account owners and super admins can also choose **Download
 private and shared Zap workflows**. Remove credentials and private webhook URLs
 before uploading. [Zapier workflow export instructions](https://help.zapier.com/hc/en-us/articles/8496308481933-Import-and-export-Zap-workflows-in-your-Team-or-Enterprise-account).
-Other members can export their own Zaps. Free and Professional plans lack this
-export option.
+Other members can export their own Zaps. For a separate account-data ZIP,
+extract `Zapfile.json` and check that it has the classic shape described below.
+[Zapier account-data export instructions](https://help.zapier.com/hc/en-us/articles/8496289406349-Export-or-delete-your-Zapier-account-data).
 
 As a Crank owner, open **Move in → Move from Zapier**, select the downloaded
 JSON, and choose **Plan Zapier import**. Review mapped Zaps and manual conversions,
@@ -20,8 +21,8 @@ top-level fields in the incoming JSON. Crank gives blank titles a name based on
 the Zap ID, collapses identical repeats, and reports conflicting IDs. Other
 graphs, app account bindings and advanced request settings need manual
 conversion and are identified in the review. The original export is your
-reference for file metadata, source ownership, timestamps and activation
-state. New drafts use Crank's owner, timestamps and inactive state.
+reference for file metadata, folders, descriptions, source ownership, timestamps
+and activation state. New drafts use Crank's owner, timestamps and inactive state.
 
 The imported trigger expects one JSON object per POST. Check each sender for
 GET, PUT, non-JSON and top-level array deliveries before switching it. Zapier

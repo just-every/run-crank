@@ -141,7 +141,10 @@ export async function zapierImportJourney() {
       assert.equal((await status(a, 'n8n')).status, 404, 'n8n cannot read a Zapier plan')
       assert.equal((await status(b, 'zapier')).status, 404, 'the second owner cannot read the first plan')
 
-      const secondCompany = await review(b, JSON.stringify({ ...document, zaps: [{ ...first, title: 'Other company’s Zap' }] }))
+      const secondCompany = await review(b, JSON.stringify({ ...document, zaps: [
+        { ...first, title: 'Other company’s Zap', folder_id: 23, description: 'Intake for the other company' },
+      ] }))
+      assert.match(secondCompany.html, /folders, descriptions/)
       await apply(b, secondCompany.fields)
       assert.equal((await b.get(`workflows/${created.id}`)).name, 'Other company’s Zap')
       assert.deepEqual(await a.get('workflows'), drafts, 'the same source ID can be used independently')
