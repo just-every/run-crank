@@ -112,7 +112,7 @@ export async function runDetail(env: CrankEnv, actor: Actor, runId: string) {
 
 /** Runs received since the start of today in the workflow's timezone, with failed and waiting counts. */
 export async function runsToday(env: CrankEnv, workflowId: string) {
-  const graph = options.editedStep?.graph ?? JSON.parse((await getWorkflow(env, workflowId)).draft_json) as Graph
+  const graph = JSON.parse((await getWorkflow(env, workflowId)).draft_json) as Graph
   const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone), since = new Date(startOfDay(Date.now(), zone)).toISOString()
   const row = await stmt(env, `SELECT COUNT(*) AS runs, SUM(status='failed' AND COALESCE(json_extract(error_json,'$.category'),'')!='uncertain') AS failed, SUM(status='awaiting_approval') AS awaiting_approval FROM crank_wf_runs WHERE workflow_id=? AND mode='production' AND received_at>=?`, workflowId, since).first<{ runs: number; failed: number | null; awaiting_approval: number | null }>()
   return { since, timezone: zone, runs: row?.runs ?? 0, failed: row?.failed ?? 0, awaiting_approval: row?.awaiting_approval ?? 0 }

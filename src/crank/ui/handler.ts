@@ -137,7 +137,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       }
       return document('Method not allowed', '<p>Open the intake form page to continue.</p>', actor, 405)
     }
-    const editorPage = async (id:string,params:URLSearchParams,preview?:unknown,editFeedback?:EditFeedback,status=200) => {
+    const editorPage = async (id:string,params:URLSearchParams,preview?:unknown,editFeedback?:EditFeedback,status=200,feedRefresh?:unknown) => {
       const [data,state,waiting] = await Promise.all([workflowData(read,id,params,actor),read('/api/crank/state'),read('/api/crank/workflow-runs?status=awaiting_approval&limit=100')])
       let customPicker=''
       const selected=findNode(data.workflow.draft,params.get('step')??'')??flatten(nodes(data.workflow.draft)).at(-1)
@@ -159,7 +159,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         if(params.get('watch_fields')) { const response=await call(`/api/crank/workflows/${encodeURIComponent(id)}/trigger/fields`);const value:any=await response.json();if(response.ok)result=value;else error=value.error }
         customPicker += watchedFieldsPanel(id,data.workflow.draft.trigger,result,error)
       }
-      const view = editorView({...data,preview,editFeedback,customPicker,tokens:state.tokens ?? [],people:state.people ?? [],approvals:state.runs.filter((r:any)=>r.state==='pending').length+waiting.runs.length})
+      const view = editorView({...data,sampleData:{...data.sampleData,feedRefresh},preview,editFeedback,customPicker,tokens:state.tokens ?? [],people:state.people ?? [],approvals:state.runs.filter((r:any)=>r.state==='pending').length+waiting.runs.length})
       return document(data.workflow.name,view.content,actor,status,view.page)
     }
     if (request.method === 'POST' && url.pathname.startsWith('/app/import/make/')) {
@@ -471,6 +471,8 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
       if(response.status===403 && result.error==='step_up_required')return page('Confirm by email',gatewayConfirmation(),{},403)
       if(!response.ok) return page('Action refused',`<p class="notice">${esc(result.error)}</p><p>No success was reported. Review the latest state before retrying.</p><a href="${back ?? (path.includes('/imports')?'/app/import':'/app')}">Return to workspace</a>`,{},response.status)
       if (completion && result.signing_secret) return page('Completion webhook signing secret', completionSigningSecret(result))
+      const feedRefresh = /^\/api\/crank\/workflows\/([^/]+)\/samples\/refresh-feed$/.exec(path)
+      if (feedRefresh) return editorPage(decodeURIComponent(feedRefresh[1]),new URLSearchParams({step:'trigger',tab:'test'}),undefined,undefined,200,result)
       if(result.url && /\/samples\/listen$/.test(path)) return page('Waiting for webhook',`<section class="panel"><h2>Waiting for one sample</h2><p>Send a POST to this draft URL before ${esc(result.expires_at)}. The URL is shown once and never starts a production run.</p><label>Draft sample URL<input readonly value="${esc(result.url)}"></label><a class="btn btn-secondary" href="${esc(back ?? '/app')}">Refresh captured samples</a></section>`)
       if(result.code && path==='/api/crank/gateways')return page('Gateway enrollment',`<section class="panel"><h2>Enroll your gateway</h2><p>This code is shown once and expires ${esc(result.expires_at)}. Its authority is bound to environment ${esc(result.gateway.environment)}. Use the customer gateway CLI and save its state in a private file.</p><label>Single-use enrollment code<input type="text" autocomplete="off" readonly aria-label="Enrollment code" value="${esc(result.code)}"></label><p>Private database and storage credentials stay in the gateway manifest.</p><a href="/app/connections">Return to connections</a></section>`)
       if(result.address && /\/email-aliases$/.test(path)) return page('Inbound address created',`<section class="panel"><h2>Save this address</h2><label>Inbound address<input readonly autocomplete="off" value="${esc(result.address)}"></label><p>${esc(result.routing)}</p><a href="/app/settings/email">Return to email settings</a></section>`)

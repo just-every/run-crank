@@ -114,6 +114,7 @@
 .folded[open] .folded-gist { visibility: hidden; }
 .folded[open] .folded-mark { transform: rotate(180deg); }
 .inspector-note { color: var(--body); font-size: 13px; margin-bottom: 8px; }
+.feed-samples li { padding-block: 8px; overflow-wrap: anywhere; }
 .field { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: 13px; color: #3d527d; }
 .field-label { overflow-wrap: anywhere; }
 /* Read-only values: set as text on a hairline row, not as input boxes (the editor edits through the draft API). */
