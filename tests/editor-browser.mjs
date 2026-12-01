@@ -215,6 +215,13 @@ try {
   await searchForm.getByRole('button',{name:'Find workflows',exact:true}).click();
   await expect(page.locator('.list-row[href*="/app/workflows/"]')).toHaveCount(0);
 
+  // Changing a draft's trigger must leave the published manual workflow runnable.
+  await page.goto(base+'?step=trigger');
+  await currentSettings().getByLabel('Trigger type',{exact:true}).selectOption({label:'Webhook'});
+  await submit(currentSettings(),'Save trigger');
+  await expect(currentSettings().getByRole('heading',{name:'Webhook settings',exact:true})).toBeVisible();
+  await runAndInspect('Standard response','standard lead',202);
+
   // Set up a production webhook entirely in the editor, then deliver from outside the session.
   await page.goto(h.origin+'/app');
   await create.getByLabel('Workflow name',{exact:true}).fill('Warehouse deliveries');
@@ -287,5 +294,14 @@ try {
   await expect(runRows.first()).toContainText('Webhook');
   await expect(runRows.first().locator('.run-status')).toHaveText('Success');
   await shot('webhook-one-run');
+
+  // Editing methods on an existing graph preserves exact keys and other settings.
+  const existingTrigger={type:'webhook',dedup:{key:'body.Delivery ID ',window_minutes:15},raw:true,response:{mode:'immediate',status:202}};
+  const existing=await h.post('workflows',{name:'Existing partner webhook',graph:{trigger:existingTrigger,steps:[]}},h.owner,201);
+  await page.goto(h.origin+'/app/workflows/'+existing.id+'?step=trigger');
+  await expect(currentSettings().getByLabel('Deduplication field',{exact:true})).toHaveValue(existingTrigger.dedup.key);
+  await currentSettings().getByRole('checkbox',{name:'PUT',exact:true}).uncheck();
+  await submit(currentSettings(),'Save webhook settings');
+  await expect.poll(async()=>(await h.get('workflows/'+existing.id)).draft.trigger).toEqual({...existingTrigger,methods:['POST','GET']});
   console.log('Native visual editor PASS: no-code construction, typed named mappings, field errors, stable graph, stale and revoked saves, deliberate publication, both exact branch outputs, and one run from duplicate webhook deliveries; proof at 1440 and 390.');
 } finally {await browser?.close();await runtime.close()}

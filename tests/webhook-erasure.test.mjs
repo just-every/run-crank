@@ -17,7 +17,7 @@ test('TRIG-001: workflow erasure removes released event copies and decisions, su
   fake.routes.set('ledger.example', () => jsonResponse({ receipt: 'private-erasure-customer-812' }));
   const h = await harness(target, { edge: fake.edge });
   try {
-    const workflow = await publish(h, 'Private event erasure', { trigger: { type: 'webhook', envelope: true }, steps: [
+    const workflow = await publish(h, 'Private event erasure', { trigger: { type: 'webhook', envelope: true, methods: ['POST'] }, steps: [
       { id: 'review', type: 'approval', input: { customer: '{{trigger.input.customer}}' } },
       { id: 'deliver', type: 'http', input: { method: 'POST', url: 'https://ledger.example/invoices', body: { customer: '{{trigger.input.customer}}' } } },
     ] });
@@ -88,7 +88,13 @@ test('TRIG-001: workflow erasure removes released event copies and decisions, su
       await restored.post('data/restore', { archive: later, confirm: 'RESTORE' });
       const restoredAudit = new Map((await restored.get('audit')).map(row => [row.id, row]));
       assert.deepEqual(auditAfter.map(row => restoredAudit.get(row.id)), auditAfter, 'snapshots preserve the anonymized chronology');
-      assert.equal((await restored.get('workflows/' + workflow.id)).status, 'paused');
+      const restoredWorkflow = await restored.get('workflows/' + workflow.id);
+      assert.equal(restoredWorkflow.status, 'paused');
+      assert.deepEqual(restoredWorkflow.draft, (await h.get('workflows/' + workflow.id)).draft);
+      assert.deepEqual((await restored.get(`workflows/${workflow.id}/versions/1`)).graph, (await h.get(`workflows/${workflow.id}/versions/1`)).graph);
+      assert.deepEqual(restoredWorkflow.hooks, [], 'receiving credentials stay in the original installation');
+      const sourcePath = new URL(url).pathname;
+      assert.equal((await deliver(restored, restored.origin + sourcePath, envelope(event, input))).status, 404);
       const restoredUrl = await hookUrl(restored, workflow);
       await restored.post(`workflows/${workflow.id}/resume`, {}, restored.owner, 409);
       const review = (await restored.get(`workflows/${workflow.id}`)).restore;

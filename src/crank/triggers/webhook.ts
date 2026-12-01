@@ -85,8 +85,11 @@ export async function receiveHook(request: Request, env: CrankEnv, secret: strin
       envelope = body; key = 'event:' + body.event_id
     } else {
       const path = trigger.dedup?.key as string | undefined
-      const sources = { body: inbound.body, header: inbound.headers, query: inbound.query }
-      const value = path ? lookup(sources, path).value : undefined
+      // Header names are case-insensitive and normalized by Headers. Read only
+      // the filtered headers so credentials cannot become stored dedup keys.
+      const value = path?.startsWith('header.')
+        ? lookup(inbound.headers, path.slice('header.'.length).toLowerCase()).value
+        : path ? lookup({ body: inbound.body, query: inbound.query }, path).value : undefined
       key = value !== undefined && value !== null && value !== '' ? 'key:' + String(value) : 'digest:' + await bodyDigest(inbound)
     }
     const payload = envelope ? { event_id: envelope.event_id, input: envelope.input } : { method: inbound.method, headers: inbound.headers, query: inbound.query, body: inbound.body, files: inbound.files, ...(inbound.raw !== undefined ? { raw: inbound.raw } : {}) }

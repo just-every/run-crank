@@ -166,7 +166,7 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
     if (!methods.length) return fail('methods', 'Choose at least one request method.')
     trigger.methods = methods
     if (trigger.envelope !== true) {
-      const key = form.dedup_key?.trim()
+      const key = form.dedup_key?.trim() ? form.dedup_key : undefined
       if (key && !WEBHOOK_DEDUP_PATH.test(key)) return fail('dedup_key', 'Use a path starting with body., header. or query.')
       const dedup = isObject(trigger.dedup) ? trigger.dedup : {}
       if (key) dedup.key = key

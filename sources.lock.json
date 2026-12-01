@@ -4056,7 +4056,7 @@
       "executable": false
     },
     "src/crank/triggers/webhook.ts": {
-      "sha256": "4e32a6772eeeffdd9cd732eadf904af56f91d77cabefa7186e3f27a26cf178da",
+      "sha256": "a1dff4124bd1805030d7df12d6cdd254c2d4344f83286a26f59451ee6df47098",
       "executable": false
     },
     "src/crank/triggers/xml.ts": {
@@ -4100,7 +4100,7 @@
       "executable": false
     },
     "src/crank/ui/editor/index.ts": {
-      "sha256": "61cda41fbf1e458700ab1eeb37869e09151415227d2d185f35f84c25bc80f599",
+      "sha256": "e9b4ab1259d035dddf1feea3e2f9921d9e7acee08fc3ffd6ab3a91a34bfba771",
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
@@ -4116,7 +4116,7 @@
       "executable": false
     },
     "src/crank/ui/editor/native.ts": {
-      "sha256": "ec331abdf4221767db29ca0e474054b8bed93b7297404eb9b2c76694d9272604",
+      "sha256": "a681e1b0746c4035ba3ec947c5accdbd75d829c00ca93ee4bdd03d92b71d0c87",
       "executable": false
     },
     "src/crank/ui/editor/restore.ts": {
@@ -7228,7 +7228,7 @@
       "executable": false
     },
     "tests/editor-browser.mjs": {
-      "sha256": "0188d3050d5deb277188e42ea5789834df81ea56d2c0acb76d49b23dc6113a75",
+      "sha256": "9d8b3285588f790af12b9eab39b9d92b4a366fba273fb5f07415889a0c4af675",
       "executable": false
     },
     "tests/effect-readback-journey.mjs": {
@@ -7724,7 +7724,7 @@
       "executable": false
     },
     "tests/triggers.test.mjs": {
-      "sha256": "e726b292dbcf8998937cb7d1d9c4abbf3a91ae351a4f5c58f29c30c0dd51645c",
+      "sha256": "355897b033dd311265530849da0a93d13735684dd635ab189459f4dec3b2e99e",
       "executable": false
     },
     "tests/typeform-search-browser.mjs": {
@@ -7744,7 +7744,7 @@
       "executable": false
     },
     "tests/webhook-erasure.test.mjs": {
-      "sha256": "0feffcd4e30f28212252fa480cf746b7b62ca3c842272136f61e530b869a4fa1",
+      "sha256": "73f67bf660b7d1a78187321af72ce751c06b6a32a9a55f4e69cb9749ca57ae17",
       "executable": false
     },
     "tests/worker.ts": {

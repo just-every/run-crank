@@ -108,6 +108,19 @@ test('A webhook header credential admits deliveries but is never kept in run his
   assert.ok(!JSON.stringify(await runs(h, w)).includes(secret));
 });
 
+test('TRIG-001: webhook header deduplication matches header names case-insensitively', async () => {
+  const workflow = await publish(h, 'Header deduplication', { trigger: { type: 'webhook', dedup: { key: 'header.X-Event-ID' } }, steps: [] });
+  const url = await hookUrl(h, workflow);
+  const first = await deliver(h, url, form('status=received', { 'x-event-id': 'event-1' }));
+  assert.equal(first.value.accepted, true);
+  const retry = await deliver(h, url, form('status=retried', { 'X-Event-Id': 'event-1' }));
+  assert.equal(retry.value.duplicate, true);
+  assert.equal(retry.value.run_id, first.value.run_id);
+  const next = await deliver(h, url, form('status=received', { 'x-event-id': 'event-2' }));
+  assert.equal(next.value.accepted, true);
+  assert.equal((await runs(h, workflow)).length, 2);
+});
+
 test('Webhook responses with workflow-chosen content render sandboxed, without script or app-origin authority', async () => {
   const markup = '<p>Order delayed</p><script>globalThis.crankInjected=1</script>';
   const status = await publish(h, 'Order status page', { trigger: { type: 'webhook', methods: ['GET'], response: { mode: 'sync', timeout_ms: 5000 } }, steps: [
