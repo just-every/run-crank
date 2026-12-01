@@ -99,5 +99,8 @@
       ]
     }
   ],
-  "nightly": []
+  "nightly": [],
+  "readers": {
+    "tests/connector-catalog-browser.mjs": []
+  }
 }

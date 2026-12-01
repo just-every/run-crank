@@ -7132,7 +7132,7 @@
       "executable": false
     },
     "tests/connector-catalog-browser.mjs": {
-      "sha256": "86dc0f3e1ffffda39474b0fac8a927f1ee4c6859bbfaf0d996c6ffbe0f2de314",
+      "sha256": "347a45b1d583c49765605d58f9612138bad3dc54fe26da6e491d410f8beae09a",
       "executable": false
     },
     "tests/crank.test.mjs": {
@@ -7760,7 +7760,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "56b25d2bf3177af0d520abb0390e937290396dcf1df37148cfd6dc4dc81b676c",
+      "sha256": "3646857448ab62d51cb02e08802cde3757e04688ac106a5bf61dc5cce08ce224",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

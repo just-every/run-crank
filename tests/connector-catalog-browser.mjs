@@ -53,7 +53,7 @@ try {
     await page.screenshot({path: join(evidence, `${width}-slack-action.png`)});
 
     await search('Add row to Google Sheets');
-    const sheets = catalog.getByRole('listitem').filter({has: catalog.getByRole('heading', {name: 'Google Sheets', exact: true})});
+    const sheets = catalog.getByRole('listitem').filter({has: page.getByRole('heading', {name: 'Google Sheets', exact: true})});
     await expect(sheets.getByText('Append row')).toBeVisible();
     await expect(sheets.getByText('Unavailable', {exact: true})).toBeVisible();
     await expect(catalog.getByRole('link', {name: 'Review a custom connector'})).toHaveAttribute('href', '#custom-connectors');
