@@ -52,7 +52,8 @@ test('WORK-005 DATA-001 DATA-002: cancellation reports remote confirmation, task
  });
  const h=await harness('https://unused.example',{edge:edge.edge});let receiving;
  try{
-  const c=await connection(h,{app:'http',label:'Owner Linux executor',auth_kind:'bearer',domains:['executor.example'],secret:{token:fakeSecret('executor')}}),w=await publish(h,'Long-running customer normalization',codeGraph(c.id,{aggregate_memory_mb:96}));
+  const dependencies={'crank-fixture':'1.2.3'};
+  const c=await connection(h,{app:'http',label:'Owner Linux executor',auth_kind:'bearer',domains:['executor.example'],secret:{token:fakeSecret('executor')}}),w=await publish(h,'Long-running customer normalization',codeGraph(c.id,{aggregate_memory_mb:96,dependencies}));
   const run=await startRun(h,w,{customer:'Harbour Workshop'}),pending=await startRun(h,w,{customer:'Restore remains inactive'});
   const stopped=await h.post(`workflow-runs/${run.id}/cancel`);assert.equal(stopped.status,'cancelled');assert.equal(stopped.executor_tasks[0].status,'cancelled');assert.equal(cancelled,1);
   const after=edge.requests.length;await h.tick(Date.now());assert.equal(edge.requests.length,after,'cancelled work never resumes');
@@ -61,7 +62,7 @@ test('WORK-005 DATA-001 DATA-002: cancellation reports remote confirmation, task
   const exported=await archive(h);const items=exported.trim().split('\n').map(JSON.parse).flatMap(p=>p.items??[]),refs=items.filter(i=>i.kind==='row'&&i.table==='crank_executor_tasks');assert.equal(refs.length,3);assert.ok(refs.every(i=>i.row.active===0));
   const archivedRequests=edge.requests.length;
   receiving=await harness('https://unused.example',{edge:edge.edge});await receiving.post('data/restore',{archive:exported,confirm:'RESTORE'});
-  assert.equal(edge.requests.length,archivedRequests,'restored task references never contact the source executor');assert.equal((await receiving.get('workflow-runs/'+pending.id)).status,'paused');assert.equal((await receiving.get(`workflows/${w.id}/versions/1`)).graph.steps[0].aggregate_memory_mb,96,'inactive restore retains the declared published quota');
+  assert.equal(edge.requests.length,archivedRequests,'restored task references never contact the source executor');assert.equal((await receiving.get('workflow-runs/'+pending.id)).status,'paused');const restoredStep=(await receiving.get(`workflows/${w.id}/versions/1`)).graph.steps[0];assert.equal(restoredStep.aggregate_memory_mb,96,'inactive restore retains the declared published quota');assert.deepEqual(restoredStep.dependencies,dependencies,'inactive restore retains the declared published pins');
   const portableRows=text=>text.trim().split('\n').map(JSON.parse).flatMap(part=>part.items??[]).filter(item=>item.kind==='row').map(({table,row})=>JSON.stringify({table,row})).sort();
   const original=portableRows(exported),received=portableRows(await archive(receiving)),added=received.filter(row=>!original.includes(row));
   assert.deepEqual(added.map(row=>[JSON.parse(row).table,JSON.parse(row).row.action]),[['crank_audit','data.restore']]);

@@ -615,9 +615,19 @@ See [the Linux executor](../executors/linux/README.md) for installation and the
 public task protocol. Code source belongs to the immutable published graph;
 execution inputs and outputs use the run's existing sealing, retention and erasure.
 
-This slice supports standard libraries and exact installed `runtime_version`
-declarations. Nonempty dependencies and egress declarations are refused before
-publication. Wall time is in milliseconds (100–60000); memory is MiB of virtual
+Code jobs support standard libraries and exact installed `runtime_version`
+declarations. Python steps can also declare
+`"dependencies": {"example-dist": "1.2.3"}` on the step. Use up to 16 distribution
+names with literal versions in normalized PEP 440 form. Ranges, wildcards, URLs,
+template expressions, duplicate normalized distribution names and nonempty
+dependencies on JavaScript or TypeScript steps are rejected during authoring.
+The pins are frozen at publication and shown in the step inspector. The Linux
+service mounts the requested versions from its owner-provisioned offline bundle.
+A missing, unreadable, incomplete or mismatched installation fails the task
+with `dependency_unavailable` before executing the source. Cron reads back that
+task under the same ID after restart.
+
+Wall time is in milliseconds (100–60000); memory is MiB of virtual
 address space **per process** (Python 64–2048; JavaScript/TypeScript 512–2048),
 not an aggregate RSS quota. This meaning is unchanged for existing declarations.
 Optional `aggregate_memory_mb` (integer 32–2048 MiB) adds a separate whole-task
@@ -634,8 +644,8 @@ cancellation and crash recovery kill remaining descendants and remove the task
 cgroup; restart returns the retained outcome without launching another task.
 The operator must provide the delegated cgroup described in the Linux executor
 README. Omitting the new field retains the previous per-process-only behavior.
-Network-enabled jobs, versioned third-party dependencies and heavier browser and
-ETL executors remain unfinished clause obligations.
+Network-enabled jobs and heavier browser and ETL executors remain unfinished
+clause obligations.
 
 An optional `output_schema` declares the returned JSON value, independently of the
 task envelope. It supports exactly one `type`: `object`, `array`, `string`,
@@ -674,7 +684,10 @@ contact the source executor. Local run erasure deletes these references. The sep
 owner-hosted executor retains output and value-free task identity after deleting its
 source/input workspace; its independent output retention is the owner's responsibility.
 Crank's Data inventory discloses the executor recipient and source/input field
-categories. This slice inherits HTTP-002's unresolved private-DNS transport boundary;
+categories, including dependency names and versions as a field category.
+Archives retain the declarations with their graphs. The receiving owner provisions
+packages separately and explicitly adopts the workflow before using them.
+This slice inherits HTTP-002's unresolved private-DNS transport boundary;
 it does not claim an enforcing Base egress service or hosted deployment qualification.
 
 ### Reviewed custom connectors and private gateways

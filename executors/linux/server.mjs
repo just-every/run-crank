@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 import { openStore, identity, publicTask, terminal } from './store.mjs';
-import { runtimeInfo, validatePayload, prepareJob, launchJob, messages, MAX_OUTPUT, recoverJob } from './sandbox.mjs';
+import { runtimeInfo, validatePayload, dependencyMounts, prepareJob, launchJob, messages, MAX_OUTPUT, recoverJob } from './sandbox.mjs';
 
 const MAX_REQUEST = MAX_OUTPUT;
 const interrupted = { category: 'interrupted', message: 'Executor stopped; task outcome is uncertain and it will not be relaunched.' };
@@ -37,6 +37,8 @@ export async function createExecutor(options = {}) {
   if (typeof dataDir !== 'string' || !path.isAbsolute(dataDir)) throw new Error('An absolute private data directory is required');
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid executor port');
   const cgroupRoot = options.cgroupRoot ?? process.env.CRANK_EXECUTOR_CGROUP;
+  const pythonBundle = options.pythonBundle ?? process.env.CRANK_EXECUTOR_PYTHON_BUNDLE;
+  if (pythonBundle !== undefined && !path.isAbsolute(pythonBundle)) throw new Error('Python bundle must be an absolute directory path');
   const runtime = runtimeInfo();
   const store = openStore(dataDir);
   // Linux abstract sockets give an OS-held, crash-released lock without stale PID files.
@@ -58,8 +60,13 @@ export async function createExecutor(options = {}) {
     try {
       if (terminal.has(store.read(id).status)) return;
       store.save({ ...store.read(id), status: 'running' });
+      const mounts = dependencyMounts(pythonBundle, payload);
+      if (mounts === null) {
+        store.save({ ...store.read(id), status: 'failed', error: { category: 'dependency_unavailable', message: messages.dependency_unavailable } });
+        return;
+      }
       let config;
-      try { config = await prepareJob(runtime, payload, path.join(store.tasks, id), cgroupRoot); }
+      try { config = await prepareJob(runtime, payload, path.join(store.tasks, id), cgroupRoot, mounts); }
       catch {
         if (!terminal.has(store.read(id).status)) store.save({ ...store.read(id), status: 'failed', error: { category: 'invalid_source', message: messages.invalid_source } });
         return;
@@ -176,7 +183,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     process.once('SIGTERM', stop);
     process.once('SIGINT', stop);
   } catch {
-    console.error('Executor startup failed: check Linux non-root user, runtime tools, token, private data directory and port.');
+    console.error('Executor startup failed: check Linux non-root user, runtime tools, token, private data directory, Python bundle path and port.');
     process.exitCode = 1;
   }
 }

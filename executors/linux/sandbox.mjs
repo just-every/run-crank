@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { transform } from 'esbuild';
+import { pythonDependencyPins } from '../../src/crank/executors/python-dependencies.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const python = '/usr/bin/python3';
@@ -18,6 +19,7 @@ export const messages = {
   execution_failed: 'Task execution failed or an operating system resource limit was reached.',
   sandbox_unavailable: 'Linux sandbox could not be started.',
   invalid_source: 'Task source could not be compiled.',
+  dependency_unavailable: 'An exact Python dependency is unavailable in the owner-provisioned bundle.',
 };
 
 export function runtimeInfo() {
@@ -36,7 +38,7 @@ export function runtimeInfo() {
 
 export function validatePayload(value, runtime) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return 'Expected a task object.';
-  if (Object.keys(value).some(key => !['language', 'source', 'input', 'timeout_ms', 'memory_mb', 'aggregate_memory_mb', 'allowed_egress', 'runtime_version'].includes(key))) return 'Unsupported task field.';
+  if (Object.keys(value).some(key => !['language', 'source', 'input', 'timeout_ms', 'memory_mb', 'aggregate_memory_mb', 'allowed_egress', 'runtime_version', 'dependencies'].includes(key))) return 'Unsupported task field.';
   if (!['python', 'javascript', 'typescript'].includes(value.language)) return 'Supported languages are python, javascript and typescript.';
   if (typeof value.source !== 'string' || !value.source.trim() || !Object.hasOwn(value, 'input')) return 'Source and JSON input are required.';
   if (!Array.isArray(value.allowed_egress) || value.allowed_egress.length) return 'Only explicit allowed_egress: [] is supported; network access is unavailable.';
@@ -45,10 +47,44 @@ export function validatePayload(value, runtime) {
   if (!Number.isInteger(value.memory_mb) || value.memory_mb < minimum || value.memory_mb > 2048) return `memory_mb must be an integer from ${minimum} to 2048 (virtual address space).`;
   if (Object.hasOwn(value, 'aggregate_memory_mb') && (!Number.isInteger(value.aggregate_memory_mb) || value.aggregate_memory_mb < 32 || value.aggregate_memory_mb > 2048)) return 'aggregate_memory_mb must be an integer from 32 to 2048 (whole-task resident memory).';
   if (value.runtime_version !== undefined && value.runtime_version !== runtime[value.language]) return 'Requested runtime version is unavailable; an exact installed version is required.';
+  try { pythonDependencyPins(value.dependencies, value.language); }
+  catch (error) { return error.message; }
   return null;
 }
 
-function command(runtime, payload, sourceDir) {
+export function dependencyMounts(bundle, payload) {
+  const mounts = [];
+  for (const [name, version] of pythonDependencyPins(payload.dependencies, payload.language)) {
+    if (!bundle) return null;
+    const distribution = path.join(bundle, name);
+    const directory = path.join(distribution, version);
+    // Select only real subdirectories of the owner's bundle, never a symlink
+    // to another version or a path outside it.
+    try {
+      if (!fs.lstatSync(distribution).isDirectory() || !fs.lstatSync(directory).isDirectory()) return null;
+      // A target directory can exist after an incomplete install or contain a
+      // different wheel. Check the installed distribution before exposing it.
+      const installed = fs.readdirSync(directory).filter(entry => entry.endsWith('.dist-info'));
+      if (installed.length !== 1) return null;
+      const info = installed[0];
+      const dist = info.slice(0, -'.dist-info'.length);
+      const separator = dist.lastIndexOf('-');
+      if (separator < 0 || dist.slice(0, separator).toLowerCase().replace(/[-_.]+/g, '-') !== name ||
+          dist.slice(separator + 1) !== version) return null;
+      const infoPath = path.join(directory, info);
+      const metadata = path.join(infoPath, 'METADATA');
+      if (!fs.lstatSync(infoPath).isDirectory() || !fs.lstatSync(metadata).isFile()) return null;
+      fs.accessSync(metadata, fs.constants.R_OK);
+    } catch (error) {
+      if (['EACCES', 'EPERM', 'ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) return null;
+      throw error;
+    }
+    mounts.push([directory, `/dependencies/${name}`]);
+  }
+  return mounts;
+}
+
+function command(runtime, payload, sourceDir, mounts) {
   const args = [bwrap, '--unshare-all', '--unshare-user', '--die-with-parent', '--disable-userns', '--cap-drop', 'ALL', '--clearenv', '--hostname', 'crank-task',
     '--dir', '/usr', '--dir', '/usr/bin', '--dir', '/usr/lib',
     '--ro-bind', '/usr/lib/x86_64-linux-gnu', '/usr/lib/x86_64-linux-gnu',
@@ -58,6 +94,7 @@ function command(runtime, payload, sourceDir) {
     '--ro-bind', path.join(here, 'wrappers'), '/wrappers', '--chdir', '/work',
     '--setenv', 'HOME', '/work', '--setenv', 'TMPDIR', '/tmp', '--setenv', 'LANG', 'C.UTF-8'];
   if (payload.language === 'python') {
+    for (const [directory, target] of mounts) args.push('--ro-bind', directory, target);
     args.push('--ro-bind', runtime.pythonLibrary, runtime.pythonLibrary,
       '--ro-bind', runtime.pythonBinary, runtime.pythonBinary, '--remount-ro', '/', '--', runtime.pythonBinary, '-I', '-S', '/wrappers/python.py');
   } else {
@@ -67,7 +104,7 @@ function command(runtime, payload, sourceDir) {
   return args;
 }
 
-export async function prepareJob(runtime, payload, taskDir, cgroupRoot) {
+export async function prepareJob(runtime, payload, taskDir, cgroupRoot, mounts) {
   const sourceDir = path.join(taskDir, 'job');
   fs.mkdirSync(sourceDir, { mode: 0o700 });
   const source = payload.language === 'typescript'
@@ -76,7 +113,7 @@ export async function prepareJob(runtime, payload, taskDir, cgroupRoot) {
   fs.writeFileSync(path.join(sourceDir, payload.language === 'python' ? 'code.py' : 'code.mjs'), source, { mode: 0o600 });
   fs.writeFileSync(path.join(sourceDir, 'input.json'), JSON.stringify(payload.input), { mode: 0o600 });
   const config = path.join(taskDir, 'supervisor.json');
-  fs.writeFileSync(config, JSON.stringify({ command: command(runtime, payload, sourceDir), timeout_ms: payload.timeout_ms, memory_mb: payload.memory_mb, task_dir: taskDir, task_id: path.basename(taskDir), ...(Object.hasOwn(payload, 'aggregate_memory_mb') ? { aggregate_memory_mb: payload.aggregate_memory_mb, cgroup_root: cgroupRoot } : {}) }), { mode: 0o600 });
+  fs.writeFileSync(config, JSON.stringify({ command: command(runtime, payload, sourceDir, mounts), timeout_ms: payload.timeout_ms, memory_mb: payload.memory_mb, task_dir: taskDir, task_id: path.basename(taskDir), ...(Object.hasOwn(payload, 'aggregate_memory_mb') ? { aggregate_memory_mb: payload.aggregate_memory_mb, cgroup_root: cgroupRoot } : {}) }), { mode: 0o600 });
   return config;
 }
 
