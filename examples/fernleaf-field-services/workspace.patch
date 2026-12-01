@@ -1,0 +1,33 @@
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -18,7 +18,7 @@
+   --rer-focus: #1667e0;
+   --rer-link: #061943;
+   --rer-radius: 16px;
+-  --rer-accent: #011646;
++  --rer-accent: #24583A;
+   --rer-accent-text: #ffffff;
+   --rer-logo: url('/brand/mark.svg');
+ }
+--- a/src/branding.json
++++ b/src/branding.json
+@@ -1,4 +1,4 @@
+ {
+-  "name": "Crank",
+-  "primaryColor": "#011646"
++  "name": "Fernleaf Field Services",
++  "primaryColor": "#24583A"
+ }
+--- a/src/workspace.json
++++ b/src/workspace.json
+@@ -1,6 +1,6 @@
+ {
+-  "purpose": "{deployment} connects incoming events to approved actions, with every run visible.",
+-  "tagline": "The busywork runs itself. Crank connects your apps and runs every step on schedule: a 100% free, open source alternative to Zapier, Make and Workato.",
+-  "flowsIntro": "Workflows run unattended once published; approval steps and approval flows wait for an owner.",
+-  "footer": "Published workflows run unattended; approval steps are optional"
++  "purpose": "{deployment} coordinates grounds maintenance across Portland.",
++  "tagline": "Plan the next crew visit and sign off on longer jobs.",
++  "flowsIntro": "Assign open work orders to a Portland crew. Dispatch reviews visits booked for four hours or longer.",
++  "footer": "Portland crew dispatch"
+ }

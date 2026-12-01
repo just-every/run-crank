@@ -3,13 +3,14 @@
 // the purpose and tagline with the product's own when it has one.
 import type { EditionIdentity } from './base/identity'
 import branding from './branding.json'
+import workspace from './workspace.json'
 import site from '../deploy-site.json'
 
 export const identity: EditionIdentity = {
   product: branding.name,
   deployment: branding.name,
-  purpose: '{deployment} connects incoming events to approved actions, with every run visible.',
-  tagline: 'The busywork runs itself. Crank connects your apps and runs every step on schedule: a 100% free, open source alternative to Zapier, Make and Workato.',
+  purpose: workspace.purpose,
+  tagline: workspace.tagline,
   signInPath: '/signin',
   // The run site `rer deploy --site` publishes (deploy-site.json).
   runSite: `https://${site.domain}`,

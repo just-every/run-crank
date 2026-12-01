@@ -23,7 +23,10 @@ Crank keeps its setup inputs in these files.
   migration, start, health, owner, sign-in, deployment and portability behavior;
 - `scripts/installer/ui/seed.mjs` and its background artwork, which describe
   the product presentation for setup surfaces;
-- `src/branding.json`, which stores the app's actual name and color.
+- `src/branding.json`, which stores the app's name and primary colour;
+- `src/workspace.json` for Lobby and signed-in wording, and
+  `public/rer-theme.css` for the matching action colour and text contrast.
+  See [Brand the installed workspace](docs/ADAPTING.md#brand-the-installed-workspace).
 
 The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
 `SESSION_SECRET`, `INSTALLATION_KEY` and `SETUP_TOKEN`. The CLI may prompt

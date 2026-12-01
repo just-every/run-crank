@@ -21,7 +21,7 @@ button, input, select, textarea { font-family: inherit; }
   --rer-wordmark-tracking: -.035em;
 
   /* Ink and paper */
-  --navy: #011646;
+  --navy: var(--rer-accent, #011646);
   --ink: var(--rer-text);
   --body: #4e5a73;
   --soft: #6b7690;

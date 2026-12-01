@@ -1,18 +1,14 @@
-diff --git a/public/fonts/fonts.css b/public/fonts/fonts.css
-index 09dc4e0c..b0675d8f 100644
---- a/public/fonts/fonts.css
-+++ b/public/fonts/fonts.css
-@@ -21,7 +21,7 @@ button, input, select, textarea { font-family: inherit; }
-   --rer-wordmark-tracking: -.035em;
-
-   /* Ink and paper */
--  --navy: #011646;
-+  --navy: #24574A;
-   --ink: var(--rer-text);
-   --body: #4e5a73;
-   --soft: #6b7690;
-diff --git a/src/branding.json b/src/branding.json
-index 2b6de162..fdb6573f 100644
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -18,7 +18,7 @@
+   --rer-focus: #1667e0;
+   --rer-link: #061943;
+   --rer-radius: 16px;
+-  --rer-accent: #011646;
++  --rer-accent: #24574A;
+   --rer-accent-text: #ffffff;
+   --rer-logo: url('/brand/mark.svg');
+ }
 --- a/src/branding.json
 +++ b/src/branding.json
 @@ -1,4 +1,4 @@
@@ -22,54 +18,16 @@ index 2b6de162..fdb6573f 100644
 +  "name": "Saltmarsh Outdoor Co.",
 +  "primaryColor": "#24574A"
  }
-diff --git a/src/crank/ui/document.ts b/src/crank/ui/document.ts
-index 5606011a..54cf1212 100644
---- a/src/crank/ui/document.ts
-+++ b/src/crank/ui/document.ts
-@@ -1,3 +1,4 @@
-+import branding from '../../branding.json'
- import { fontHead } from '../../base/font-head'
- import { shell, type Page } from './shell'
- export const esc = (value:unknown) => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
-@@ -32,5 +33,5 @@ export const plural = (count:number, one:string, many=one+'s') => `${count.toLoc
- export async function document(title:string,content:string,actor?:any,status=200,page:Page={}) {
-   // Existing view alerts already announce their own errors; keep one announcement.
-   const feedback = status >= 400 && !/\srole\s*=\s*["']alert["']/i.test(content) ? `<div role="alert">${content}</div>` : content
--  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Crank</title><link rel="icon" href="/brand/mark.svg">${fontHead}<link rel="stylesheet" href="/rer-theme.css"><link rel="stylesheet" href="/ui/shell.css"><link rel="stylesheet" href="/ui/pages.css"><link rel="stylesheet" href="/ui/tooltips.css">${page.editor?'<link rel="stylesheet" href="/ui/editor.css">':''}<script src="/crank.js" defer></script><script src="/decision.js" defer></script></head><body class="crank-app">${shell(title,feedback,actor,page)}</body></html>`,{status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'strict-origin','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}})
-+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · ${esc(branding.name)}</title><link rel="icon" href="/brand/mark.svg">${fontHead}<link rel="stylesheet" href="/rer-theme.css"><link rel="stylesheet" href="/ui/shell.css"><link rel="stylesheet" href="/ui/pages.css"><link rel="stylesheet" href="/ui/tooltips.css">${page.editor?'<link rel="stylesheet" href="/ui/editor.css">':''}<script src="/crank.js" defer></script><script src="/decision.js" defer></script></head><body class="crank-app">${shell(title,feedback,actor,page)}</body></html>`,{status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'strict-origin','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}})
- }
-diff --git a/src/crank/ui/handler.ts b/src/crank/ui/handler.ts
-index 064b8d9d..2f8f8b0f 100644
---- a/src/crank/ui/handler.ts
-+++ b/src/crank/ui/handler.ts
-@@ -354,7 +354,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
-     if(url.pathname==='/app') {
-       const filters=new URLSearchParams();for(const key of ['q','folder'])if(url.searchParams.get(key))filters.set(key,url.searchParams.get(key)!)
-       const [workflows,connections] = await Promise.all([read('/api/crank/workflows?'+filters),read('/api/crank/connections')])
--      return page('Flows',flowsView(state,env.CRANK_TARGET_ORIGIN ?? (env.AUTH_LOCAL==='true'?'http://127.0.0.1:9051':'https://inbox.example.com'),workflows,connections,url.searchParams),{state,intro:'Workflows run unattended once published; approval steps and approval flows wait for an owner.'})
-+      return page('Flows',flowsView(state,env.CRANK_TARGET_ORIGIN ?? (env.AUTH_LOCAL==='true'?'http://127.0.0.1:9051':'https://inbox.example.com'),workflows,connections,url.searchParams),{state,intro:'Track returns from the Maine warehouse and review exceptions before restocking.'})
-     }
-     const workflowPath = /^\/app\/workflows\/([^/]+)$/.exec(url.pathname)
-     if(workflowPath) return editorPage(decodeURIComponent(workflowPath[1]),url.searchParams)
-diff --git a/src/crank/ui/shell.ts b/src/crank/ui/shell.ts
-index 082882fd..f34a911b 100644
---- a/src/crank/ui/shell.ts
-+++ b/src/crank/ui/shell.ts
-@@ -1,3 +1,4 @@
-+import branding from '../../branding.json'
- import { esc } from './document'
- import { icon } from './icons'
- import { navigation } from './navigation'
-@@ -26,10 +27,10 @@ const shortName = (name: string) => { const [first, last] = name.split(/\s+/); r
- function topBar(title: string, actor: any, page: Page) {
-   const crumbs = page.crumbs?.length ? `<nav class="crumbs" aria-label="Breadcrumb">${page.crumbs.map(([label, href]) => `<a href="${esc(href)}">${esc(label)}</a><span aria-hidden="true">/</span>`).join('')}<strong aria-current="page">${esc(title)}</strong></nav>` : ''
-   const person = actor ? `<a class="search control-tooltip" href="/app/runs#run-search" aria-label="Search runs" aria-describedby="search-tooltip"><span class="control-tooltip-label" role="tooltip" id="search-tooltip">Search runs</span>${icon('search')}</a><a class="person control-tooltip" href="/app/account" aria-describedby="account-tooltip" aria-label="${esc(actor.name)} · ${esc(actor.team?.role ?? actor.product_role ?? actor.role)}"><span class="control-tooltip-label" role="tooltip" id="account-tooltip">Your account</span><span class="avatar" aria-hidden="true">${esc(initials(actor.name ?? ''))}</span><span class="person-name">${esc(shortName(actor.name ?? ''))}<small>${esc(actor.team?.role ?? actor.product_role ?? actor.role)}</small></span></a>` : ''
--  return `<header class="top-bar${page.bar ? ' has-bar' : ''}"><a class="lockup" href="/app" aria-label="Crank flows"><img src="/brand/mark.svg" alt="" width="44" height="44"><span data-rer-name>Crank</span></a>${crumbs}${page.bar ? `<div class="bar-actions">${page.bar}</div>` : ''}<div class="top-person">${person}</div></header>`
-+  return `<header class="top-bar${page.bar ? ' has-bar' : ''}"><a class="lockup" href="/app" aria-label="${esc(branding.name)} flows"><img src="/brand/mark.svg" alt="" width="44" height="44"><span data-rer-name>${esc(branding.name)}</span></a>${crumbs}${page.bar ? `<div class="bar-actions">${page.bar}</div>` : ''}<div class="top-person">${person}</div></header>`
- }
-
- export function shell(title: string, content: string, actor: any, page: Page) {
-   const heading = page.editor ? '' : `<div class="page-head"><div><h1>${esc(title)}</h1>${page.intro ? `<p class="page-intro">${page.intro}</p>` : ''}</div>${page.tools ? `<div class="page-tools">${page.tools}</div>` : ''}</div>`
--  return `<a class="skip-link" href="#main">Skip to main content</a>${topBar(title, actor, page)}<div class="app-frame${page.editor ? ' is-editor' : ''}">${actor ? navigation(title, actor.role === 'owner', page.approvals ?? 0, page.section) : ''}<main class="crank" id="main" tabindex="-1"><div class="notice" data-decision-status role="status" aria-live="polite" aria-atomic="true" tabindex="-1" hidden></div>${heading}${content}<footer class="app-footer">Crank · Published workflows run unattended; approval steps are optional</footer></main></div>`
-+  return `<a class="skip-link" href="#main">Skip to main content</a>${topBar(title, actor, page)}<div class="app-frame${page.editor ? ' is-editor' : ''}">${actor ? navigation(title, actor.role === 'owner', page.approvals ?? 0, page.section) : ''}<main class="crank" id="main" tabindex="-1"><div class="notice" data-decision-status role="status" aria-live="polite" aria-atomic="true" tabindex="-1" hidden></div>${heading}${content}<footer class="app-footer">${esc(branding.name)} · Maine warehouse operations</footer></main></div>`
+--- a/src/workspace.json
++++ b/src/workspace.json
+@@ -1,6 +1,6 @@
+ {
+-  "purpose": "{deployment} connects incoming events to approved actions, with every run visible.",
+-  "tagline": "The busywork runs itself. Crank connects your apps and runs every step on schedule: a 100% free, open source alternative to Zapier, Make and Workato.",
+-  "flowsIntro": "Workflows run unattended once published; approval steps and approval flows wait for an owner.",
+-  "footer": "Published workflows run unattended; approval steps are optional"
++  "purpose": "{deployment} tracks warehouse returns.",
++  "tagline": "Review incoming returns before restocking.",
++  "flowsIntro": "Track returns from the Maine warehouse and review exceptions before restocking.",
++  "footer": "Maine warehouse operations"
  }

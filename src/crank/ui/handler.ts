@@ -37,6 +37,7 @@ import { encryptionPanel, retentionPanels, retentionPreview, sensitivePanel } fr
 import { authorize, requireOwner, requirePrepare, requireWriteOrigin } from '../access'
 import { canonical, digest, requireValue, type CrankEnv } from '../model'
 import { authResponse } from '../../auth.server'
+import workspace from '../../workspace.json'
 import { document, esc } from './document'
 import { flowsView, runsView } from './flows'
 import { runView } from './run'
@@ -515,7 +516,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
     if(url.pathname==='/app') {
       const filters=new URLSearchParams();for(const key of ['q','folder'])if(url.searchParams.get(key))filters.set(key,url.searchParams.get(key)!)
       const [workflows,connections] = await Promise.all([read('/api/crank/workflows?'+filters),read('/api/crank/connections')])
-      return page('Flows',flowsView(state,env.CRANK_TARGET_ORIGIN ?? (env.AUTH_LOCAL==='true'?'http://127.0.0.1:9051':'https://inbox.example.com'),workflows,connections,url.searchParams),{state,intro:'Workflows run unattended once published; approval steps and approval flows wait for an owner.'})
+      return page('Flows',flowsView(state,env.CRANK_TARGET_ORIGIN ?? (env.AUTH_LOCAL==='true'?'http://127.0.0.1:9051':'https://inbox.example.com'),workflows,connections,url.searchParams),{state,intro:esc(workspace.flowsIntro)})
     }
     const workflowPath = /^\/app\/workflows\/([^/]+)$/.exec(url.pathname)
     if(workflowPath) return editorPage(decodeURIComponent(workflowPath[1]),url.searchParams)

@@ -10,6 +10,27 @@ in private storage.
 The [Harbour & Vine edition](../examples/harbour-and-vine/README.md) uses these
 steps for a two-site wine bar's stock transfers.
 
+## Brand the installed workspace
+
+Set the name and primary colour in `src/branding.json` before first setup.
+Set the matching literal `--rer-accent` and its contrasting `--rer-accent-text`
+in `public/rer-theme.css`. Sign-in and the workspace use that theme. The header,
+browser title and footer use the saved name. Edit the plain text in
+`src/workspace.json` for the Lobby purpose, tagline, Flows introduction and
+footer. The purpose accepts the existing `{deployment}` placeholder.
+Restart dev after changing edition files. Store the changes in your edition
+branch and regenerate its source lock. Each example patch selects one edition.
+
+## Update a workflow you moved in
+
+In **Flows**, open the imported workflow, expand **Edit draft graph**, and
+copy the current JSON before editing. Keep its mapped steps and import
+metadata in `settings`. Paste the revised graph and select **Save draft
+graph**. This updates the same draft ID. The editor checks the displayed
+draft digest. If another editor saved first, reload and review their changes
+before reapplying yours. Preview the rule before estimating and publishing.
+**Advanced graph import** on the Flows list creates a separate workflow.
+
 ## Add a category to manual runs
 
 In a native graph's manual trigger, declare `input_choices` as an object

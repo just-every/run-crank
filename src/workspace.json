@@ -1,0 +1,6 @@
+{
+  "purpose": "{deployment} connects incoming events to approved actions, with every run visible.",
+  "tagline": "The busywork runs itself. Crank connects your apps and runs every step on schedule: a 100% free, open source alternative to Zapier, Make and Workato.",
+  "flowsIntro": "Workflows run unattended once published; approval steps and approval flows wait for an owner.",
+  "footer": "Published workflows run unattended; approval steps are optional"
+}

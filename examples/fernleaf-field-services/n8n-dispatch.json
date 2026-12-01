@@ -1,0 +1,34 @@
+{
+  "id": "fernleaf-dispatch-v1",
+  "name": "Crew visit dispatch",
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "America/Los_Angeles" },
+  "nodes": [
+    {
+      "id": "start",
+      "name": "Dispatch desk",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "id": "ticket",
+      "name": "Record visit ticket",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [240, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "order", "name": "work_order", "type": "string", "value": "={{ $json.work_order }}" },
+            { "id": "site", "name": "site", "type": "string", "value": "={{ $json.site }}" },
+            { "id": "minutes", "name": "minutes", "type": "number", "value": "={{ $json.minutes }}" }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": { "Dispatch desk": { "main": [[{ "node": "Record visit ticket", "type": "main", "index": 0 }]] } }
+}

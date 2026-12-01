@@ -10,10 +10,8 @@ review. This workflow sends no requests to that system.
 ## Try the edition
 
 From a checkout containing this example, create an isolated local worktree.
-The patch uses Crank's branding configuration for the installed Lobby and
-updates the workspace header, tab title, footer wording and colours. The app
-shell hardcodes some text and colours in this revision, so the patch changes
-those source files in the example worktree.
+The patch sets the edition’s name, theme accent, Lobby and dispatch wording in
+Crank’s [workspace settings](../../docs/ADAPTING.md#brand-the-installed-workspace).
 
 ```sh
 git worktree add --detach ../crank-harbour-and-vine HEAD

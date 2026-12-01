@@ -5,7 +5,7 @@ body.crank-app { --app-field-edge: #8290a8; --app-control-edge: #8290a8; --soft:
 .crank-app :where(h1, h2, h3, h4, p, dl, dd, pre, ol, ul) { margin: 0; }
 .crank-app :where(ol, ul) { padding: 0; list-style: none; }
 .crank-app a { color: inherit; }
-.crank-app :focus-visible { outline: 3px solid #011646; outline-offset: 3px; border-radius: 6px; scroll-margin-block: 16px; }
+.crank-app :focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; border-radius: 6px; scroll-margin-block: 16px; }
 .crank-app code, .crank-app pre, .crank-app .mono { font-family: var(--font-mono); font-size: 13px; }
 .crank-app code { overflow-wrap: anywhere; }
 .crank-app pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-field); background: var(--row); line-height: 1.6; max-width: 100%; }
@@ -69,8 +69,8 @@ main.crank { min-width: 0; padding: 28px 30px 24px; background: var(--app-sheet)
 /* Buttons: navy primary, quiet secondary, red-outlined danger. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 17px; border: 1px solid var(--app-control-edge); border-radius: 11px; background: rgba(255, 255, 255, .92); color: var(--ink); font: 600 14px/1.2 var(--font-body); text-decoration: none; white-space: nowrap; cursor: pointer; }
 .btn:hover { background: #f1f7ff; }
-.btn-primary { background: var(--navy); border-color: var(--navy); color: #fff; box-shadow: 0 10px 20px -14px rgba(1, 22, 70, .8); }
-.btn-primary:hover { background: #0d2766; }
+.btn-primary { background: var(--navy); border-color: var(--navy); color: var(--rer-accent-text, #fff); box-shadow: 0 10px 20px -14px rgba(1, 22, 70, .8); }
+.btn-primary:hover { background: color-mix(in srgb, var(--navy) 88%, var(--rer-text)); }
 .btn-danger { color: #b3263e; border-color: #ebbcc5; }
 .btn-small { min-height: 34px; padding: 6px 13px; font-size: 13px; }
 .btn[disabled] { opacity: .55; cursor: default; }
@@ -252,7 +252,7 @@ a.list-row:hover { background: var(--row); border-radius: 10px; }
 }
 
 /* Keyboard focus stays distinct from both the control and its surrounding sheet. */
-.crank-app :is(input, select, textarea):focus-visible { outline: 3px solid #011646; outline-offset: 3px; box-shadow: none; }
+.crank-app :is(input, select, textarea):focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; box-shadow: none; }
 .skip-link { position: absolute; z-index: 200; left: 12px; top: 12px; padding: 10px 16px; background: white; color: var(--ink); border: 1px solid var(--navy); border-radius: 8px; transform: translateY(-160%); }
 .skip-link:focus { transform: none; }
 .crank-app :is(h1, h2, h3, h4, p, summary) { overflow-wrap: anywhere; }

@@ -19,10 +19,8 @@ rer dev
 Keep the patch's changes in the company's source branch before taking a
 backup. Stage the changes and regenerate `sources.lock.json` using
 [Crank verification](../../VERIFY-WORKFLOW.md#maintain-the-adopted-files)
-before committing. `src/branding.json` is the existing setup and sign-in branding
-input. The signed-in shell, its main action color and the Flows introduction
-needed source changes. The patch keeps those changes out of the generic seed.
-Restart the app after applying the patch to a running checkout.
+before committing. The patch uses the [workspace settings](../../docs/ADAPTING.md#brand-the-installed-workspace)
+for the name, action colour and warehouse wording. Restart the app after applying the patch to a running checkout.
 
 In **Flows**, open **Advanced graph import**. Name the workflow
 **Warehouse return triage**, paste [returns.graph.json](returns.graph.json)

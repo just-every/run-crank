@@ -1,0 +1,5 @@
+[
+  { "work_order": "FL-4171", "crew": "eastbank", "site": "Sellwood courtyard", "minutes": 180 },
+  { "work_order": "FL-4172", "crew": "west-hills", "site": "Hillsdale community grounds", "minutes": 240 },
+  { "work_order": "FL-4173", "crew": "north-loop", "site": "St Johns rain garden", "minutes": 300 }
+]
