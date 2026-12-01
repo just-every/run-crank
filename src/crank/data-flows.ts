@@ -79,6 +79,12 @@ export async function dataFlows(env: CrankEnv) {
       fields: ['event_id', ...config.fields], credentials: s.kind === 's3' ? 'Sealed S3 access/signing key and optional session token' : `Sealed ${s.kind} token`,
       ...(config.region ? { region: `${config.region} (owner-configured; not provider-verified)` } : {}) })
   }
+  const completion = await stmt(env, `SELECT s.id,s.endpoint,w.name FROM crank_completion_subscriptions s
+    JOIN crank_workflows w ON w.id=s.workflow_id WHERE s.endpoint!='' AND s.revoked_at IS NULL ORDER BY s.id`).all<{ id: string; endpoint: string; name: string }>()
+  for (const s of completion.results) add({ id: `completion-webhook:${s.id}`, kind: 'webhook', label: s.name, state: 'enabled',
+    recipients: [recipient(s.endpoint)], purpose: 'Signed notifications of terminal production workflow outcomes',
+    fields: ['event ID, type and timestamps', 'workflow, run and subscription IDs', 'terminal run status'],
+    credentials: 'Per-subscription signing secret, sealed on this installation. The receiver gets a signature.' })
   const legacy = await stmt(env, 'SELECT id,name,status,target_url FROM crank_flows ORDER BY id').all<{ id: string; name: string; status: string; target_url: string }>()
   for (const f of legacy.results) add({ id: `flow:${f.id}`, kind: 'delivery', label: f.name, state: f.status, recipients: [recipient(f.target_url)], purpose: 'Owner-approved immutable HTTP delivery',
     fields: ['approved event input JSON', 'stable idempotency key'], credentials: env.CRANK_TARGET_TOKEN ? 'Installation CRANK_TARGET_TOKEN' : 'No destination token configured' })

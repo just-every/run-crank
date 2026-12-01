@@ -64,6 +64,8 @@ export async function eraseWorkflowRun(env: CrankEnv, actor: Actor | null, porta
       {table:'crank_drift_continuations',from:'crank_drift_proposals',on:{proposal_id:'id'}},
       {table:'crank_drift_continuations',from:'crank_wf_runs',on:{run_id:'id'}},
       { table: 'crank_notice_attempts', from: 'crank_notice_deliveries', on: {delivery_id:'id'} },
+      { table: 'crank_completion_deliveries', from: 'crank_wf_runs', on: { run_id: 'id' } },
+      { table: 'crank_completion_attempts', from: 'crank_completion_deliveries', on: { subscription_id: 'subscription_id', event_seq: 'event_seq' } },
       { table: 'crank_agent_followups', from: 'crank_wf_runs', on: {run_id:'id'} },
       ...['crank_agent_followup_recipients','crank_agent_followup_contacts','crank_agent_followup_authorizations'].map(table=>({table,from:'crank_agent_followups',on:{followup_id:'id'}})),
       { table: 'crank_collect_assignments', from: 'crank_waits', on: {wait_id:'id'} },

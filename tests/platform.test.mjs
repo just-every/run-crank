@@ -323,3 +323,8 @@ async function duplicateRetryJourney() {
 test('Per-client MCP connector tools enforce exact grants, approvals, history, restart and revocation',async()=>{
  const {mcpClientJourney}=await import('./mcp-client-journey.mjs');await mcpClientJourney();
 });
+
+test('PLATFORM-001: Owner-approved completion webhooks sign terminal events and retain retries across restart and rotation', async () => {
+  const { completionWebhookJourney } = await import('./completion-webhook-journey.mjs');
+  await completionWebhookJourney();
+});

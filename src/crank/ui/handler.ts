@@ -57,6 +57,7 @@ import { recurringPanel, recurringTaskView } from './recurring'
 import { authoringCreateView, authoringInput, authoringPath, authoringView } from './authoring'
 import { makeMoveInAction, makeMoveInView } from './make-move-in'
 import { browserIntakeValues, intakeApiPath, intakeDetails, intakeList, intakePath, intakeRecord, intakeSubmit } from './intake-forms'
+import { completionAttempts, completionSigningSecret, completionSubscriptions } from './completion-webhooks'
 
 const redirect = (location:string) => new Response(null,{status:303,headers:{location,'cache-control':'no-store'}})
 // A form may name where to return after its action: a path inside the app, nothing else.
@@ -455,11 +456,14 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         input.bindings = form.test_binding ? { [form.test_binding]: form.test_connection } : {}
         delete input.test_binding; delete input.test_connection
       }
+      const completion = /^\/api\/crank\/v1\/workflows\/[^/]+\/completion-webhooks(?:\/[^/]+\/(?:rotate|revoke))?$/.test(path)
+      if (completion && form.approved !== undefined) input.approved = form.approved === 'true'
       const response = await call(path,input)
       if(path==='/api/crank/data/export' && response.ok) return response
       const result:any = await response.json()
       if(response.status===403 && result.error==='step_up_required')return page('Confirm by email',gatewayConfirmation(),{},403)
       if(!response.ok) return page('Action refused',`<p class="notice">${esc(result.error)}</p><p>No success was reported. Review the latest state before retrying.</p><a href="${back ?? (path.includes('/imports')?'/app/import':'/app')}">Return to workspace</a>`,{},response.status)
+      if (completion && result.signing_secret) return page('Completion webhook signing secret', completionSigningSecret(result))
       if(result.url && /\/samples\/listen$/.test(path)) return page('Waiting for webhook',`<section class="panel"><h2>Waiting for one sample</h2><p>Send a POST to this draft URL before ${esc(result.expires_at)}. The URL is shown once and never starts a production run.</p><label>Draft sample URL<input readonly value="${esc(result.url)}"></label><a class="btn btn-secondary" href="${esc(back ?? '/app')}">Refresh captured samples</a></section>`)
       if(result.code && path==='/api/crank/gateways')return page('Gateway enrollment',`<section class="panel"><h2>Enroll your gateway</h2><p>This code is shown once and expires ${esc(result.expires_at)}. Its authority is bound to environment ${esc(result.gateway.environment)}. Use the customer gateway CLI and save its state in a private file.</p><label>Single-use enrollment code<input type="text" autocomplete="off" readonly aria-label="Enrollment code" value="${esc(result.code)}"></label><p>Private database and storage credentials stay in the gateway manifest.</p><a href="/app/connections">Return to connections</a></section>`)
       if(result.address && /\/email-aliases$/.test(path)) return page('Inbound address created',`<section class="panel"><h2>Save this address</h2><label>Inbound address<input readonly autocomplete="off" value="${esc(result.address)}"></label><p>${esc(result.routing)}</p><a href="/app/settings/email">Return to email settings</a></section>`)
@@ -497,6 +501,20 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
     }
     const workflowPath = /^\/app\/workflows\/([^/]+)$/.exec(url.pathname)
     if(workflowPath) return editorPage(decodeURIComponent(workflowPath[1]),url.searchParams)
+    const completionPath = /^\/app\/workflows\/([^/]+)\/completion-webhooks(?:\/([^/]+))?$/.exec(url.pathname)
+    if (completionPath) {
+      requireOwner(actor)
+      const id = encodeURIComponent(decodeURIComponent(completionPath[1]))
+      const workflow = await read('/api/crank/workflows/' + id)
+      const api = `/api/crank/v1/workflows/${id}/completion-webhooks`
+      const options = { state, crumbs: [[workflow.name, '/app/workflows/' + id]] }
+      if (completionPath[2]) {
+        const subscriptionPath = api + '/' + encodeURIComponent(decodeURIComponent(completionPath[2]))
+        const [subscription, attempts] = await Promise.all([read(subscriptionPath), read(subscriptionPath + '/attempts?' + url.searchParams)])
+        return page('Completion webhook delivery', completionAttempts(workflow.id, subscription, attempts), options)
+      }
+      return page('Completion webhooks', completionSubscriptions(workflow.id, await read(api + '?' + url.searchParams), Boolean(workflow.restore)), options)
+    }
     if(url.pathname==='/app/runs') {
       const q = url.searchParams.get('q') ?? '', status = url.searchParams.get('status') ?? '', workflow = url.searchParams.get('workflow') ?? ''
       const search = new URLSearchParams({limit:'50'}); if(q) search.set('q',q); if(status) search.set('status',status); if(workflow) search.set('workflow',workflow); for (const key of ['before','business_key','from','to','error']) { const value = url.searchParams.get(key); if(value) search.set(key,value) }

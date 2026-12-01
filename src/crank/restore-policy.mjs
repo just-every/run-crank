@@ -40,6 +40,8 @@ export const importSafety = {
   crank_subflow_versions: { active: [0] },
   crank_subflow_calls: {status:['interrupted'],lease_id:[null],lease_expires_at:[null]},
   crank_notice_deliveries: { active: [0], lease_id: [null], lease_expires_at: [null] },
+  crank_completion_subscriptions: { endpoint: [''], secret_iv: [null], secret_ciphertext: [null] },
+  crank_completion_deliveries: { lease_id: [null], lease_until: [null] },
   crank_gateways: {status:['revoked'],code_hash:[null],code_expires_at:[null],credential_hash:[null],public_key:[null],fingerprint:[null]},
   crank_gateway_grants: {status:['revoked']},
   crank_custom_versions: {status:['needs_review'],sandbox_json:[null]},
@@ -74,6 +76,8 @@ export function importRow(table, row) {
   if (table === 'crank_subflow_calls') return {...row,...(['queued','running','paused'].includes(row.status) ? {status:'interrupted'} : {}),lease_id:null,lease_expires_at:null};
   if (table === 'crank_subflow_versions') return {...row,active:0};
   if (table === 'crank_notice_deliveries') return {...row,active:0,lease_id:null,lease_expires_at:null};
+  if (table === 'crank_completion_subscriptions') return { ...row, endpoint: '', secret_iv: null, secret_ciphertext: null };
+  if (table === 'crank_completion_deliveries') return { ...row, lease_id: null, lease_until: null };
   if(table==='crank_gateways')return {...Object.fromEntries(Object.entries(row).map(([key,value])=>[key,['code_hash','code_expires_at','credential_hash','public_key','fingerprint'].includes(key)?null:value])),status:'revoked'};
   if(table==='crank_gateway_grants')return {...row,status:'revoked'};
   if (table === 'crank_custom_versions') return {...row,status:'needs_review',sandbox_json:null};
@@ -161,6 +165,15 @@ export async function validateRestore({ read }) {
     if (!subflows.has(row.subflow_version_id) || !(await rows('crank_wf_runs')).some(run=>run.id===row.run_id) || !(await rows('crank_wf_steps')).some(step=>step.run_id===row.run_id && step.path===row.path && step.type==='subflow' && step.operation_key===row.operation_key)) return false;
   }
   const workflows = new Map((await rows('crank_workflows')).map(row => [row.id, row]));
+  const subscriptions = new Map((await rows('crank_completion_subscriptions')).map(row => [row.id, row]));
+  if (subscriptions.size) {
+    const runWorkflows = new Map((await rows('crank_wf_runs')).map(run => [run.id, run.workflow_id]));
+    for (const subscription of subscriptions.values()) if (!workflows.has(subscription.workflow_id)) return false;
+    for (const delivery of await rows('crank_completion_deliveries')) {
+      const subscription = subscriptions.get(delivery.subscription_id);
+      if (!subscription || subscription.workflow_id !== runWorkflows.get(delivery.run_id)) return false;
+    }
+  }
   for (const sample of await rows('crank_workflow_samples')) {
     if (!workflows.has(sample.workflow_id) || !['manual','webhook','history','schema'].includes(sample.source) || sample.source === 'history' && !(await rows('crank_wf_runs')).some(run => run.id === sample.source_id && run.workflow_id === sample.workflow_id)) return false;
     try { JSON.parse(sample.payload_json); JSON.parse(sample.uploads_json); } catch { return false; }
