@@ -13,7 +13,11 @@ key. You pay only for your own infrastructure, providers and model usage.
 
 ## Run it
 
-The same two lines as [run-crank.com/run](https://run-crank.com/run):
+Already have a checkout? Switch to your company branch, then run `rer dev` from its root.
+Follow [Adapt Crank](docs/ADAPTING.md) for workspace settings and workflows.
+See [local launch recovery](RUN-LOCALLY.md#recover-a-first-launch) if a pinned download fails.
+
+For a new checkout, use the two commands from [run-crank.com/run](https://run-crank.com/run).
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh
@@ -32,18 +36,9 @@ several minutes. Open the **RER_OPEN** link it prints, confirm the owner on
 Local development mail stays in the local outbox; nothing is emailed externally.
 If a command times out, repeat it to resume. Stop with `rer dev --stop`.
 
-If you already have a checkout, switch to your company branch and run `rer dev`
-from its root. The [Saltmarsh example](examples/saltmarsh/README.md) walks through
-adapting the workspace and running a native workflow for a Maine warehouse.
-
 For an installation with your own owner email, run `npx -y @runeditrun/rer install just-every/run-crank`, then `rer setup --owner-email you@example.com` from the checkout before `rer dev`. `rer dev --login`
 uses an ordinary email sign-in link from the gated development outbox instead
 of dev identity. `rer dev --as admin` and `--as member` open local role personas.
-
-Already on an adaptation branch? Run `rer dev` from that checkout. See
-[Adapt Crank for your business](docs/ADAPTING.md) for the workflow and upgrade
-rehearsal, and [local launch recovery](RUN-LOCALLY.md#recover-a-first-launch)
-if a pinned download fails.
 
 ## Do the first jobs
 
@@ -171,9 +166,11 @@ arbitrary n8n code. Destination credentials live only in deployment bindings.
 
 ## Development
 
-`rer verify` is the complete CI wall: build, typecheck, nine workflow HTTP tests,
-runtime smoke, real email-link sign-in and a static-site HTTP journey, followed by Base's built-app checks.
-Stop dev first. For a domain-only change run `pnpm run test:crank`.
+Stop dev before `rer verify`. It builds the Worker and site, typechecks, runs the
+shared checks and executes the shards in `verification.json`. For a short
+change-specific check, run the matching Node test, for example
+`node --test tests/app.test.mjs` for the workspace. See
+[Crank verification](VERIFY-WORKFLOW.md) for the browser install and shard list.
 There are no tests during build or deploy. See [ACCEPTANCE.md](ACCEPTANCE.md),
 [source attribution](docs/SOURCES.md), and [the command contract](SEED-COMMAND-CONTRACT.md).
 Owner guides are published on the run site at `/docs` and kept in [docs/](docs/GETTING-STARTED.md). Build the static homepage, `/run` and guides with `rer build --site`.

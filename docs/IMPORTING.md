@@ -38,7 +38,6 @@ removes drafts that still match the imported version and have no recorded use.
 The importer has been exercised with a synthetic classic-format export. Live
 Zapier exports and side-by-side source execution still need verification.
 
-## n8n
 ## Make blueprints
 
 Export the scenario as JSON in Make. In Crank, sign in as an owner, open
@@ -63,11 +62,24 @@ you undo an unused import.
 
 ## n8n workflows
 
-Crank supports a deliberately narrow n8n JSON export: a POST Webhook connected
-directly to one HTTP Request that forwards the complete incoming JSON body.
-The import creates draft flows. Review the new Crank webhook address and activate
-each draft explicitly before sending events. Source workflow activation does not
-activate a Crank flow. Importing never executes a workflow or sends an HTTP request.
+Use **Move in → Move from n8n** for a workflow downloaded from n8n. Review
+the import plan to see which kind of draft it will create.
+
+| Source workflow | Where to continue after approval |
+| --- | --- |
+| POST Webhook → HTTP Request forwarding the entire JSON body | Under **Flows**, activate the approval flow and have a separate preparer submit events. |
+| [Supported native graph](#native-multi-step-graphs), including Manual Trigger → Edit Fields (Set) | Under **Flows**, open the imported draft, preview it, save an owner estimate and publish. For a manual trigger, use **Run now**. |
+
+The export describes the automation. Open work orders, past executions and
+people have separate lifecycles. Keep a private copy of the source export and
+inventory its open records before cutover. Import each workflow once. Apply
+company rules to the resulting draft ID so its import journal stays attached.
+Use the workflow's normal input to admit outstanding work after review. For a
+small manual backlog, assign one dispatcher, reconcile each exact source ID in
+**Runs**, and record its Crank run ID before advancing. A manual submission
+starts a new run on each click, including after an uncertain response.
+Retain completed history in the incumbent archive and invite people in
+[Access](ACCESS.md).
 
 ## Compare a draft with captured source events
 

@@ -256,7 +256,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "b7f3c7a19ae0ab25a69ecc5c945807a3267b27c78f8d9eb7b39cbc7251abefbb",
+      "sha256": "6cbc245e831a3e857efb062bc7151fb1e26cb7b9c65abc05219e8c365b4b7d00",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -2108,7 +2108,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "c48c6aa60d8ce440345d93735bf3e0359899f7a0e5ad5d7ef2a43a4525dbcf76",
+      "sha256": "6025c44f57c4bbea1556a1e4ac215f168bade8fcca860aec6d726d976e5644bf",
       "executable": false
     },
     "RELEASE.json": {
