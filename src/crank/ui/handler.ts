@@ -41,7 +41,7 @@ import { accessView, accountView, dataView, restoreSummary } from './settings'
 import { appliedView, importView, previewView, refusalView } from './move-in-view'
 import { erasurePanels, subjectPreview } from './erasure-view'
 import { applyReviewed, DoorRefusal, undoPlan, uploadAndPlan } from './move-in'
-import { connectionsView } from './connections'
+import { connectionsView, connectorCatalogView } from './connections'
 import { providerConsentView } from './provider-consent'
 import { dataFlowsPanel } from './data-flows'
 import { approvalsView, workflowRunView } from './workflow-run'
@@ -390,7 +390,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
     if(url.pathname==='/app/connections') {
       const nativeOwner=actor.role==='owner' && ['native','dev'].includes(actor.kind)
       const [connections,custom,gateways,accounts,workflows]=await Promise.all([read('/api/crank/connections'),nativeOwner?read('/api/crank/custom-connectors'):[],nativeOwner?read('/api/crank/gateways'):{gateways:[],grants:[]},nativeOwner?read('/api/crank/service-accounts'):[],nativeOwner?read('/api/crank/workflows'):[]])
-      return page('Connections',connectionsView(connections,owner)+(nativeOwner?customConnectionsPanel(custom,gateways,true)+serviceAccountsPanel(accounts,workflows,[...connections,...gateways.gateways.filter((g:any)=>g.status==='active').map((g:any)=>({...g,id:gatewayScopeId(g.id)}))]):''),{state,intro:'The apps your workflows act on, each with one stored credential.'})
+      return page('Connections',connectionsView(connections,owner)+connectorCatalogView(url.searchParams.get('q'),nativeOwner)+(nativeOwner?customConnectionsPanel(custom,gateways,true)+serviceAccountsPanel(accounts,workflows,[...connections,...gateways.gateways.filter((g:any)=>g.status==='active').map((g:any)=>({...g,id:gatewayScopeId(g.id)}))]):''),{state,intro:'Manage connected accounts and browse what each app supports before connecting.'})
     }
     if(url.pathname==='/app/inbox') return page('Inbox',inboxPanel(await read('/api/crank/inbox')),{state,intro:'In-app requests addressed to you. The original workflow controls access and every decision.'})
     requireOwner(actor)

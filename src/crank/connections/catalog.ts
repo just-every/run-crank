@@ -8,7 +8,8 @@ import { SIGNATURE_PRESETS } from '../triggers/signatures'
 import { PROVIDERS } from './oauth'
 
 const SEARCH_OUTCOMES = { outcomes: ['found', 'not found', 'multiple matches', 'truncated'], no_match: ['halt', 'continue'], multi_match: ['first', 'stop', 'all'] }
-const op = (id: string, name: string, extra: Record<string, unknown> = {}) => ({ id, name, ...extra })
+export type CatalogOperation = { id: string; name: string; aliases?: string[] } & Record<string, unknown>
+const op = (id: string, name: string, extra: Record<string, unknown> = {}): CatalogOperation => ({ id, name, ...extra })
 
 /** Native apps and built-in tools that exist in this installation, with their exact operations. */
 export const CATALOG = [
@@ -39,14 +40,22 @@ export const CATALOG = [
     request_limit: HTTP_REQUEST_LIMIT, retry_policy: { read_attempts: RETRY_POLICY.read_attempts, write_attempts: 1, elapsed_ms: RETRY_POLICY.elapsed_ms, base_delay_ms: RETRY_POLICY.base_delay_ms, jitter_ms: RETRY_POLICY.jitter_ms },
     scopes: ['chat:write', 'chat:write.customize', 'im:write', 'users:read', 'users:read.email', 'channels:read', 'groups:read', 'channels:history', 'channels:manage', 'reactions:write'],
     triggers: [op('new_message', 'New message posted to a channel', { trigger: 'slack_event', event: 'message' }), op('new_mention', 'New mention of a chosen user', { trigger: 'slack_event', event: 'mention' }), op('app_mention', 'New mention of the connection', { trigger: 'slack_event', event: 'app_mention' }), op('new_reaction', 'New reaction added', { trigger: 'slack_event', event: 'reaction_added' })],
-    actions: ['send_channel_message', 'send_direct_message', 'reply_in_thread', 'update_message', 'delete_message', 'add_reaction'].map(name => op(name, name.replace(/_/g, ' '), { step: 'slack.' + name })),
+    actions: [
+      op('send_channel_message', 'Send channel message', {
+        step: 'slack.send_channel_message', aliases: ['Post a message to a channel'],
+        scopes: ['chat:write'],
+        restrictions: ['Channel names require channels:read or groups:read for the selected channel. Email mentions require users:read.email, and a custom name or icon needs chat:write.customize.'],
+      }),
+      ...['send_direct_message', 'reply_in_thread', 'update_message', 'delete_message', 'add_reaction'].map(name => op(name, name.replace(/_/g, ' '), { step: 'slack.' + name })),
+    ],
     searches: ['find_user_by_email', 'find_user_by_name', 'find_channel_by_name', 'find_message'].map(name => op(name, name.replace(/_/g, ' '), { step: 'slack.' + name, ...SEARCH_OUTCOMES, create_if_not_found: name === 'find_channel_by_name' })),
     pagination: 'cursor', limits: 'Slack tier rate limits; Retry-After honored', restrictions: ['Messages from bots never start Slack triggers', 'Custom name and icon need chat:write.customize'], needs_account: true },
 ]
 
 /** Apps on Zapier’s popular-apps list (16 Oct 2026) and the named SMB apps, with the clause that commits them. */
-export const PLANNED: Record<string, { name: string; clause: string; api: 'openapi' | 'rest' | 'partner' }> = {
-  google_sheets: { name: 'Google Sheets', clause: 'CONN-005', api: 'rest' }, google_drive: { name: 'Google Drive', clause: 'CONN-005', api: 'rest' }, airtable: { name: 'Airtable', clause: 'CONN-005', api: 'rest' },
+export const PLANNED: Record<string, { name: string; clause: string; api: 'openapi' | 'rest' | 'partner'; actions?: CatalogOperation[] }> = {
+  google_sheets: { name: 'Google Sheets', clause: 'CONN-005', api: 'rest', actions: [op('append_row', 'Append row', { aliases: ['Add a row to a spreadsheet'] })] },
+  google_drive: { name: 'Google Drive', clause: 'CONN-005', api: 'rest' }, airtable: { name: 'Airtable', clause: 'CONN-005', api: 'rest' },
   gmail: { name: 'Gmail', clause: 'CONN-003', api: 'rest' }, microsoft_outlook: { name: 'Microsoft Outlook', clause: 'CONN-003', api: 'openapi' },
   hubspot: { name: 'HubSpot', clause: 'CONN-006', api: 'openapi' }, salesforce: { name: 'Salesforce', clause: 'CONN-006', api: 'rest' }, stripe: { name: 'Stripe', clause: 'CONN-008', api: 'openapi' },
   facebook_lead_ads: { name: 'Facebook Lead Ads', clause: 'CONN-012', api: 'rest' }, google_forms: { name: 'Google Forms', clause: 'CONN-012', api: 'rest' }, typeform: { name: 'Typeform', clause: 'CONN-012', api: 'rest' },
@@ -62,4 +71,35 @@ export const PLANNED: Record<string, { name: string; clause: string; api: 'opena
   netsuite: { name: 'NetSuite', clause: 'CONN-007', api: 'rest' }, shopify: { name: 'Shopify', clause: 'CONN-008', api: 'rest' }, zendesk: { name: 'Zendesk', clause: 'CONN-009', api: 'openapi' },
   jira: { name: 'Jira Software Cloud', clause: 'CONN-009', api: 'openapi' }, microsoft_teams: { name: 'Microsoft Teams', clause: 'CONN-004', api: 'openapi' },
   openai: { name: 'ChatGPT (OpenAI)', clause: 'AI-001', api: 'openapi' }, anthropic: { name: 'Anthropic (Claude)', clause: 'AI-001', api: 'openapi' },
+}
+
+export const CATALOG_QUERY_LIMIT = 160
+const operationKinds = ['triggers', 'searches', 'actions'] as const
+type CatalogEntry = { app: string; name: string } & Partial<Record<typeof operationKinds[number], CatalogOperation[]>>
+
+const words = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? []
+
+export function searchCatalog(query: string) {
+  const terms = words(query)
+  if (query && !terms.length) return { shipped: [], unavailable: [] }
+  const matches = (fields: string[]) => {
+    const candidates = words(fields.join(' '))
+    return terms.every(term => candidates.some(word => word.startsWith(term)))
+  }
+  const result = (entry: CatalogEntry, aliases: string[] = []) => {
+    const appNames = [entry.app, entry.name, ...aliases]
+    const appMatches = matches(appNames)
+    const operations = operationKinds.map(kind => ({
+      kind,
+      items: entry[kind]?.filter(operation =>
+        appMatches || matches([...appNames, operation.id, operation.name, String(operation.step ?? ''), ...(operation.aliases ?? [])])) ?? [],
+    })).filter(group => group.items.length)
+    return { operations, matches: appMatches || operations.length > 0 }
+  }
+  const shipped = CATALOG.map(entry => ({ entry, ...result(entry, PLANNED[entry.app] ? [PLANNED[entry.app].name] : []) }))
+    .filter(item => item.matches).sort((a, b) => a.entry.name.localeCompare(b.entry.name))
+  const unavailable = Object.entries(PLANNED).filter(([app]) => !CATALOG.some(entry => entry.app === app))
+    .map(([app, planned]) => ({ entry: { app, ...planned }, ...result({ app, ...planned }) }))
+    .filter(item => item.matches).sort((a, b) => a.entry.name.localeCompare(b.entry.name))
+  return { shipped, unavailable }
 }

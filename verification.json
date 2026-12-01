@@ -50,6 +50,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
+        "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/connector-catalog\" node tests/connector-catalog-browser.mjs",
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/recurring\" node tests/recurring-browser.mjs",
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/sibling\" node tests/sibling-browser.mjs",
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/decision\" node tests/decision-browser.mjs",
