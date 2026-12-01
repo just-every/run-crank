@@ -7256,7 +7256,7 @@
       "executable": false
     },
     "tests/editor-browser.mjs": {
-      "sha256": "7c104c348019d8ae03572c05bf95f1043bcd94afffcc4f5bf92e8532d6a492e6",
+      "sha256": "8cad32ec131ae91912807c547f5de1ee3aa566ac269e8fda5ceb2cb57522dba1",
       "executable": false
     },
     "tests/effect-readback-journey.mjs": {

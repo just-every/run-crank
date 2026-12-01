@@ -221,7 +221,7 @@ try {
     await page.setViewportSize({width, height:1000});
     await page.goto(h.origin + '/app/workflows/' + stock.id);
     await page.locator('.run-menu > summary').click();
-    const select = page.getByLabel('Sending venue', {exact:true});
+    const select = page.getByRole('combobox', {name:'Sending venue', exact:true});
     assert.equal(await select.evaluate(field => field.validity.valueMissing), true);
     const menu = await page.locator('.run-menu .menu-body').boundingBox();
     assert.ok(menu && menu.x >= 0 && menu.x + menu.width <= width + 1, 'Run now menu fits ' + width);
