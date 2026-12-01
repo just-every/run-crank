@@ -29,6 +29,8 @@ import { workflowView } from '../agent-door/native-recovery'
 import { snapshotBindings } from './snapshot'
 import { adoptionStatements, pendingRestore, restoreReview } from './restore'
 import { RETRY_POLICY } from '../connectors/retry-policy'
+import { sampleSchema } from './sample-schema'
+import { prepareStarterRecipe } from './starter-recipes'
 
 export interface VersionRow { id: string; workflow_id: string; number: number; graph_json: string; graph_digest: string; declared_json: string; published_by: string; published_at: string; retired_at: string | null; retry_policy_json: string }
 
@@ -92,16 +94,26 @@ export async function createWorkflow(env: CrankEnv, actor: Actor, input: Record<
 
 async function createWorkflowDraft(env: CrankEnv, actor: Actor, input: Record<string, unknown>, command: WorkflowCommand | null) {
   if (command?.existing) return savedWorkflow(env, command.existing.workflow_id, command.existing, true)
-  const { graph } = checked(input.graph)
+  const recipe = input.starter_recipe === undefined ? undefined : await prepareStarterRecipe(input.starter_recipe)
+  const { graph } = checked(recipe?.graph ?? input.graph)
   const workflowId = id(), draftId = id(), at = now(), condition = commandCondition(command)
   if(actor.team)requireValue((input.environment??'production')==='production','This creation grant is limited to production',403)
-  const metadata = { environment:environmentName(input.environment??'production'), name: text(input.name, 'name'), description: description(input.description), folder: folder(input.folder), settings: isObject(input.settings) ? input.settings : {} }
+  const metadata = recipe
+    ? { environment: 'production', name: recipe.name, description: recipe.description, folder: '', settings: {} }
+    : { environment:environmentName(input.environment??'production'), name: text(input.name, 'name'), description: description(input.description), folder: folder(input.folder), settings: isObject(input.settings) ? input.settings : {} }
   const results = await guardedBatch(env, actor, 'prepare', [
     ...(command ? [claimCommand(env, actor, command, workflowId, draftId)] : []),
     stmt(env, `INSERT INTO crank_workflows(id,name,description,folder,owner_id,draft_json,draft_updated_at,status,settings_json,created_by,created_at,environment) SELECT ?,?,?,?,?,?,?,'draft',?,?,?,? WHERE ${condition.sql}`,
       workflowId, metadata.name, metadata.description, metadata.folder, actor.id, JSON.stringify(graph), at, JSON.stringify(metadata.settings), actor.id, at, metadata.environment, ...condition.args),
     await savedDraft(env, actor, workflowId, draftId, null, graph, metadata, at, command),
-    auditStatementWhen(env, condition.sql, condition.args, actor.id, 'workflow.create', 'workflow', workflowId, actor.team ? {team_revision:actor.team.revision} : {}),
+    // A new workflow has no data class or key. This is the bundled synthetic trigger input.
+    ...(recipe ? [stmt(env, `INSERT INTO crank_workflow_samples(id,workflow_id,step_path,source,source_id,payload_json,selected,created_by,created_at,schema_digest)
+      SELECT ?,?,'trigger','manual',?,?,1,?,?,? WHERE ${condition.sql}`,
+      id(), workflowId, recipe.sampleSource, canonical(recipe.sample), actor.id, at, await sampleSchema(env, graph, 'trigger'), ...condition.args)] : []),
+    auditStatementWhen(env, condition.sql, condition.args, actor.id, 'workflow.create', 'workflow', workflowId, {
+      ...(actor.team ? { team_revision: actor.team.revision } : {}),
+      ...(recipe ? { recipe_release: recipe.sampleSource, recipe_digest: recipe.recipeDigest } : {}),
+    }),
     ...freezeCommand(env, command, command?.recovery ? await workflowView({
       id: workflowId, ...metadata, owner: { id: actor.id }, draft: graph, draft_updated_at: at,
       status: 'draft', published_version_id: null, data_class: 'none',

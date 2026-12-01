@@ -133,7 +133,7 @@ export async function callable(ctx: Pick<StepContext,'env'|'run'>, row: Version)
   if (!live) throw new StepError('authority', 'The pinned subflow needs current owner review and native owner publication before use')
 }
 
-async function checkRecipeSamples(manifest: Record<string,unknown>) {
+export async function checkRecipeSamples(manifest: Record<string,unknown>) {
   try {
     validatePureRecipe(manifest)
     for (const sample of manifest.samples as {input:Record<string,unknown>;output:Record<string,unknown>}[]) {

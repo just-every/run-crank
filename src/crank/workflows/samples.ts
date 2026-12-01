@@ -12,9 +12,15 @@ import { StepError } from '../engine/errors'
 import { pendingRestore } from './restore'
 import { getWorkflow } from './store'
 import { canReadPayload, runDetail } from './runs'
+import { STARTER_SAMPLE_PREFIX } from './recipe-definition.mjs'
 
 type SampleRow = { id: string; workflow_id: string; step_path: string; source: string; source_id: string | null; source_time: string | null; payload_json: string; selected: number; created_at: string; schema_digest: string | null }
-const sourceLabel = (row: Pick<SampleRow, 'source' | 'source_id' | 'id' | 'step_path'>) => row.source === 'manual' ? 'manual sample' : row.source === 'schema' ? 'schema sample · not tested' : row.source === 'history' ? `${row.id.startsWith('test-sample:') ? 'action response from test' : 'history'} run ${row.source_id}${row.step_path === 'trigger' ? '' : ` · step ${row.step_path}`}` : `webhook sample ${row.id}`
+const sourceLabel = (row: Pick<SampleRow, 'source' | 'source_id' | 'id' | 'step_path'>) => {
+  if (row.source === 'manual') return row.source_id?.startsWith(STARTER_SAMPLE_PREFIX) ? 'synthetic recipe sample' : 'manual sample'
+  if (row.source === 'schema') return 'schema sample · not tested'
+  if (row.source === 'history') return `${row.id.startsWith('test-sample:') ? 'action response from test' : 'history'} run ${row.source_id}${row.step_path === 'trigger' ? '' : ` · step ${row.step_path}`}`
+  return `webhook sample ${row.id}`
+}
 const provenance = (row: SampleRow) => ({ id: row.id, step_path: row.step_path, source: row.source, source_id: row.source_id, source_time: row.source_time, label: sourceLabel(row), tested: false })
 function readScope(actor: Actor, workflowId: string) {
   workflowScope(actor, workflowId)

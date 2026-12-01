@@ -1,4 +1,33 @@
 import { validateSubflowDefinition, validateSubflowValue } from './subflow-definition.mjs';
+
+export const REFERENCE_CODE_RECIPE = 'normalize-reference-code';
+export const REFERENCE_CODE_NAME = 'Normalize a reference code';
+export const REFERENCE_CODE_RELEASES = ['1.1.0', '1.0.0'];
+export const STARTER_SAMPLE_PREFIX = 'starter-recipe:';
+
+/** Bundled releases keep their own mappings and sample expectations. */
+export function referenceCodeRecipe(release) {
+  if (!REFERENCE_CODE_RELEASES.includes(release)) return null;
+  const withHyphens = release === '1.1.0';
+  return {
+    format: 'crank.pure-recipe.v1',
+    name: REFERENCE_CODE_NAME,
+    release,
+    connector_requirements: [],
+    definition: {
+      inputs: { reference: 'string' },
+      outputs: { reference_code: 'string' },
+      steps: [
+        { id: 'trim', fn: 'text.trim', input: { value: { $ref: 'trigger.input.reference' } } },
+        { id: 'uppercase', fn: 'text.case', input: { value: { $ref: 'steps.trim' }, to: 'upper' } },
+        ...(withHyphens ? [{ id: 'hyphenate', fn: 'text.replace', input: { value: { $ref: 'steps.uppercase' }, find: ' ', replace: '-' } }] : []),
+      ],
+      result: { reference_code: { $ref: withHyphens ? 'steps.hyphenate' : 'steps.uppercase' } },
+    },
+    samples: [{ input: { reference: '  order  ky  1042  ' }, output: { reference_code: withHyphens ? 'ORDER-KY-1042' : 'ORDER KY 1042' } }],
+  };
+}
+
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const fail = message => { throw new Error('Recipe: ' + message); };
 /** Community provenance is unverified. Installation imports only an inert pure definition. */

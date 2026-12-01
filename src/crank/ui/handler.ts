@@ -20,7 +20,7 @@ import { followupsPanel, inboxPanel } from './followups'
 import { decisionEdits } from './decision-fields'
 import { teamApi } from '../team/api'
 import { teamPanel } from './team'
-import { completeGrant } from '../team/policy'
+import { completeGrant, mayPrepare } from '../team/policy'
 import { grantsPanel } from './grants'
 import { usageView, usageHoldView } from './usage'
 import { operationsView } from './operations'
@@ -32,7 +32,7 @@ import { importDoor } from '../import-door'
 import { dataApi } from '../data'
 import { encryptionPanel, retentionPanels, retentionPreview, sensitivePanel } from './retention-view'
 import { authorize, requireOwner, requireWriteOrigin } from '../access'
-import { canonical, digest, type CrankEnv } from '../model'
+import { canonical, digest, requireValue, type CrankEnv } from '../model'
 import { authResponse } from '../../auth.server'
 import { document, esc } from './document'
 import { flowsView, runsView } from './flows'
@@ -51,6 +51,8 @@ import { skillsView, skillView } from './skills'
 import { recurringApi } from '../agents/recurring-api'
 import { recurringPanel, recurringTaskView } from './recurring'
 import { authoringCreateView, authoringInput, authoringPath, authoringView } from './authoring'
+import { starterRecipesView } from './starter-recipes'
+import { previewStarterRecipe } from '../workflows/starter-recipes'
 
 const redirect = (location:string) => new Response(null,{status:303,headers:{location,'cache-control':'no-store'}})
 // A form may name where to return after its action: a path inside the app, nothing else.
@@ -71,6 +73,7 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
   try {
     actor = await authorize(request,env)
     if (actor.kind==='agent'||actor.kind==='trigger') return document('Use the API','<p>Machine credentials use the documented JSON API.</p>',undefined,403)
+    const canBrowseRecipes = actor.kind !== 'review' && (actor.team ? !!completeGrant(actor, 'prepare', 'workspace:production') : mayPrepare(actor))
     const call = async (path:string,input?:unknown) => {
       const headers = new Headers(request.headers); headers.delete('content-length'); headers.set('content-type','application/json')
       if (path.startsWith('/api/operator/import/')) headers.set('X-Import-Source','n8n')
@@ -120,6 +123,13 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         const result:any=await response.json()
         if(!response.ok)return page('Workflow refused',`<p class="notice">${esc(result.error)}</p><a href="/app">Return to workflows</a>`,{},response.status)
         return redirect('/app/workflows/'+encodeURIComponent(result.id)+'?step=trigger')
+      }
+      if (url.pathname === '/app/workflow-recipes') {
+        requireValue(canBrowseRecipes, 'Workflow preparation access is required', 403)
+        const response = await call('/api/crank/workflows', { starter_recipe: { release: form.release, digest: form.digest } })
+        const result: any = await response.json()
+        if (!response.ok) return page('Recipe installation refused', `<p class="notice">${esc(result.error)}</p><a href="/app/workflow-recipes">Browse starter recipes</a>`, { section: 'Flows' }, response.status)
+        return redirect('/app/workflows/' + encodeURIComponent(result.id) + '?step=trigger&tab=test')
       }
       const nativeEdit=/^\/app\/workflows\/([^/]+)\/edit$/.exec(url.pathname)
       if(nativeEdit) {
@@ -354,7 +364,13 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
     if(url.pathname==='/app') {
       const filters=new URLSearchParams();for(const key of ['q','folder'])if(url.searchParams.get(key))filters.set(key,url.searchParams.get(key)!)
       const [workflows,connections] = await Promise.all([read('/api/crank/workflows?'+filters),read('/api/crank/connections')])
-      return page('Flows',flowsView(state,env.CRANK_TARGET_ORIGIN ?? (env.AUTH_LOCAL==='true'?'http://127.0.0.1:9051':'https://inbox.example.com'),workflows,connections,url.searchParams),{state,intro:'Workflows run unattended once published; approval steps and approval flows wait for an owner.'})
+      return page('Flows',flowsView(state,env.CRANK_TARGET_ORIGIN ?? (env.AUTH_LOCAL==='true'?'http://127.0.0.1:9051':'https://inbox.example.com'),workflows,connections,url.searchParams,canBrowseRecipes),{state,intro:'Workflows run unattended once published; approval steps and approval flows wait for an owner.'})
+    }
+    if (url.pathname === '/app/workflow-recipes') {
+      requireValue(canBrowseRecipes, 'Workflow preparation access is required', 403)
+      const release = url.searchParams.get('release')
+      const recipe = release === null ? null : await previewStarterRecipe(release)
+      return page('Starter recipes', starterRecipesView(recipe), { state, section: 'Flows', crumbs: [['Flows', '/app']] })
     }
     const workflowPath = /^\/app\/workflows\/([^/]+)$/.exec(url.pathname)
     if(workflowPath) return editorPage(decodeURIComponent(workflowPath[1]),url.searchParams)
