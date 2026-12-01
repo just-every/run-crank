@@ -162,13 +162,13 @@ try {
   await page.mouse.move(0,0);await search.focus();await expect(tooltip).toBeVisible({timeout:100});
   await expectHoverTooltip(page,search,tooltip);
   // Quote only the account-free native work; publishing remains an explicit UI action.
-  async function quoteNativeWork() {
+  async function quoteNativeWork(returnTo=base) {
     const details=page.locator('details').filter({has:page.locator('input[name="path"][value$="/estimate"]')}).first();await open(details);
     for(const kind of ['orchestration','connectors','models','executors']) {
       await details.locator('[name="estimate_'+kind+'_usd_per_run"]').fill('0');
       await details.locator('[name="estimate_'+kind+'_assumption"]').fill('Native local processing; no provider work');
     }
-    await details.getByRole('button',{name:'Save owner estimate',exact:true}).click();await page.waitForURL(base);
+    await details.getByRole('button',{name:'Save owner estimate',exact:true}).click();await page.waitForURL(returnTo);
   }
   await quoteNativeWork();
   await page.reload();await page.getByRole('button',{name:'Publish',exact:true}).focus();await page.getByRole('button',{name:'Publish',exact:true}).press('Enter');
@@ -214,5 +214,78 @@ try {
   await searchForm.getByLabel('Search workflows',{exact:true}).fill('synthetic-crank-no-match');
   await searchForm.getByRole('button',{name:'Find workflows',exact:true}).click();
   await expect(page.locator('.list-row[href*="/app/workflows/"]')).toHaveCount(0);
-  console.log('Native visual editor PASS: no-code construction, typed named mappings, field errors, stable graph, stale and revoked saves, deliberate publication, both exact branch outputs; proof at 1440 and 390.');
+
+  // Set up a production webhook entirely in the editor, then deliver from outside the session.
+  await page.goto(h.origin+'/app');
+  await create.getByLabel('Workflow name',{exact:true}).fill('Warehouse deliveries');
+  await create.getByRole('button',{name:'Create manual workflow',exact:true}).click();
+  await page.waitForURL(/\/app\/workflows\/[^/?]+\?step=trigger$/);
+  const webhookEditor=new URL(page.url());
+  const webhookId=webhookEditor.pathname.split('/').at(-1);
+  await currentSettings().getByLabel('Trigger type',{exact:true}).selectOption({label:'Webhook'});
+  await submit(currentSettings(),'Save trigger');
+  await expect(currentSettings().getByRole('checkbox',{name:'POST',exact:true})).toBeChecked();
+  await currentSettings().getByRole('checkbox',{name:'POST',exact:true}).uncheck();
+  await currentSettings().getByRole('checkbox',{name:'PUT',exact:true}).check();
+  const dedupField=currentSettings().getByLabel('Deduplication field',{exact:true});
+  await dedupField.fill('delivery.id');
+  const rejectedSettings=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().endsWith('/edit'));
+  await currentSettings().getByRole('button',{name:'Save webhook settings',exact:true}).click();
+  assert.equal((await rejectedSettings).status(),422);
+  await expect(dedupField).toHaveAttribute('aria-invalid','true');
+  await expect(currentSettings().getByRole('checkbox',{name:'PUT',exact:true})).toBeChecked();
+  await dedupField.fill('body.delivery.id');
+  await submit(currentSettings(),'Save webhook settings');
+  await add('Map fields','Start of workflow');
+  await field('source','Text','warehouse');
+  await page.goto(webhookEditor.href);
+  await expect(dedupField).toHaveValue('body.delivery.id');
+  await expect(currentSettings().getByRole('checkbox',{name:'PUT',exact:true})).toBeChecked();
+  await expect(currentSettings().getByRole('checkbox',{name:'POST',exact:true})).not.toBeChecked();
+  await shot('webhook-settings');
+
+  await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:h.origin});
+  const createdHook=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().endsWith('/app/action'));
+  await currentSettings().getByRole('button',{name:'Create webhook URL',exact:true}).click();
+  assert.equal((await createdHook).headers()['cache-control'],'no-store');
+  await page.getByRole('button',{name:'Copy URL',exact:true}).click();
+  await expect(page.getByRole('status')).toHaveText('URL copied.');
+  const receivingUrl=await page.evaluate(()=>navigator.clipboard.readText());
+  const displayedUrl=await page.getByLabel('Receiving URL',{exact:true}).inputValue();
+  assert.ok(receivingUrl===displayedUrl && receivingUrl.startsWith(h.origin+'/hooks/w/'),'Clipboard contains the secret receiving URL');
+  await page.evaluate(()=>navigator.clipboard.writeText(''));
+  await page.getByRole('link',{name:'Return to trigger',exact:true}).click();
+  await expect(page.getByLabel('Receiving URL',{exact:true})).toHaveCount(0);
+
+  const delivery={delivery:{id:'shipment-17'},status:'received'};
+  const send=(method,body=delivery)=>fetch(receivingUrl,{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await send('PUT')).status,404,'An unpublished URL does not admit events');
+  const webhookBase=webhookEditor.origin+webhookEditor.pathname;
+  await quoteNativeWork(webhookBase);
+  await page.getByRole('button',{name:'Publish',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Published',exact:true})).toBeDisabled();
+  const version=await h.get('workflows/'+webhookId+'/versions/1');
+  assert.deepEqual(version.graph.trigger.methods,['PUT']);
+  assert.equal(version.graph.trigger.dedup.key,'body.delivery.id');
+  const wrongMethod=await send('POST');
+  assert.equal(wrongMethod.status,405);
+  assert.equal(wrongMethod.headers.get('allow'),'PUT');
+  const accepted=await send('PUT');
+  assert.equal(accepted.status,200);
+  const {run_id:runId}=await accepted.json();
+  assert.ok(runId);
+  for(const body of [delivery,{...delivery,status:'changed'}]) {
+    const duplicate=await send('PUT',body);
+    assert.equal(duplicate.status,200);
+    assert.deepEqual(await duplicate.json(),{accepted:false,duplicate:true,run_id:runId});
+  }
+  await expect.poll(async()=>(await h.get('workflow-runs/'+runId)).status).toBe('succeeded');
+  assert.deepEqual((await h.get('workflow-runs?workflow='+webhookId)).runs.map(run=>run.id),[runId]);
+  await page.goto(webhookEditor.href);
+  const runRows=page.locator('.runs-strip tbody tr');
+  await expect(runRows).toHaveCount(1);
+  await expect(runRows.first()).toContainText('Webhook');
+  await expect(runRows.first().locator('.run-status')).toHaveText('Success');
+  await shot('webhook-one-run');
+  console.log('Native visual editor PASS: no-code construction, typed named mappings, field errors, stable graph, stale and revoked saves, deliberate publication, both exact branch outputs, and one run from duplicate webhook deliveries; proof at 1440 and 390.');
 } finally {await browser?.close();await runtime.close()}
