@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "dff4ccbbaa84f4a84667e10821486e9afd9a55f76fc7f0fa73bdd22be31c1b11",
+      "sha256": "2b37aa0a1431a4d852e4316388f1e0f81a9ab6c02884e190a56f303755c73107",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -4348,7 +4348,7 @@
       "executable": false
     },
     "src/crank/zapier.ts": {
-      "sha256": "790da9f91d75032979d1521744ce0a8675e2526f0e70f2e98b60c40c18be6e26",
+      "sha256": "81bb9e831bb97b484ec7a5ec6bf7c9c8bd3c308d79540eb3f204aafc38a57004",
       "executable": false
     },
     "src/demo-usage.ts": {
@@ -7140,7 +7140,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "eaa33d63e1b88191fafd88bdab5f95ffc34ba8222bd3fb52fad54dd21d9242e5",
+      "sha256": "051730b29b0eb36c404e983d325d17022c9b14eb0a33fe5494ff455fc621a1ab",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {

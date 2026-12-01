@@ -244,6 +244,11 @@ test('MIG-002 Move in previews Zapier filter outcomes, blocks unsupported steps,
   assert.match(needsSettings.text,setting);
  assert.doesNotMatch(needsSettings.text,/Approve this plan/);
  assert.equal((await undo(needsSettings)).location,'/app/import');
+ const largeInteger=source.replace('"source": "zapier"','"source": 9007199254740993');
+ const needsExactValue=await preview(largeInteger,matching);
+ assert.match(needsExactValue.text,/preserve their digits: source/);
+ assert.doesNotMatch(needsExactValue.text,/Approve this plan/);
+ assert.equal((await undo(needsExactValue)).location,'/app/import');
 
  const authenticated=JSON.parse(source);
  const syntheticCredential=fakeSecret('zapier-post');

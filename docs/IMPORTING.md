@@ -541,7 +541,8 @@ The supported version 2 shape is **Catch Hook → Filter → JSON POST**. Catch 
 JSON object. Filter supports case-insensitive exact match and contains on fields
 from that body, with AND inside a rule group and OR across groups. POST maps
 named scalar values and direct Catch Hook field references into JSON. The URL
-must match the installation's configured import destination origin.
+must match the installation's configured import destination origin. Encode
+integer literals outside JavaScript's safe integer range as strings.
 
 For a local preview, download the synthetic example from Move in. Paste its
 export JSON and try `{"lead":{"status":"qualified"}}` as the **Catch Hook body

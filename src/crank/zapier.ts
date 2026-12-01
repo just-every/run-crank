@@ -114,6 +114,8 @@ function jsonPost(params: Record<string, unknown>, hookId: string, env: ImportTa
       return [key, { $ref: hookField(ref[1], hookId) }]
     }
     if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) throw new Error('Use scalar JSON POST literals or direct Catch Hook references')
+    if (typeof value === 'number' && Number.isInteger(value) && !Number.isSafeInteger(value))
+      throw new Error('Export large integer POST values as strings to preserve their digits: ' + key)
     return [key, { $literal: value }]
   }))
   return { id: 'json_post', name: 'JSON POST', type: 'http', body_kind: 'json', input: { method: 'POST', url: { $literal: url }, body } }
