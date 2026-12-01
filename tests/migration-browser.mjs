@@ -56,6 +56,36 @@ try {
  };
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:1000});await page.goto(origin+'/app/import');await shot(width,'move-in');
+  const example=await context.request.get(origin+await page.getByRole('link',{name:'Download a synthetic Zapier example'}).getAttribute('href'));
+  assert.equal(example.status(),200);
+  const zapierSource=(await example.text()).replace('http://127.0.0.1:9051',declared);
+  const previewZapier=async status=>{
+   await page.goto(origin+'/app/import');
+   await page.getByLabel('Zapier export JSON').fill(zapierSource);
+   await page.getByLabel('Catch Hook body JSON').fill(JSON.stringify({lead:{status}}));
+   await page.getByRole('button',{name:'Preview Zapier import',exact:true}).click();
+   await page.getByRole('heading',{name:'Zapier draft review',exact:true}).waitFor();
+  };
+  const beforeZapier=effects.length;
+  await previewZapier('pending');
+  assert.equal(await page.getByText('Stopped by filter.',{exact:true}).isVisible(),true);
+  assert.equal(await page.getByText('Sample JSON POST body',{exact:true}).count(),0);
+  await previewZapier('QUALIFIED');
+  assert.equal(await page.getByText('Filter passed. Reached JSON POST.',{exact:true}).isVisible(),true);
+  assert.match(await page.locator('.import-review pre').textContent(),/"status": "QUALIFIED"/);
+  await shot(width,'zapier-post-preview');
+  const zapierPlan=await reviewedPlan();
+  await page.getByRole('button',{name:'Approve this plan',exact:true}).click();
+  await page.getByRole('link',{name:'Open Flows',exact:true}).waitFor();
+  const zapierRow=(await send('workflows')).find(row=>row.name==='Forward qualified leads');
+  const zapierDraft=await send('workflows/'+zapierRow.id);
+  assert.equal(zapierDraft.status,'draft');assert.deepEqual(zapierDraft.hooks,[]);assert.deepEqual(zapierDraft.versions,[]);
+  await page.getByRole('link',{name:'Back to move in',exact:true}).click();
+  await page.locator('form[action="/app/import/undo"]').filter({has:page.locator('input[name="planId"][value="'+zapierPlan.planId+'"]')}).getByRole('button',{name:'Undo unused import'}).click();
+  await page.waitForURL('**/app/import');
+  assert.ok(!(await send('workflows')).some(row=>row.id===zapierRow.id));
+  assert.equal(effects.length,beforeZapier,'Zapier preview, approval, and undo send no requests');
+  console.log(`MIG-002 ${width}: sample POST, filter stop, inactive draft and unused undo passed`);
   const search=page.getByRole('link',{name:'Search runs',exact:true});await search.focus();assert.equal(await page.locator('#search-tooltip').isVisible(),true);await page.locator('h1').click();await search.hover();await page.waitForTimeout(350);assert.equal(await page.locator('#search-tooltip').isVisible(),true);await shot(width,'search-tooltip');
   const account=page.locator('.person.control-tooltip');await account.focus();assert.equal(await page.locator('#account-tooltip').isVisible(),true);await page.locator('h1').click();await account.hover();await page.waitForTimeout(350);assert.equal(await page.locator('#account-tooltip').isVisible(),true);await shot(width,'account-tooltip');
   const source=loopExport(declared,'synthetic-crank-'+width),bad=structuredClone(source);

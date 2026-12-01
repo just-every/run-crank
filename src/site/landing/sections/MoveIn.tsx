@@ -52,13 +52,13 @@ function ImportRow({ row }: { row: Imported }) {
   </li>
 }
 
-/** Monday morning: the Zapier export moves in, each workflow checked against its past runs. */
+/** The supported Zapier import and an illustration of a future cutover. */
 export function MoveIn() {
   // The clone URL may break after the host, never inside the repository name.
   return <section id="move-in" className="sec move-in" aria-labelledby="move-in-title">
     <div className="site-wrap move-in-row">
       <div className="move-in-copy">
-        <SectionHead id="move-in" eyebrow="Monday morning" title={<>Move in<br /> before lunch.</>}>Give Crank your Zapier, Make or Workato export. It rebuilds each workflow and runs it beside the old one until the results match.</SectionHead>
+        <SectionHead id="move-in" eyebrow="Monday morning" title={<>Move in<br /> before lunch.</>}>Bring a supported Zapier Catch Hook → Filter → JSON POST export to Crank. Try a sample and review the mapping before saving an inactive draft.</SectionHead>
         <div className="terminal">
           <Vignette />
           <div className="terminal-bar" aria-hidden="true"><span /><span /><span /></div>
@@ -69,9 +69,9 @@ export function MoveIn() {
           </code></pre>
         </div>
       </div>
-      <div className="card glow import-card" role="img" aria-label={`Import from Zapier for ${business.name}: ${imported.map(r => `${r.trigger} to ${r.action}, ${r.steps} steps, ${r.matched ? `rebuilt, ${r.matched[0]} of ${r.matched[1]} past runs match` : `needs you: ${r.question}`}`).join('; ')}. ${importTotals.zaps} Zaps, ${importTotals.running} running side by side, ${importTotals.questions} question for you.`}>
+      <div className="card glow import-card" role="img" aria-label={`Illustration of a future Zapier cutover for ${business.name}: ${imported.map(r => `${r.trigger} to ${r.action}, ${r.steps} steps, ${r.matched ? `rebuilt, ${r.matched[0]} of ${r.matched[1]} past runs match` : `needs you: ${r.question}`}`).join('; ')}. ${importTotals.zaps} Zaps, ${importTotals.running} running side by side, ${importTotals.questions} question for you.`}>
         <div aria-hidden="true">
-          <h3 className="import-title"><Mark className="mark import-mark" /><span>Import from Zapier · {business.name.replaceAll(' ', '\u00a0')}</span></h3>
+          <h3 className="import-title"><Mark className="mark import-mark" /><span>Future Zapier cutover · Illustration</span></h3>
           <div className="imp-cols"><span className="imp-col-flow">Workflow</span><span>Steps</span><span>Rebuilt</span><span>Past runs checked</span></div>
           <ul className="imp-list">{imported.map(row => <ImportRow key={row.trigger} row={row} />)}</ul>
           <p className="imp-foot"><span>{importTotals.zaps} Zaps</span><span>{importTotals.running} running side by side</span><span>{importTotals.questions} question for you</span></p>

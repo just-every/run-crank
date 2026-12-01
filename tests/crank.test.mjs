@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {harness,freePort} from './harness.mjs';
-import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled} from './kit.mjs';
+import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled,fakeSecret} from './kit.mjs';
 import {restoreJourney} from './restore-journey.mjs';
 
 // Fake only the external receiver/network edge. Workerd, D1, auth and imports
@@ -207,35 +207,88 @@ test('MIG-002 Move in previews Zapier filter outcomes, blocks unsupported steps,
  const preview=(body,sample)=>screen('/app/import/preview',{source:body,importSource:'zapier',sample:JSON.stringify(sample)});
  const field=(review,name)=>review.text.match(new RegExp(`name="${name}" value="([^"]+)"`))[1];
  const undo=review=>screen('/app/import/undo',{planId:field(review,'planId'),importSource:field(review,'importSource')});
+ const directApply=(planId,reviewedFingerprint,instance=h)=>instance.send('/api/operator/import/apply',{planId,reviewedFingerprint},instance.owner,{'X-Import-Source':'zapier'});
  const signedOut=await screen('/app/import/preview',{source,importSource:'zapier'},'');
  assert.equal(signedOut.status,303);
  assert.equal((await h.send('/api/operator/import/plan',{},'',{'X-Import-Source':'zapier'})).status,401);
+ const {cookie}=await join('member');
+ assert.equal((await screen('/app/import/preview',{source,importSource:'zapier'},cookie)).status,403);
  assert.equal((await preview(source,[])).status,422);
 
  const bad=JSON.parse(source);
+ const valid=structuredClone(bad.zaps[0]);valid.id++;
  bad.zaps[0].nodes[4]={id:4,parent_id:3,root_id:1,type_of:'write',selected_api:'DelayCLIAPI@1.0.4',action:'delay_for',params:{}};
+ bad.zaps.push(valid);
  const unsupported=await preview(JSON.stringify(bad),matching);
  assert.equal(unsupported.status,200,unsupported.text.slice(0,300));
  assert.match(unsupported.text,/Manual conversions/);assert.match(unsupported.text,/Step 4.*DelayCLIAPI\/write\/delay_for/);
  assert.doesNotMatch(unsupported.text,/Approve this plan/);
+ const rejectedPlan=await h.send('/api/operator/import/status',{planId:field(unsupported,'planId')},h.owner,{'X-Import-Source':'zapier'});
+ const refused=await directApply(field(unsupported,'planId'),rejectedPlan.value.fingerprint);
+ assert.equal(refused.status,422,refused.text);
+ assert.equal(refused.value.error,'manual_conversion_required');
  assert.equal((await undo(unsupported)).location,'/app/import');
  const badRule=JSON.parse(source);
  badRule.zaps[0].nodes[2].params.filter_criteria[0].match='unmapped_operator';
  const needsRule=await preview(JSON.stringify(badRule),matching);
  assert.match(needsRule.text,/Filter rule 1/);assert.doesNotMatch(needsRule.text,/Approve this plan/);
  assert.equal((await undo(needsRule)).location,'/app/import');
+ const unknown=JSON.parse(source);
+ unknown.folders=[];
+ unknown.metadata.execution_mode='parallel';
+ unknown.zaps[0].folder_id=21;
+ unknown.zaps[0].nodes[1].meta={schedule:'daily'};
+ unknown.zaps[0].nodes[2].paused=true;
+ const needsSettings=await preview(JSON.stringify(unknown),matching);
+ for(const setting of [/folders.*Unsupported export setting/, /metadata\.execution_mode/, /folder_id.*Unsupported Zap setting/, /Step 1\.meta/, /Paused steps/])
+  assert.match(needsSettings.text,setting);
+ assert.doesNotMatch(needsSettings.text,/Approve this plan/);
+ assert.equal((await undo(needsSettings)).location,'/app/import');
 
- const review=await preview(source,matching);
+ const authenticated=JSON.parse(source);
+ const syntheticCredential=fakeSecret('zapier-post');
+ authenticated.zaps[0].nodes[3].params.url=target.replace('://',`://fixture:${syntheticCredential}@`)+'/events';
+ const needsConnection=await preview(JSON.stringify(authenticated),matching);
+ assert.match(needsConnection.text,/Source credentials were removed/);
+ assert.ok(!needsConnection.text.includes(syntheticCredential),'the credential stays out of the preview');
+ assert.doesNotMatch(needsConnection.text,/Approve this plan/);
+ assert.equal((await undo(needsConnection)).location,'/app/import');
+
+ const configured=JSON.parse(source);
+ configured.metadata.timestamp='2026-10-01T00:00:00Z';
+ configured.zaps[0].paused=false;
+ configured.zaps[0].nodes[2].params.filter_criteria.push(
+  {id:11,group:20,key:'1__lead__status',value:'qualif',match:'icontains',action:'continue'},
+  {id:12,group:21,key:'1__lead__status',value:'vip',match:'icontains',action:'continue'});
+ configured.zaps[0].nodes[3].title='Send qualified lead';
+ configured.zaps[0].nodes[3].params.data.optional='{{1__lead__email}}';
+ const configuredSource=JSON.stringify(configured);
+ const review=await preview(configuredSource,matching);
  assert.equal(review.status,200,review.text.slice(0,300));
  assert.match(review.text,/Mapped Zapier steps/);
+ assert.match(review.text,/metadata\.timestamp.*source provenance/);
+ assert.match(review.text,/Source activation state is left behind/);
  assert.match(review.text,/Filter passed\. Reached JSON POST\./);
- const stopped=await preview(source,nonmatching);
+ assert.ok(review.text.includes(target+'/events'));
+ assert.match(review.text,/Sample JSON POST body.*&quot;status&quot;: &quot;QUALIFIED&quot;/s);
+ assert.match(review.text,/Fields missing from this sample: optional\./);
+ const stopped=await preview(configuredSource,nonmatching);
  assert.match(stopped.text,/Stopped by filter\./);assert.doesNotMatch(stopped.text,/Reached JSON POST/);
+ assert.doesNotMatch(stopped.text,/Sample JSON POST body/);
+ assert.match((await preview(configuredSource,{lead:{status:'prequalified'}})).text,/Stopped by filter\./,'a partial match must satisfy every rule in its group');
+ assert.match((await preview(configuredSource,{lead:{status:'VIP referral'}})).text,/Reached JSON POST/,'a separate passing group is sufficient');
+ assert.match((await preview(configuredSource,{lead:{status:['qualified']}})).text,/Filter type mismatch/);
  const approval={planId:field(review,'planId'),reviewedFingerprint:field(review,'reviewedFingerprint'),importSource:field(review,'importSource')};
  assert.equal(field(stopped,'reviewedFingerprint'),approval.reviewedFingerprint,'samples are outside the retained import plan');
  assert.deepEqual(await h.get('workflows'),before);
  const wrongSource=await screen('/app/import/apply',{...approval,importSource:'n8n'});
  assert.ok(wrongSource.status>=400,wrongSource.text.slice(0,300));
+ const other=await harness(target);
+ try {
+  const foreign=await directApply(approval.planId,approval.reviewedFingerprint,other);
+  assert.equal(foreign.status,404,foreign.text);
+  assert.ok(!(await other.get('workflows')).some(workflow=>workflow.name==='Forward qualified leads'));
+ } finally { await other.close(); }
  assert.equal((await screen('/app/import/apply',{...approval,reviewedFingerprint:'0'.repeat(64)})).status,403);
  const applied=await screen('/app/import/apply',approval);
  assert.equal(applied.status,200,applied.text.slice(0,300));assert.match(applied.text,/1 native drafts verified/);
@@ -245,7 +298,8 @@ test('MIG-002 Move in previews Zapier filter outcomes, blocks unsupported steps,
  assert.equal(draft.name,'Forward qualified leads');assert.equal(draft.status,'draft');
  assert.deepEqual(draft.versions,[]);assert.deepEqual(draft.hooks,[]);
  assert.deepEqual(draft.draft.trigger,{name:'Catch Hook',type:'webhook',methods:['POST']});
- assert.deepEqual(draft.draft.steps[1].input,{method:'POST',url:{$literal:target+'/events'},body:{status:{$ref:'trigger.body.lead.status'},source:{$literal:'zapier'}}});
+ assert.equal(draft.draft.steps[1].name,'Send qualified lead');
+ assert.deepEqual(draft.draft.steps[1].input,{method:'POST',url:{$literal:target+'/events'},body:{status:{$ref:'trigger.body.lead.status'},source:{$literal:'zapier'},optional:{$ref:'trigger.body.lead.email'}}});
  const draftPreview=sample=>h.post(`workflows/${draft.id}/preview`,{sample:{body:sample}});
  assert.deepEqual((await draftPreview(matching)).steps.map(s=>[s.type,s.outcome]),[['filter','passed'],['http','not run in preview']]);
  assert.deepEqual((await draftPreview(nonmatching)).steps.map(s=>[s.type,s.outcome]),[['filter','stopped by filter']]);

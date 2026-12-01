@@ -1,7 +1,22 @@
 import { action, chip, esc, hidden, timestamp } from './document'
-import type { previewZapierSample } from '../zapier'
+import type { previewZapierDrafts } from '../zapier'
 
 const list = (items:string[], empty='') => items.length ? `<ul class="list">${items.join('')}</ul>` : empty
+const hookField = (field:string) => field.replace(/^trigger\.body\./,'')
+
+function zapierDraftView(draft:ReturnType<typeof previewZapierDrafts>[number]) {
+  const rules = draft.rules.map(group=>group.map(rule=>{
+    const operand = (rule.value as {$literal:string}).$literal
+    return `<code>${esc(hookField(rule.field))}</code> ${rule.op==='text.equals'?'equals':'contains'} <code>${esc(JSON.stringify(operand))}</code>`
+  }).join(' and '))
+  const fields = Object.entries(draft.fields).map(([key,mapping])=>`<li><code>${esc(key)}</code> ← <code>${esc(mapping.$ref ? hookField(mapping.$ref) : JSON.stringify(mapping.$literal))}</code></li>`)
+  return `<li style="overflow-wrap:anywhere"><strong>${esc(draft.name)}</strong>
+  <p>Filter (case-insensitive)</p>${list(rules.map((rule,index)=>`<li>${index?'or ':''}${rule}</li>`))}
+  <p>POST <code>${esc(draft.url)}</code></p>${list(fields)}
+  ${draft.outcome?`<p>${esc(draft.outcome)}</p>`:''}
+  ${draft.body?`<p>Sample JSON POST body</p><pre style="white-space:pre-wrap">${esc(JSON.stringify(draft.body,null,2))}</pre>`:''}
+  ${draft.omitted?.length?`<p>Fields missing from this sample: ${esc(draft.omitted.join(', '))}.</p>`:''}</li>`
+}
 
 /** Move in: one door for every import, plus history from either authority. */
 export function importView(entries:any[], settings:{enabled:boolean;revokedKids:string[];businessKeys:boolean}) {
@@ -17,17 +32,19 @@ export function importView(entries:any[], settings:{enabled:boolean;revokedKids:
 }
 
 /** The owner reviews counts, rejections, removed credentials and differences before approving this exact plan. */
-export function previewView(plan:any, source:string, samples:ReturnType<typeof previewZapierSample>) {
+export function previewView(plan:any, source:string, drafts:ReturnType<typeof previewZapierDrafts>) {
   const s = plan.summary, d = plan.differences
   const rejected = plan.rejected.map((r:any)=>`<li>${esc(r.sourceId)}: ${esc(r.reason)}</li>`)
   const supported = plan.diagnostics.filter((n:any)=>String(n.message ?? '').startsWith('Supported '))
-  const notes = plan.diagnostics.filter((n:any)=>!supported.includes(n)).map((n:any)=>`<li><span class="mono">${esc(n.code)}</span> ${esc(n.sourceId ?? '')} ${esc(n.field ?? n.location?.pointer ?? '')} ${esc(n.message ?? '')}</li>`)
+  const retained = plan.diagnostics.filter((n:any)=>/^(Export timestamp|Source activation|Empty source metadata)/.test(n.message))
+  const note = (n:any)=>`<li><span class="mono">${esc(n.code)}</span> ${esc(n.sourceId ?? '')} ${esc(n.field ?? n.location?.pointer ?? '')} ${esc(n.message ?? '')}</li>`
+  const notes = plan.diagnostics.filter((n:any)=>!supported.includes(n) && !retained.includes(n)).map(note)
   const mapped = supported.map((n:any)=>`<li>${esc(n.field ?? '')}: ${esc(n.message)}</li>`)
   const fields = hidden('planId',plan.planId) + hidden('importSource',source)
   const zapier = source==='zapier'
   return `<section class="panel import-review"><h2>Review before importing</h2><p>${esc(s.sourceRecords)} workflows in the upload: ${esc(s.created)} new, ${esc(s.updated)} replaced, ${esc(s.unchanged)} unchanged, ${esc(s.gone)} gone from the source.</p>
-  ${rejected.length?`<h3>Rejected</h3>${list(rejected)}`:''}${notes.length?`<h3>Manual conversions</h3>${list(notes)}`:''}${mapped.length?(zapier?`<h3>Mapped Zapier steps</h3>${list(mapped)}`:`<details><summary>Supported fields (${esc(mapped.length)})</summary>${list(mapped)}</details>`):''}
-  ${samples.length?`<h3>Catch Hook sample preview</h3><p class="muted">Preview sends no HTTP requests. Go back and replace the sample body to try another input.</p>${list(samples.map(sample=>`<li><strong>${esc(sample.name)}</strong> · ${esc(sample.outcome)}</li>`))}`:''}
+  ${rejected.length?`<h3>Rejected</h3>${list(rejected)}`:''}${notes.length?`<h3>Manual conversions</h3>${list(notes)}`:''}${retained.length?`<h3>Source metadata</h3>${list(retained.map(note))}`:''}${mapped.length?(zapier?`<h3>Mapped Zapier steps</h3>${list(mapped)}`:`<details><summary>Supported fields (${esc(mapped.length)})</summary>${list(mapped)}</details>`):''}
+  ${drafts.length?`<h3>Zapier draft review</h3><p class="muted">Preview sends no HTTP requests. Go back and replace the sample body to try another input.</p>${list(drafts.map(zapierDraftView))}`:''}
   ${d.additions.length?`<h3>New drafts</h3>${list(d.additions.map((id:string)=>`<li class="mono">${esc(id)}</li>`))}`:''}
   <p class="notice">${zapier?'Approval saves inactive drafts. Review the destination in Flows and explicitly publish before setting up a new Crank webhook.':'All imports remain inactive drafts. Review native workflow steps and explicitly publish them; two-node flows require activation and human approval. The original n8n webhook URL is not retained as a live endpoint.'}</p>
   ${rejected.length?`<p class="notice">Cancel this plan, resolve the manual conversions and upload the complete graph again.</p><form method="post" action="/app/import/undo">${fields}<button class="btn btn-secondary">Cancel plan</button></form></section>`:`<form method="post" action="/app/import/apply">${fields}${hidden('reviewedFingerprint',plan.fingerprint)}<p class="mono flow-id">Plan ${esc(plan.fingerprint)}</p><div class="actions"><button class="btn btn-primary">Approve this plan</button><button class="btn btn-secondary" formaction="/app/import/undo" formnovalidate>Cancel plan</button></div></form></section>`}`

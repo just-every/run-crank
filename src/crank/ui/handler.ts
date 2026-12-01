@@ -28,7 +28,8 @@ import { crankApi } from '../api'
 import { workflowApi } from '../workflows/api'
 import { versionedApi } from '../platform/versioned'
 import { importApi } from '../import-api'
-import { importDoor } from '../import-door'
+import { importDoor, reviewZapierPlan } from '../import-door'
+import { DoorError } from '../../modules/import-kit/src/door/protocol'
 import { dataApi } from '../data'
 import { encryptionPanel, retentionPanels, retentionPreview, sensitivePanel } from './retention-view'
 import { authorize, requireOwner, requireWriteOrigin } from '../access'
@@ -39,7 +40,6 @@ import { flowsView, runsView } from './flows'
 import { runView } from './run'
 import { accessView, accountView, dataView, restoreSummary } from './settings'
 import { appliedView, importView, previewView, refusalView } from './move-in-view'
-import { previewZapierSample } from '../zapier'
 import { isObject } from '../engine/values'
 import { erasurePanels, subjectPreview } from './erasure-view'
 import { applyReviewed, DoorRefusal, undoPlan, uploadAndPlan } from './move-in'
@@ -195,14 +195,15 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
               sample = value
             }
             const plan = await uploadAndPlan(importCall,exported,source==='zapier'?'zapier-zaps.json':'n8n-workflows.json')
-            const results = sample && !plan.rejected.length && (plan.summary.created || plan.summary.updated)
-              ? previewZapierSample(exported,sample,[...plan.differences.additions,...plan.differences.replacements],env) : []
+            const results = source === 'zapier' && !plan.rejected.length && (plan.summary.created || plan.summary.updated)
+              ? await reviewZapierPlan(env, actor, plan, sample) : []
             return page('Import preview',previewView(plan,source,results))
           }
           if (url.pathname === '/app/import/apply') { const done = await applyReviewed(importCall,form.planId ?? '',form.reviewedFingerprint ?? ''); return page('Import applied',appliedView(done.report,source)) }
           if (url.pathname === '/app/import/undo') { await undoPlan(importCall,form.planId ?? ''); return redirect('/app/import') }
           if (url.pathname === '/app/import/settings') { const r = await call('/api/operator/import-settings',{enabled:form.enabled==='true'}); if(!r.ok) throw new DoorRefusal(r.status,await r.json()); return redirect('/app/import') }
         } catch (error) {
+          if (error instanceof DoorError) return page('Import refused',refusalView({error:error.code,details:error.details}),{},error.status)
           if (!(error instanceof DoorRefusal)) throw error
           return page('Import refused',refusalView(error.body),{},error.status)
         }

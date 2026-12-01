@@ -537,7 +537,7 @@ accounts can download the JSON. Account owners and super admins can export
 across users. Other members can export the Zaps they own.
 [Zapier export instructions](https://help.zapier.com/hc/en-us/articles/8496308481933-Import-and-export-Zaps-in-your-Team-or-Enterprise-account)
 
-The supported chain is **Catch Hook → Filter → JSON POST**. Catch Hook takes a
+The supported version 2 shape is **Catch Hook → Filter → JSON POST**. Catch Hook takes a
 JSON object. Filter supports case-insensitive exact match and contains on fields
 from that body, with AND inside a rule group and OR across groups. POST maps
 named scalar values and direct Catch Hook field references into JSON. The URL
@@ -547,10 +547,17 @@ For a local preview, download the synthetic example from Move in. Paste its
 export JSON and try `{"lead":{"status":"qualified"}}` as the **Catch Hook body
 JSON**. It reaches JSON POST. Try `{"lead":{"status":"pending"}}` with the same
 export to see the filter stop the preview. Both previews leave the receiver
-untouched.
+untouched. When the filter passes, review shows the native destination and the
+resolved JSON body. Fields missing from the sample are listed separately.
 
-If review lists manual conversions, cancel the plan before uploading a revised
-export. **Approve this plan** saves the mapped workflow as an inactive draft.
+If review lists a rejected Zap, cancel the plan before uploading a revised
+export. Unmapped settings that can change behavior, including paused steps or
+source credentials, block approval of the whole plan. Source activation state
+and export timestamps are reported in review. **Approve this plan** saves the
+mapped workflow as an inactive draft.
 Open **Flows** to inspect the draft and review the destination before publishing.
 A live setup requires a new Crank webhook and a receiver allowed by Crank's
 native HTTP policy. **Undo unused import** in Move in removes an untouched draft.
+
+The example is synthetic. Live Zapier export compatibility, provider account
+rebinding, historical parity and cutover remain open under MIG-002.
