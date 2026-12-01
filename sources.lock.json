@@ -3628,7 +3628,7 @@
       "executable": false
     },
     "src/crank/import-door.ts": {
-      "sha256": "77761b019a133a2821cb2b8748b9e225b9b6928c332d3a6690e829eb3bca3521",
+      "sha256": "c8c3850667aa2fcb734dfb40e5af4f4105ebe804726baf34461f88fb78cf9b84",
       "executable": false
     },
     "src/crank/import-target.ts": {
@@ -4341,6 +4341,10 @@
     },
     "src/crank/workflows/testing.ts": {
       "sha256": "edd2edd886c49c208c6bc3ec6684bcb6699a73a36725ef4e81739c559312a4e0",
+      "executable": false
+    },
+    "src/crank/zapier.ts": {
+      "sha256": "0af2f3d2168995b057036eb756f03ba55aa80a428b8935e9fdf7b3c56202c872",
       "executable": false
     },
     "src/demo-usage.ts": {
