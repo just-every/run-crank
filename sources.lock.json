@@ -4148,7 +4148,7 @@
       "executable": false
     },
     "src/crank/ui/flows.ts": {
-      "sha256": "2821db249d0dd5f696de6542a723e4a2b7f82b70d5380fcda0e4ed2122373fc8",
+      "sha256": "b09730488ef9c2ea731a3ae5a436aa58d36d243b6b375bc354080a712708c80b",
       "executable": false
     },
     "src/crank/ui/followups.ts": {
@@ -7228,7 +7228,7 @@
       "executable": false
     },
     "tests/editor-browser.mjs": {
-      "sha256": "b078bd650dde17c9ea30df6c16f703e9c3ac283928f777b897390b0f2b5db3b2",
+      "sha256": "c94adaa7f997565fc8cd6a52d5ea0d40921ea36f16e82da9eae6d681b216526a",
       "executable": false
     },
     "tests/effect-readback-journey.mjs": {

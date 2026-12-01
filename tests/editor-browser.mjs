@@ -225,9 +225,11 @@ try {
   await open(addPanel);
   await addPanel.getByLabel('Step type',{exact:true}).selectOption({label:'Loop'});
   await addPanel.getByRole('link',{name:'Save a trigger sample'}).click();
+  await expect(page).toHaveURL(loopBase+'?step=trigger&tab=test');
   const items=[{sku:'Z-17',quantity:2},{sku:'A-42',quantity:1}];
-  await page.getByLabel('Sample JSON',{exact:true}).fill(JSON.stringify({input:{batch:{lines:items,note:'synthetic'}}}));
-  await page.getByRole('button',{name:'Save sample',exact:true}).click();
+  const sampleForm=formFor('Save sample',page.locator('.inspector'));
+  await sampleForm.getByRole('textbox').fill(JSON.stringify({input:{batch:{lines:items,note:'synthetic'}}}));
+  await sampleForm.getByRole('button',{name:'Save sample',exact:true}).click();
   await expect(page.getByText('Selected: manual sample',{exact:true})).toBeVisible();
   await open(addPanel);
   await addPanel.getByLabel('Step type',{exact:true}).selectOption({label:'Loop'});
@@ -269,7 +271,7 @@ try {
   }
   async function runLoop(lines) {
     await page.locator('.run-menu > summary').click();
-    await page.getByLabel('Run input (JSON object)',{exact:true}).fill(JSON.stringify({batch:{lines}}));
+    await page.locator('.run-menu').getByRole('textbox').fill(JSON.stringify({batch:{lines}}));
     await page.getByRole('button',{name:'Start run',exact:true}).click();
     await page.waitForURL(/\/app\/workflow-runs\//);
     return h.get('workflow-runs/'+new URL(page.url()).pathname.split('/').at(-1));
