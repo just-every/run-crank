@@ -16,6 +16,8 @@ export interface ImportDoorRawUpload {
 export interface ImportDoorSource {
   mapping: ImportMapping;
   parse(value: Json, index: number): ParsedRecord | ParsedRecord[];
+  /** Refuse approval before creating a job if the plan has rejected records. */
+  blockRejectedPlans?: boolean;
   ownerPrincipalId?: string;
   format?: 'json' | 'ndjson';
   /** Project declared fields before the first persistent byte. Shared by both mounts. */

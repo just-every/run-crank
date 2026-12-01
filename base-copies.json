@@ -5001,7 +5001,26 @@
         "modules/import-kit/tests/stream-review-integrity.test.ts",
         "modules/import-kit/tests/zendesk.test.ts",
         "modules/import-kit/tests/zendesk/native.test.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/import-kit/src/door/admission.ts": "feb76ac8321ff1275168cce10009291721064738",
+        "src/modules/import-kit/src/door/jobs.ts": "feb76ac8321ff1275168cce10009291721064738",
+        "src/modules/import-kit/src/door/types.ts": "feb76ac8321ff1275168cce10009291721064738"
+      },
+      "acknowledged": {
+        "src/modules/import-kit/src/door/admission.ts": {
+          "sha256": "2afda2ea160a2dfaae292eb5ec14e2c5516bee6d34dc1a87fdcfa1bb84bb40ba",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/jobs.ts": {
+          "sha256": "cdbda4dd7b6fbf91a49b61abb2a4626c1cbe623cee0754f3af61d3bbd3edd31e",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/types.ts": {
+          "sha256": "5f16004191740ba6d4e5daf5ad9b336fcd8dcf9a4e00e6b7ab8a676ea212a0dc",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/mail",

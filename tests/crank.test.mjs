@@ -1,3 +1,4 @@
+import {makeJourney} from './make-journey.mjs';
 import {originalCodeJourney} from './n8n-code-journey.mjs';
 import {n8nBindingJourney} from './n8n-binding-journey.mjs';
 import {transformStreamJourney} from './n8n-stream-journey.mjs';
@@ -205,6 +206,8 @@ test('MIG-001 door refuses expressions and credential exports without echoing th
  await h.post(`flows/${flow.id}/activate`);await h.run(flow,'imported-event');
  const undone=await door(h,'undo',{planId:plan.planId});assert.ok(undone.status>=400 || undone.value.job?.state!=='undone',undone.text);assert.ok((await h.get()).flows.some(x=>x.id===flow.id),'a used import is never removed');
 });
+
+test('MIG-003 Move in imports Make route filters and fallback and blocks unsupported modules', makeJourney);
 
 test('Native n8n original code keeps reviewed sandbox identity through restart and schema refusal', originalCodeJourney);
 
