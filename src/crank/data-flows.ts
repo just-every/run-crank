@@ -3,6 +3,7 @@ import { PROVIDERS } from './connections/oauth'
 import { graphDataFlows } from './data-flow-graphs'
 import { stmt, type CrankEnv } from './model'
 import { retentionPolicy } from './ops/retention'
+import { relayCredential } from './triggers/email-relay'
 import { aiConfig } from '../modules/ai/index.mjs'
 
 import { type DataFlow, recipient, queryFields, providerFlow } from './data-flow-types'
@@ -30,6 +31,15 @@ export async function dataFlows(env: CrankEnv) {
     credentials: 'Installation AI_API_KEY or MODELS_KEY; credentials remain server-side' })
   add({ id: 'workflow-samples', kind: 'sample', label: 'Retained workflow samples', state: 'explicit preview only', recipients: [], purpose: 'Owner-started draft webhook capture and authorized manual, history and schema previews; no production admission', fields: ['sample fields, body, safe headers, query and file content', 'source identity, time and declared field paths'], credentials: 'No app credential; single-use draft URL expires after ten minutes and never travels in archives', region: 'This installation', retention: 'Retained until explicitly deleted; history copies follow source-run erasure and payload expiry. Archives restore samples unselected, without a receiving URL.' })
   add({ id: 'inbound-email', kind: 'email', label: 'Inbound workflow email', state: 'owner-managed aliases; external routing required', recipients: ['Cloudflare Email Routing and this installation'], purpose: 'Admit messages to a published email workflow; sender allowlists use the envelope and configured authentication gates fail closed without trusted routing evidence', fields: ['sender, recipients, subject, literal text and HTML, headers, forwarded fields', 'bounded attachments as stored file references'], credentials: 'Opaque alias; hashes stored locally; no mailbox credential', region: 'Installation and Cloudflare routing region; provider custody is unverified', retention: 'Run payload and file retention, legal holds and erasure apply; refusal receipts contain decisions and opaque IDs only. Archives restore every alias inactive.' })
+  if (relayCredential(env)) add({
+    id: 'inbound-email-relay', kind: 'email', label: 'Owner-operated SMTP relay', state: 'Crank receiver enabled; relay and MX managed separately',
+    recipients: ['Owner-operated SMTP host', 'Relay host DNS resolver and upstream DNS', 'This installation'],
+    purpose: 'Receive forwarded mail, verify SPF, DKIM and DMARC through DNS, and admit it to a published email workflow',
+    fields: ['SMTP envelope, peer IP and raw email with attachments at the relay', 'Sender and author domains, DKIM selectors and SPF-expanded values in DNS lookups', 'SMTP envelope, raw email and authentication results sent to this installation'],
+    credentials: 'Installation CRANK_INBOUND_RELAY_TOKEN shared with the owner-operated relay; opaque workflow alias',
+    region: 'Relay, DNS resolver and installation locations are owner-managed; DNS provider terms are unverified',
+    retention: 'No disk queue or message logs on the relay. DNS retention is provider-controlled and unverified. Installation run and file retention and erasure apply.',
+  })
   const mailHosts = { resend: 'https://api.resend.com', sendgrid: 'https://api.sendgrid.com', cloudflare: 'https://api.cloudflare.com' }
   add({ id: 'mail', kind: 'mail', label: 'Installation mail', state: mailOff ? 'off' : mailLocal ? 'suppressed' : env.MAIL_PROVIDER && env.MAIL_PROVIDER !== 'development' ? 'configured' : 'unconfigured',
     recipients: mailLocal ? [] : env.MAIL_PROVIDER && env.MAIL_PROVIDER in mailHosts ? [mailHosts[env.MAIL_PROVIDER as keyof typeof mailHosts]] : [],

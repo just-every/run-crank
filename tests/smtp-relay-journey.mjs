@@ -54,7 +54,7 @@ export async function smtpRelayJourney() {
     throw Object.assign(new Error('Fixture DNS has no record'), { code: 'ENODATA' });
   };
   const h = await harness('http://127.0.0.1:9', { bindings: { CRANK_INBOUND_RELAY_TOKEN: token } });
-  let relay;
+  let relay, restored;
   try {
     const setup = await h.mf.dispatchFetch(h.origin + '/setup', {
       method: 'POST', redirect: 'manual', body: 'confirm=yes',
@@ -73,8 +73,8 @@ export async function smtpRelayJourney() {
     });
     const alias = await h.post(`workflows/${w.id}/email-aliases`, { domain }, h.owner, 201);
     const attachment = Buffer.from('%PDF-1.4\nlocal-relay-PO-4301\n%%EOF');
-    const sign = async id => {
-      const raw = emailFixture(alias.address, { id, sender, attachment });
+    const sign = async (id, recipient = alias.address) => {
+      const raw = emailFixture(recipient, { id, sender, attachment });
       const signed = await dkimSign(raw, {
         signatureData: [{ signingDomain: senderDomain, selector: 'relay', privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }) }],
       });
@@ -85,15 +85,30 @@ export async function smtpRelayJourney() {
       'Authentication-Results: inbound.example.test; spf=pass; dkim=pass; dmarc=pass',
       'Received-SPF: pass',
     ] });
-    assert.equal((await deliver(h, h.origin + '/hooks/email/relay', {
-      method: 'POST', body: forged, headers: {
-        'content-type': 'message/rfc822', 'x-crank-email-from': sender, 'x-crank-email-to': alias.address,
+    const relayRequest = (target, raw, recipient, credential) => deliver(target, target.origin + '/hooks/email/relay', {
+      method: 'POST', body: raw, headers: {
+        ...(credential ? { authorization: 'Bearer ' + credential } : {}),
+        'content-type': 'message/rfc822', 'x-crank-email-from': sender,
+        'x-crank-email-to': recipient, 'x-crank-email-envelope-aligned': 'yes',
         'x-crank-email-spf': 'pass', 'x-crank-email-dkim': 'pass', 'x-crank-email-dmarc': 'pass',
       },
-    })).status, 401);
+    });
+    assert.equal((await relayRequest(h, forged, alias.address)).status, 401);
     assert.match(await smtp(relay, sender, alias.address, forged), /^550 Required email authentication did not pass/);
     assert.match(await smtp(relay, sender, 'someone@outside.example.test', forged), /^550 Recipient is outside the inbound domain/);
     assert.deepEqual(await runs(h, w), []);
+
+    const dkimOnly = await publish(h, 'Allowlisted forwarders with DKIM', {
+      trigger: { type: 'email', sender_allowlist: [senderDomain, 'staff.example.test'], authentication: ['dkim'] },
+      steps: [{ id: 'order', type: 'map', input: { text: '{{trigger.text}}' } }],
+    });
+    const dkimAlias = await h.post(`workflows/${dkimOnly.id}/email-aliases`, { domain }, h.owner, 201);
+    const signed = await sign('smtp-dkim', dkimAlias.address);
+    assert.match(await smtp(relay, 'staff@staff.example.test', dkimAlias.address, signed), /^550 Allowlisted envelope domain was not authenticated/);
+    assert.match(await smtp(relay, 'sender@outside.example.test', dkimAlias.address, signed), /^550 Sender is not allowed/);
+    assert.deepEqual(await runs(h, dkimOnly), []);
+    assert.match(await smtp(relay, sender, dkimAlias.address, signed), /^250 /);
+    assert.equal((await settled(h, (await runs(h, dkimOnly))[0].id)).status, 'succeeded');
 
     const raw = await sign('smtp-forward');
     dnsUnavailable = true;
@@ -110,15 +125,35 @@ export async function smtpRelayJourney() {
     assert.equal(output.pdf.sha256, createHash('sha256').update(attachment).digest('hex'));
     assert.deepEqual(output.authentication, { source: 'owner-relay', verified: true, spf: 'pass', dkim: 'pass', dmarc: 'pass' });
     assert.match(await smtp(relay, sender, alias.address, raw), /^250 /);
+
+    const inventory = (await h.get('data/flows')).flows.find(flow => flow.id === 'inbound-email-relay');
+    assert.ok(inventory.recipients.includes('Relay host DNS resolver and upstream DNS'));
+    assert.equal(JSON.stringify(inventory).includes(token), false);
+    const archive = await h.send('/api/crank/data/export', {}, h.owner);
+    assert.equal(archive.status, 200);
+    assert.equal(archive.text.includes(token), false, 'relay credentials stay on the installation');
+    const receivingToken = randomBytes(32).toString('hex');
+    restored = await harness('http://127.0.0.1:9', { bindings: { CRANK_INBOUND_RELAY_TOKEN: receivingToken } });
+    await restored.post('data/restore', { archive: archive.text, confirm: 'RESTORE' });
+    assert.equal((await relayRequest(restored, raw, alias.address, token)).status, 401);
+    const inactive = await relayRequest(restored, raw, alias.address, receivingToken);
+    assert.equal(inactive.status, 422);
+    assert.deepEqual(inactive.value, { rejection: 'Alias revoked or inactive' });
+    assert.deepEqual(stepOf(await restored.get('workflow-runs/' + run.id), 'order').output, output);
+    const file = await restored.db.prepare('SELECT content_base64 FROM crank_files WHERE id=?').bind(output.pdf.file_id).first();
+    assert.deepEqual(Buffer.from(file.content_base64, 'base64'), attachment);
+    assert.equal((await runs(restored, w)).length, 1);
+
     await h.post(`settings/email/${alias.id}/revoke`);
     assert.match(await smtp(relay, sender, alias.address, await sign('smtp-revoked')), /^550 Alias revoked or inactive/);
     assert.equal((await runs(h, w)).length, 1);
 
     const settings = await h.send('/app/settings/email', undefined, h.owner);
     assert.equal(settings.status, 200);
-    for (const text of ['your own SMTP relay', 'admitted', 'duplicate', 'Alias revoked or inactive']) assert.ok(settings.text.includes(text));
+    for (const text of ['your own SMTP relay', 'admitted', 'duplicate', 'Alias revoked or inactive', 'Email authentication temporarily unavailable']) assert.ok(settings.text.includes(text));
   } finally {
     if (relay) await new Promise(resolve => relay.close(resolve));
+    await restored?.close();
     await h.close();
   }
 }

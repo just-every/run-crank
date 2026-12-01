@@ -31,6 +31,8 @@ async function onScreen({h,w,run}) {
   try {
     for(const width of [1440,390]) {
       await page.setViewportSize({width,height:1000});await page.goto(h.origin+'/app/settings/email');
+      await page.getByText('SMTP relay setup',{exact:true}).click();
+      await expect(page.getByText('CRANK_SMTP_HOST',{exact:true})).toBeVisible();
       if(width===1440) {
         await expect(page.getByRole('heading',{name:'Email settings',exact:true})).toBeVisible();
         const history=page.getByRole('region',{name:'Email admission history'});

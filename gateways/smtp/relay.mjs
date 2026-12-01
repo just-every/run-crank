@@ -25,6 +25,13 @@ async function deliver(stream, session, { endpoint, token, domain, resolver }) {
     trustReceived: false, disableArc: true, disableBimi: true, rejectRsaSha1: true, strict: true,
   });
   const signatures = evidence.dkim.results;
+  const envelopeDomain = sender.split('@').at(-1).toLowerCase();
+  const [author] = evidence.dkim.headerFrom;
+  // An allowlist names exact envelope domains. Relaxed author alignment
+  // alone cannot authenticate a different envelope or signing domain.
+  const envelopeAligned = evidence.dkim.fromFields === 1 && evidence.dkim.headerFrom.length === 1 &&
+    author.split('@').at(-1).toLowerCase() === envelopeDomain &&
+    signatures.some(result => result.status.result === 'pass' && result.signingDomain.toLowerCase() === envelopeDomain);
   const spf = authResult(evidence.spf?.status.result);
   const dkim = signatures.some(result => result.status.result === 'pass' && result.status.aligned)
     ? 'pass' : authResult(signatures.find(result => result.status.result === 'temperror')?.status.result);
@@ -34,6 +41,7 @@ async function deliver(stream, session, { endpoint, token, domain, resolver }) {
     headers: {
       authorization: 'Bearer ' + token, 'content-type': 'message/rfc822',
       'x-crank-email-from': sender, 'x-crank-email-to': recipient,
+      'x-crank-email-envelope-aligned': envelopeAligned ? 'yes' : 'no',
       'x-crank-email-spf': spf, 'x-crank-email-dkim': dkim,
       'x-crank-email-dmarc': dmarc === 'fail' && [spf, dkim].includes('temporary') ? 'temporary' : dmarc,
     },

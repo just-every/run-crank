@@ -12,7 +12,10 @@ import { admitWebhook } from './webhook-admission'
 const domainPattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
 export const emailAuthenticationMethods = ['spf', 'dkim', 'dmarc'] as const
 type EmailAuthenticationMethod = typeof emailAuthenticationMethods[number]
-export type RelayAuthentication = Record<EmailAuthenticationMethod, 'pass' | 'fail' | 'temporary'>
+export type RelayAuthentication = {
+  results: Record<EmailAuthenticationMethod, 'pass' | 'fail' | 'temporary'>
+  envelopeAligned: boolean
+}
 
 export function emailAddress(value: unknown): boolean {
   return typeof value === 'string' && value.length <= 320 && /^[a-z0-9.!#$%&'*+\-/=?^_`{|}~]+@/i.test(value) && value.split('@').length === 2 && domainPattern.test(value.split('@')[1].toLowerCase())
@@ -83,8 +86,15 @@ export async function receiveEmail(
   const required: EmailAuthenticationMethod[] = trigger.authentication ?? []
   if (required.length) {
     if (!authentication) return refused('Trusted routing authentication evidence unavailable')
-    if (required.some(method => authentication[method] === 'fail')) return refused('Required email authentication did not pass')
-    if (required.some(method => authentication[method] === 'temporary')) throw new CrankError(503, 'Email authentication temporarily unavailable')
+    const { results, envelopeAligned } = authentication
+    if (required.some(method => results[method] === 'fail')) return refused('Required email authentication did not pass')
+    // DKIM and DMARC authenticate the author domain. A passing SPF check can
+    // independently authenticate the envelope domain used by the allowlist.
+    const envelopeNeedsSpf = trigger.sender_allowlist?.length && !envelopeAligned && results.spf !== 'pass'
+    if (required.some(method => results[method] === 'temporary') || (envelopeNeedsSpf && results.spf === 'temporary')) {
+      throw new CrankError(503, await refused('Email authentication temporarily unavailable'))
+    }
+    if (envelopeNeedsSpf) return refused('Allowlisted envelope domain was not authenticated')
   }
   try {
     const bytes = await readEmail(message.raw), parsed = await parseEmail(bytes)
@@ -94,7 +104,7 @@ export async function receiveEmail(
     const payload = {
       ...fields, envelope: { from: sender, to: address },
       authentication: authentication
-        ? { ...authentication, verified: Object.values(authentication).includes('pass'), source: 'owner-relay' }
+        ? { ...authentication.results, verified: Object.values(authentication.results).includes('pass'), source: 'owner-relay' }
         : { verified: false, source: 'unavailable' },
     }
     // JSON escaping and forwarded headers must also fit sealed D1 custody.
