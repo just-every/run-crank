@@ -2,7 +2,7 @@ import { esc, hidden } from '../document'
 import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
-import { destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
+import { approvalTimeoutBranches, destinations, EDIT_OPERATORS, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, reservedTimeoutBranch, type NamedField } from './native'
 
 export interface EditFeedback { form: Record<string,string>; field: string; message: string }
 export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback }
@@ -53,8 +53,25 @@ function conditionControls(ctx: NativeContext, step: Step, holder: any, branch?:
   }).join('')}${builder(ctx,'add-rule',{...identity,group:g}).form('','Add AND condition')}</fieldset>`).join('')+
     builder(ctx,'add-group',identity).form('','Add OR group')
 }
+function deadlineSettings(ctx: NativeContext, step: Step) {
+  const b = builder(ctx, 'approval-deadline', {step: step.id})
+  const calendar = isObject(step.calendar) ? step.calendar : null
+  const choice = calendar ? calendar.federal === true ? 'custom_federal' : 'custom' : step.calendar ?? 'us_federal'
+  const branches = approvalTimeoutBranches(ctx.graph, step.id)
+  return `<section class="inspector-block native-settings"><h3>Approval deadline</h3><p>Leave business days blank for an open-ended approval. To route expiry, add a named branch to the next Paths step. Place the approved action in a separate branch.</p>${b.form(
+    b.input('business_days', 'Business days', isObject(step.timeout) ? step.timeout.amount : '', 'type="number" min="1" max="366" step="1"') +
+    b.input('deadline_timezone', 'Time zone (optional)', step.timezone ?? '', 'placeholder="Use workflow or workspace time zone"') +
+    b.select('business_calendar', 'Business calendar', choice, options({us_federal:'US federal holidays and weekends', weekends:'Weekends only', custom:'Custom calendar', custom_federal:'Custom calendar with US federal holidays'})) +
+    b.input('holidays', 'Custom holidays (YYYY-MM-DD, comma-separated)', Array.isArray(calendar?.holidays) ? calendar.holidays.join(', ') : '') +
+    b.input('weekend', 'Custom weekend days (0 = Sunday, 6 = Saturday)', (Array.isArray(calendar?.weekend) ? calendar.weekend : [0, 6]).join(', ')) +
+    b.select('timeout_branch', 'When the deadline passes', step.timeout_branch ?? '', [{value:'', label:'Stop the run'}, ...branches.map(branch => ({value:branch.id, label:'Follow ' + branch.name}))]),
+    'Save approval deadline')}</section>`
+}
+
 export function nativeSettings(ctx: NativeContext, step: Step | null) {
-  if(!step || !nativeGraph(ctx.graph))return ''
+  if (!step) return ''
+  const deadline = step.type === 'approval' ? deadlineSettings(ctx, step) : ''
+  if (!nativeGraph(ctx.graph)) return deadline
   const fields=namedFields(ctx.graph,step.id), b=builder(ctx,'save-step',{step:step.id})
   let body=b.input('name','Step name',step.name??NATIVE_TYPES[step.type as keyof typeof NATIVE_TYPES],'maxlength="80" required')
   if(step.type==='delay')body+=b.input('amount','Delay amount',(step.input as any)?.amount??0,'type="number" min="0" step="1" required')+b.select('unit','Delay unit',(step.input as any)?.unit??'seconds',options({seconds:'Seconds',minutes:'Minutes',hours:'Hours',days:'Days'}))
@@ -71,14 +88,16 @@ export function nativeSettings(ctx: NativeContext, step: Step | null) {
   }
   if(step.type==='filter')settings+=conditionControls(ctx,step,step)
   if(step.type==='paths') {
+    const timeoutBranch = reservedTimeoutBranch(ctx.graph, step.id)
     settings+=(step.branches as any[]).map(branch=>{
       const rename=builder(ctx,'rename-branch',{step:step.id,branch:branch.id})
-      return `<details class="native-route"${ctx.feedback?.form.branch===branch.id?' open':''}><summary>${esc(branch.name??branch.id)}</summary>${rename.form(rename.input('branch_name','Route name',branch.name??branch.id,'maxlength="80" required'),'Rename route')}${conditionControls(ctx,step,branch,branch.id)}${builder(ctx,'branch-up',{step:step.id,branch:branch.id}).form('','Route earlier')}${builder(ctx,'branch-down',{step:step.id,branch:branch.id}).form('','Route later')}${builder(ctx,'remove-branch',{step:step.id,branch:branch.id}).form('<p>Removing this route also removes its draft steps.</p>','Remove route',true)}</details>`
+      const conditions = branch.id === timeoutBranch ? '<p>This route runs when the preceding approval expires.</p>' : conditionControls(ctx,step,branch,branch.id)
+      return `<details class="native-route"${ctx.feedback?.form.branch===branch.id?' open':''}><summary>${esc(branch.name??branch.id)}</summary>${rename.form(rename.input('branch_name','Route name',branch.name??branch.id,'maxlength="80" required'),'Rename route')}${conditions}${builder(ctx,'branch-up',{step:step.id,branch:branch.id}).form('','Route earlier')}${builder(ctx,'branch-down',{step:step.id,branch:branch.id}).form('','Route later')}${builder(ctx,'remove-branch',{step:step.id,branch:branch.id}).form('<p>Removing this route also removes its draft steps.</p>','Remove route',true)}</details>`
     }).join('')
     const branch=builder(ctx,'add-branch',{step:step.id})
     settings+=branch.form(branch.input('branch_name','New route name','','maxlength="80" required'),'Add route')
   }
   const move=builder(ctx,'move',{step:step.id})
   settings+=`<details><summary>Order and connections</summary>${move.form(move.select('after','Connect after',positionOf(ctx.graph,step.id),destinations(ctx.graph,step.id)),'Connect step')}<div class="native-actions">${builder(ctx,'up',{step:step.id}).form('','Move earlier')}${builder(ctx,'down',{step:step.id}).form('','Move later')}</div>${builder(ctx,'remove',{step:step.id}).form('<p>Remove this step and any routes it contains from the draft.</p>','Remove step',true)}</details>`
-  return `<section class="inspector-block native-settings" id="native-settings"><h3>Step settings</h3><p>Saved changes do not run or change a published version.</p>${settings}</section>`
+  return deadline + `<section class="inspector-block native-settings" id="native-settings"><h3>Step settings</h3><p>Saved changes do not run or change a published version.</p>${settings}</section>`
 }

@@ -64,6 +64,20 @@ URLs, admits schedules and runs queued work, so restarts resume from durable sta
 A graph's `settings` set its `timezone`, `burst_threshold` (1 to 10,000, default
 100) and `waiting_runs` policy: `continue`, `cancel_on_pause` or `cancel_on_new_version`.
 
+Set an approval deadline in the editor or declare
+`"timeout": {"amount": 2, "unit": "business_days"}` on an approval step. Crank
+keeps the local time of day when it skips weekends and holidays. The step
+inherits the workflow or workspace time zone unless it sets `timezone`. Set
+`calendar` to `"us_federal"` (the default), `"weekends"` or a custom object
+with `holidays` as YYYY-MM-DD dates, `weekend` as day numbers (0 is Sunday)
+and optional `federal: true`.
+
+Expiry stops the run by default. To route expiry, set `timeout_branch` to a
+named branch in the immediately following Paths step. That branch runs only
+on expiry. Put the approved action in a separate branch gated by the
+approval's `approved` output. The run detail records the deadline and timeout
+outcome. A decision submitted on or after the deadline returns HTTP 409.
+
 | Method and path | Role | Meaning |
 | --- | --- | --- |
 | GET/POST `/workflows` | Person or agent / owner, admin, agent | List (`q`, `folder`) or create a draft `{name,graph,description?,folder?}` |
