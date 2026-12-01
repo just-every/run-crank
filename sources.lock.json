@@ -160,7 +160,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3efc703a245fd517574f8bedf51d9155e3b66a4d849b9a14abc9acbb04ce2ea1",
+      "sha256": "3fbca59bd369f80901660deda6b97382bef5af35562e9ad9997aa1a14f79f82b",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -256,7 +256,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "1fc0741827a99c658168997bd6eeab069aa8a6ac4d76e37bd8d5e56b3152d782",
+      "sha256": "e41e664a2b76b2589751276670bca397c3829b6fc99a620031a565be456e4853",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -3832,7 +3832,7 @@
       "executable": false
     },
     "src/crank/n8n.ts": {
-      "sha256": "e8f4774eaacba9e92dc17277e0cf088afdb868f8a9bf650471eb2bd8fc585d25",
+      "sha256": "59e1a794a5e75a61dc97a647324e89430dae37c92e3650594c12dafd0171ad6b",
       "executable": false
     },
     "src/crank/operator-erasure.ts": {
@@ -4352,7 +4352,7 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "747213c9f5b99d699fba8e1a7a0fe33e796650b2bc15707c77cd9c3a3762f98e",
+      "sha256": "0f3943ecab4da2bd174a72f86750f5ecc1a1335e561ee5d183e7ebc13b7f778a",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
@@ -6020,7 +6020,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/planning.ts": {
-      "sha256": "dd6ccb3069ff0c8bb29a82bd408bd8fa4a030fee230bd39433b05dc728a025bc",
+      "sha256": "5e1a4eda181eb65392d8eccaa0167bcd086d7dfc9f04492c1f707a9ad8073a17",
       "executable": false
     },
     "src/modules/import-kit/src/door/protocol.ts": {
@@ -7356,7 +7356,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "beb71a403288e9600f5ac6da8028b4af2c23d4aa2dabacaa4b684d6463e713f8",
+      "sha256": "d730754c1ab85a46fd28326b613a81297f3e16ddb4c660ec9d1774f8888cf3ff",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {

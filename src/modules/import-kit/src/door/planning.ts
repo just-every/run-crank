@@ -125,7 +125,8 @@ async function planUpload(request: DoorRequest, input: Record<string, unknown>, 
     const record: DoorRecord = {kind:entry.source.kind,sourceId:entry.source.sourceId,
       sourceHash:entry.rejection && old ? old.sourceHash : entry.source.payloadHash,
       targets:entry.effects.length?entry.effects.map(e=>({kind:e.targetKind,id:e.targetId,ownerPlanId:snapshot.id,sourceIdentity:entry.identity})):(old?.targets ?? [])};
-    const reason = unchanged ? (old?.targets.length ? undefined : old?.explanation) : entry.rejection ?? (entry.unmapped.length ? entry.unmapped.map(u=>u.reason).join('; ') : undefined);
+    // Field notes stay on the plan. Only a record without a mapped effect needs a missing-record explanation.
+    const reason = unchanged ? (old?.targets.length ? undefined : old?.explanation) : entry.rejection ?? (!entry.effects.length && entry.unmapped.length ? entry.unmapped.map(u=>u.reason).join('; ') : undefined);
     if (reason) record.explanation = reason;
     snapshot.records.push(record);
   }

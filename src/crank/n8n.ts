@@ -88,6 +88,38 @@ function workflow(value: Json, index: number, env: ImportTargetEnv): N8nWorkflow
   return { sourceId, name, targetUrl: validateImportTargetUrl(env, request.url) }
 }
 
+// Called only after the strict two-node validator accepts the complete record.
+function approvalFlowFields(root: ObjectValue) {
+  const notes: { field: string; reason: string }[] = []
+  const note = (field: string, reason: string) => notes.push({ field, reason })
+  const mapped: Record<string, string> = {
+    id: 'Supported source identity in import provenance.',
+    name: 'Supported approval flow name.',
+    connections: 'Supported linear webhook-to-request connection, with a native approval before delivery.',
+  }
+  for (const key of Object.keys(root)) {
+    if (key === 'nodes') continue
+    note('workflow.' + key, mapped[key] ?? 'Omitted source metadata or settings. The approval flow uses native versions, timestamps and activation.')
+  }
+  for (const [index, raw] of (root.nodes as Json[]).entries()) {
+    const node = object(raw), at = 'nodes.' + index
+    for (const key of Object.keys(node)) {
+      if (key === 'parameters') continue
+      const reason = key === 'type' || key === 'typeVersion'
+        ? 'Supported node type and version for the approval flow.'
+        : 'Omitted source node identity or layout. The approval flow has no editable source nodes.'
+      note(at + '.' + key, reason)
+    }
+    for (const key of Object.keys(object(node.parameters))) {
+      const reason = key === 'path'
+        ? 'Omitted source webhook address. Send events to the native flow.'
+        : 'Supported by the validated POST and whole-body forwarding configuration.'
+      note(at + '.parameters.' + key, reason)
+    }
+  }
+  return notes
+}
+
 /** The door's n8n source. Only fully supported exports are accepted; an
  * unsupported workflow refuses the whole upload, never skips a row. A repeated
  * workflow id with different content is the kit's DUPLICATE_SOURCE_CONFLICT. */
@@ -109,7 +141,7 @@ export function n8nSource(env: ImportTargetEnv, ownerId: string): ImportDoorSour
       const { workflow: root, explicit } = migrationEnvelope(record.payload)
       if (nativeGraph(root, explicit)) return n8nGraph(record.payload, record.sourceId, env, ownerId)
       const flow = workflow(record.payload, 0, env)
-      return { effects: [{ targetKind: 'flow', targetId: `import-${sha256(canonicalJson(['n8n', record.sourceId]))}`, value: {
+      return { unmapped: approvalFlowFields(root), effects: [{ targetKind: 'flow', targetId: `import-${sha256(canonicalJson(['n8n', record.sourceId]))}`, value: {
         name: flow.name, source_app: 'n8n', destination_app: 'HTTP inbox', target_url: flow.targetUrl, created_by: ownerId, status: 'draft', revision: 1,
       } }] }
     } },

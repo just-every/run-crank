@@ -601,7 +601,7 @@ The native graph review lists omitted metadata such as source version IDs,
 timestamps, activation, webhook addresses and assignment IDs. The legacy
 two-node conversion retains the workflow identity in import provenance and
 uses the workflow name and destination URL for its draft. Its source node
-layout, webhook identity, timestamps and activation are omitted.
+layout, webhook identity, timestamps and activation are listed under **Omitted source fields** when you review a new or changed workflow.
 
 Each door request authenticates the owner's current native session with an exact
 `Origin`; the same session predicate is rechecked inside every mutation. Admins,

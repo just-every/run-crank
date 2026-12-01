@@ -174,7 +174,14 @@ test('MIG-001 move-in door: owner upload, plan without writes, reviewed apply, r
  // The signed-in move-in screen drives the same door: review, approve the exact plan, reconcile, undo.
  const screen=async(path,fields)=>{const r=await h.mf.dispatchFetch(h.origin+path,{method:'POST',redirect:'manual',headers:{host:new URL(h.origin).host,origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields).toString()});return {status:r.status,location:r.headers.get('location'),text:await r.text()}};
  await screen('/setup',{confirm:'yes'});
- const before=(await h.get()).flows.length,review=await screen('/app/import/preview',{source:await source()});
+ const legacy = JSON.parse(await source());
+ legacy.versionId = 'synthetic-version-for-review';
+ legacy.nodes[0].webhookId = 'synthetic-address-for-review';
+ const before=(await h.get()).flows.length,review=await screen('/app/import/preview',{source:JSON.stringify(legacy)});
+ for (const path of ['workflow.active', 'workflow.versionId', 'nodes.0.webhookId', 'nodes.0.parameters.path', 'nodes.1.position'])
+   assert.ok(review.text.includes(legacy.id + ' · ' + path + ': Omitted '), path);
+ assert.ok(review.text.includes('nodes.1.parameters.url: Supported '));
+ assert.ok(!review.text.includes(legacy.versionId) && !review.text.includes(legacy.nodes[0].webhookId));
  assert.equal(review.status,200,review.text.slice(0,300));assert.match(review.text,/1 workflows in the upload: 1 new/);assert.equal((await h.get()).flows.length,before,'review writes nothing');
  const field=name=>review.text.match(new RegExp(`name="${name}" value="([^"]+)"`))[1];
  const applied=await screen('/app/import/apply',{planId:field('planId'),reviewedFingerprint:field('reviewedFingerprint')});
