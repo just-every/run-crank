@@ -628,7 +628,11 @@
   ],
   "optionalSecretNames": [
     "INSTALLATION_KEY_PREVIOUS",
-    "MAIL_API_KEY"
+    "MAIL_API_KEY",
+    "CRANK_SMTP_URL",
+    "CRANK_SMTP_FROM",
+    "CRANK_SMTP_USERNAME",
+    "CRANK_SMTP_PASSWORD"
   ],
   "schedules": [
     "* * * * *"

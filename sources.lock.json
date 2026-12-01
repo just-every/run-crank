@@ -192,7 +192,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "65d10c9044ecc34e98ed72121213c5c784d44749e1cfd905ef68c07de0891ea0",
+      "sha256": "4e6da52ffa7eb5da54f8752fdc9d216c1f6fcab40cbd48cd4ad8527274f2d28c",
       "executable": false
     },
     "docs/ACCESS.md": {
@@ -1340,7 +1340,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "3840bdba5ed81dd2390f2d83ccadd2e6682ec9ffe92c83d2c7d5a31ceb0fd9a7",
+      "sha256": "3d231293655ec4d7b71628b82cd6099f40a71420dc4eb42857d246df6614e39d",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1760,7 +1760,7 @@
       "executable": false
     },
     "packaging.json": {
-      "sha256": "6e54444df1b71c9df9b5b97c3aa440a14ab488f58a65fb2287d506b361f06f98",
+      "sha256": "6cc67501d330ff3bfee9232af65cb990e57a2953647d963e010e667b3b689110",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "c1d0d3e6d064c8e6c950f667ad66315c13f30e32aa31ab8eda1ee42fc6d65ac0",
+      "sha256": "e11fa7d2ca76a3df69206dc89fb7c19c9615b8fe5d85088868b069f94e1867be",
       "executable": false
     },
     "scripts/archive-migrations.d.mts": {

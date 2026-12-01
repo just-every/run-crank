@@ -62,6 +62,26 @@
       "binding": "MAIL_API_KEY",
       "environment": "MAIL_API_KEY",
       "optional": true
+    },
+    {
+      "binding": "CRANK_SMTP_URL",
+      "environment": "CRANK_SMTP_URL",
+      "optional": true
+    },
+    {
+      "binding": "CRANK_SMTP_FROM",
+      "environment": "CRANK_SMTP_FROM",
+      "optional": true
+    },
+    {
+      "binding": "CRANK_SMTP_USERNAME",
+      "environment": "CRANK_SMTP_USERNAME",
+      "optional": true
+    },
+    {
+      "binding": "CRANK_SMTP_PASSWORD",
+      "environment": "CRANK_SMTP_PASSWORD",
+      "optional": true
     }
   ],
   "platforms": [

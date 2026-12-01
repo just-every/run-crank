@@ -265,7 +265,8 @@ Send Email uses a relay managed by the installation owner. Set
 bare sender address authorized by the relay. Use a relay with a trusted TLS
 certificate that the Worker can reach. For SMTP AUTH PLAIN, supply both
 `CRANK_SMTP_USERNAME` and `CRANK_SMTP_PASSWORD` as private Worker bindings.
-These settings are independent of sign-in and run-notice mail.
+Supply these optional settings through the private deployment `--env-file`.
+They are independent of sign-in and run-notice mail.
 
 For a local SMTP inbox, put `CRANK_SMTP_URL=smtp://127.0.0.1:1025` and a test
 sender in the private `.dev.vars` file after setup. Use the inbox's actual
