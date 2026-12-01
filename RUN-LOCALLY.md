@@ -43,6 +43,29 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+### Recover a first launch
+
+When the runner cannot download its pinned Node or pnpm release, npm can fetch
+the same versions. From the checkout, run the commands in one terminal so the
+runtime stays on PATH for the launch and later commands.
+
+```sh
+npm install --prefix "$HOME/.rer/crank-runtime" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$HOME/.rer/crank-runtime/node_modules/.bin:$PATH"
+rer dev
+```
+
+On a Linux container that leaves completed child processes unreaped, setup
+can claim the owner and then fail while stopping its temporary Worker. Start
+the same checkout with a process reaper installed by your environment:
+
+```sh
+tini -s -- rer dev --foreground
+```
+
+Run `rer dev --stop` in a second terminal when finished. Keep the checkout's
+data and settings so the next launch can reuse the claimed owner.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable

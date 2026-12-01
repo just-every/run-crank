@@ -1,7 +1,9 @@
 # Adapt Crank for your business
 
 Start in a checkout of the seed and keep your edition on a local branch. Store
-reusable workflow request bodies and edition source in Git. Use synthetic
+reusable workflow request bodies and edition source in Git. Run `rer dev` from
+the existing checkout. See [local launch recovery](../RUN-LOCALLY.md#recover-a-first-launch)
+for pinned runtime downloads and container process cleanup. Use synthetic
 samples when testing. Keep live event payloads, credentials and `.rer` archives
 in private storage.
 

@@ -156,7 +156,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "f3c8a86667fa04be3c51319dfd995e09d1b82c7df18aaf7e5e0198ec2777f696",
+      "sha256": "9da91463d8082f06ec7f41d08335516e8849469a9acc3fdba63be7735b4d0d38",
       "executable": false
     },
     "base-copies.json": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/ADAPTING.md": {
-      "sha256": "e047b66e932e28430be10950862674a33d92051aa6f6ed870fc90be783d1c65c",
+      "sha256": "58db4528cb6f2c48e526c6d7afe5a41c806ee7d087d6331424ea526a74ef5c59",
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
@@ -1212,11 +1212,11 @@
       "executable": false
     },
     "examples/harbour-and-vine/README.md": {
-      "sha256": "196fb2e8ecf9cebdfefbbc8e053ad55d839a1180204735b6a67dd3a87c5432d1",
+      "sha256": "7e8893602ccaab5a3be92796152e12845d0636fb05dfa404cae2784d59f0815d",
       "executable": false
     },
     "examples/harbour-and-vine/stock-transfer.json": {
-      "sha256": "34f84a64389c71fe8f885a7ee32f779193fff438936b9a387873197964c68d6c",
+      "sha256": "b210ad3c7618e48f5b821fbfa75bffc979462e2e5dca3497226ed39c287ca8b2",
       "executable": false
     },
     "examples/inbox/server.mjs": {
@@ -1760,7 +1760,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
+      "sha256": "360b0780dcde02b3c457ba43b05ff0551884cfc81d9c9eddb9a874d0f338d904",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "fe6477c0c887267aad9c3ada5be90d988e40305766c6a57077761eea9b23fb1b",
+      "sha256": "833aaf328bc514e7cbeb7e6c61fd146ff95e65f3eca8cb4ef0e548c9fdcabe16",
       "executable": false
     },
     "RELEASE.json": {
@@ -2080,7 +2080,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "38e4b69daad04b77d31c2398cf029696a80f2207136cdb31314ff228d9625f4a",
+      "sha256": "14dfb8fae32727ee915542603e25bc7339727c533ffc5e3bef192f7f3e432843",
       "executable": false
     },
     "scripts/archive-migrations.d.mts": {
@@ -7128,7 +7128,7 @@
       "executable": false
     },
     "tests/app.test.mjs": {
-      "sha256": "58b334e03113ae85303ab6d7b7deaa3db8b1f1396ee7b5333ae115059ff6189f",
+      "sha256": "276bba8a8cdc13a7852b902b256e698f59b8023c7a6ec02419f008dfad45ca65",
       "executable": false
     },
     "tests/authoring-browser.mjs": {

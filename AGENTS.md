@@ -100,11 +100,12 @@ flags, private state, deployment inputs and remote limitations.
 `.cache/typecheck.tsbuildinfo`; deleting it forces a full check, while
 `rer build` builds the real Worker and assets.
 
-## Work on this foundation
+## Work on Crank
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and local development
-outbox mail. It has no product domain or background jobs.
+Crank ships workflow automation on native owner/operator auth and D1, with
+a local development outbox. Start with [Adapt Crank](docs/ADAPTING.md) for an
+edition workflow and [Run it locally](RUN-LOCALLY.md#recover-a-first-launch)
+for recovery after a failed first launch.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

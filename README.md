@@ -36,6 +36,11 @@ For an installation with your own owner email, run `npx -y @runeditrun/rer insta
 uses an ordinary email sign-in link from the gated development outbox instead
 of dev identity. `rer dev --as admin` and `--as member` open local role personas.
 
+Already on an adaptation branch? Run `rer dev` from that checkout. See
+[Adapt Crank for your business](docs/ADAPTING.md) for the workflow and upgrade
+rehearsal, and [local launch recovery](RUN-LOCALLY.md#recover-a-first-launch)
+if a pinned download fails.
+
 ## Do the first jobs
 
 In a second terminal in this checkout, start the included receiving application

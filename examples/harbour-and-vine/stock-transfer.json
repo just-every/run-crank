@@ -27,8 +27,12 @@
       {
         "id": "positive_quantity",
         "type": "filter",
-        "name": "Require a positive quantity",
-        "when": [[{ "field": "trigger.input.bottles", "op": "number.gte", "value": 1 }]]
+        "name": "Require a wine name and whole bottles",
+        "when": [[
+          { "field": "trigger.input.wine", "op": "not_empty", "value_type": "string" },
+          { "field": "trigger.input.bottles", "op": "number.gte", "value_type": "number", "value": 1 },
+          { "field": "trigger.input.bottles", "op": "text.matches", "value": "^[1-9][0-9]*$" }
+        ]]
       },
       {
         "id": "transfer_size",
