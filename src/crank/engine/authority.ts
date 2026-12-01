@@ -20,13 +20,12 @@ export async function assertDispatchAuthority(env: CrankEnv, runId: string) {
       AND a.active=1 AND a.revoked_at IS NULL AND a.workflow_id=r.workflow_id
       AND w.owner_id=a.owner_id AND o.status='active' AND o.role='owner' AND o.version=a.owner_version)`, runId).first()
   if (email) throw new StepError('authority', 'Email alias or its owner authority is no longer current')
-  const intake = await stmt(env, `SELECT 1 FROM crank_wf_runs r WHERE r.id=? AND r.trigger_kind='intake_form'
-    AND NOT EXISTS(SELECT 1 FROM crank_intake_submissions s JOIN crank_intake_forms f ON f.id=s.form_id
-      JOIN crank_workflows w ON w.id=f.workflow_id JOIN oa_operators o ON o.id=f.owner_id
-      WHERE s.run_id=COALESCE(r.repair_of,r.id) AND f.active=1 AND f.workflow_id=r.workflow_id AND f.version_id=r.version_id
-      AND w.owner_id=f.owner_id AND w.data_class='none' AND o.status='active' AND o.role='owner' AND o.version=f.owner_version)`, runId).first()
-  if (intake) throw new StepError('authority', 'Intake form or its owner authority is no longer current')
   const state = await stmt(env, `SELECT w.status,w.published_version_id,r.mode,r.grant_id,v.mode AS version_mode,
+    ((r.trigger_kind!='intake_form' AND (r.trigger_kind!='repair' OR COALESCE(r.source_id,'') NOT LIKE 'intake:%'))
+      OR EXISTS(SELECT 1 FROM crank_intake_submissions s
+      JOIN crank_intake_forms f ON f.id=s.form_id JOIN oa_operators o ON o.id=f.owner_id
+      WHERE s.run_id=COALESCE(r.repair_of,r.id) AND f.active=1 AND f.workflow_id=r.workflow_id AND f.version_id=r.version_id
+      AND w.owner_id=f.owner_id AND w.data_class='none' AND o.status='active' AND o.role='owner' AND o.version=f.owner_version)) AS intake_current,
     EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=v.published_by AND o.status='active' AND o.version=r.test_owner_version AND (
       (o.role='owner' AND json_extract(v.declared_json,'$.test_team_revision') IS NULL) OR
       EXISTS(SELECT 1 FROM crank_team_access t,json_each(COALESCE(t.grants_json,json_array(json_object('role',t.role,'workflow_ids',json(t.workflow_ids_json),'connection_ids',json(t.connection_ids_json))))) tg WHERE t.operator_id=o.id AND json_extract(tg.value,'$.role') IN ('admin','builder')
@@ -46,13 +45,14 @@ export async function assertDispatchAuthority(env: CrankEnv, runId: string) {
       FROM json_each(v.declared_json,'$.gateways') j LEFT JOIN crank_gateways g ON g.id=j.value LEFT JOIN oa_operators o ON o.id=g.owner_id
       WHERE g.id IS NULL OR g.environment!=w.environment OR g.status!='active' OR o.id IS NULL OR o.status!='active' OR o.role!='owner' OR o.version!=g.owner_version LIMIT 1) AS broken_gateway
     FROM crank_wf_runs r JOIN crank_workflows w ON w.id=r.workflow_id JOIN crank_workflow_versions v ON v.id=r.version_id WHERE r.id=?`, now(), runId)
-    .first<{grant_id: string | null; mode: string; version_mode: string; test_member_current: number; custom_actor_current: number; error_json: string | null; status: string; published_version_id: string | null; version_id: string; workflow_id: string; table_source: string | null; continuation_authority: number; retired_at: string | null; broken: string | null; broken_gateway: string | null}>()
+    .first<{grant_id: string | null; mode: string; version_mode: string; intake_current: number; test_member_current: number; custom_actor_current: number; error_json: string | null; status: string; published_version_id: string | null; version_id: string; workflow_id: string; table_source: string | null; continuation_authority: number; retired_at: string | null; broken: string | null; broken_gateway: string | null}>()
   if (state?.error_json && JSON.parse(state.error_json).category === 'restore_fence') throw new StepError('authority', 'Review the restore and choose resume at publish before dispatching this run.')
   if (state?.mode === 'test') {
     if (state.version_mode !== 'test' || !state.test_member_current || state.retired_at || state.status === 'paused')
       throw new StepError('authority', 'This draft test no longer has current member/workflow authority. Start a fresh test after resolving the change.')
   } else {
     if (!state || state.version_mode !== 'production' || state.status === 'draft' || !state.published_version_id) throw new StepError('authority', 'The workflow is unpublished. Publish a version and start a new run; this run has no execution authority.')
+    if (!state.intake_current) throw new StepError('authority', 'Intake form or its owner authority is no longer current')
     if (!state.grant_id && (state.retired_at || state.published_version_id !== state.version_id) && !(state.continuation_authority & 2)) throw new StepError('authority', 'This workflow version was replaced. Cancel this run and start a new run of the published version.')
     if (state.status === 'paused' && !(state.continuation_authority & 1)) throw new StepError('authority', 'Resume the workflow before resuming this run. No further step was dispatched.')
   }

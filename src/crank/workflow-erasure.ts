@@ -18,6 +18,7 @@ async function systemBatch(env: CrankEnv, statements: D1PreparedStatement[]) {
 
 const eligible = `SELECT 1 FROM crank_wf_runs r JOIN crank_workflows w ON w.id=r.workflow_id
   WHERE r.id=? AND w.status='paused' AND r.status IN ('succeeded','failed','stopped_by_filter','stopped_by_search','cancelled','rejected') AND NOT ${HELD_WORKFLOW_RUN}`
+const noIntakeCopies = `r.trigger_kind!='intake_form' OR NOT EXISTS(SELECT 1 FROM crank_wf_runs copy WHERE copy.repair_of=r.id)`
 
 /** Erase run values through Base so every deleted row receives a restore fence.
  * Event admission keeps only a digest of the event's deduplication key. */
@@ -28,6 +29,10 @@ export async function eraseWorkflowRun(env: CrankEnv, actor: Actor | null, porta
   requireValue(run, 'Run not found.', 404)
   requireValue(system || run.workflow_status === 'paused' && terminal.includes(run.status), 'Pause the workflow and finish or cancel this run before erasing it.', 409)
   requireValue(system || !await stmt(env, `SELECT 1 FROM crank_wf_runs r WHERE r.id=? AND ${HELD_WORKFLOW_RUN}`, runId).first(), 'This run is under a legal hold. Release the hold before erasing it.', 409)
+  if (run.trigger_kind === 'intake_form' && await stmt(env, 'SELECT 1 FROM crank_wf_runs WHERE repair_of=?', runId).first()) {
+    if (system) return null
+    requireValue(false, 'Erase the linked repair runs before erasing this intake submission.', 409)
+  }
 
   const keys = (await stmt(env, `SELECT dedup_key FROM crank_trigger_events WHERE run_id=?
     UNION SELECT item_key AS dedup_key FROM crank_hold_items i JOIN crank_holds h ON h.id=i.hold_id WHERE i.run_id=? AND h.source='webhook'
@@ -72,8 +77,9 @@ export async function eraseWorkflowRun(env: CrankEnv, actor: Actor | null, porta
     audit: [{table:'crank_audit',column:'subject_id',of:'crank_agent_followups',where:"subject_kind='followup'",clear:{detail_json:'{}'}}, { table: 'crank_audit', column: 'subject_id', of: 'crank_wf_runs', where: "subject_kind='run'", clear: { detail_json: '{}' } }],
     retain: [{table:'crank_task_idempotency',reason:'Hash-and-ID-only task receipts prevent an erased task from being dispatched again by a lost-response retry.'}, {table:'crank_agent_followup_admissions',reason:'Value-free person-digest/day receipts prevent erasure from funding more contacts.'}, { table: 'crank_usage_spend', reason: 'Value-free per-scope UTC-month debit totals are retained so erasure cannot replenish an allowance.' }, { table: 'crank_erased_webhook_events', reason: 'An opaque event-key digest permanently blocks redelivery. Existing effects in receiving apps remain under their custody.' }],
     beforeStatements: async () => [
-      system ? stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT 'erase-workflow:'||?1,CASE WHEN EXISTS(${system.eligible}) THEN 1 ELSE 0 END`, ...system.params)
-        : stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT 'erase-workflow:'||?,CASE WHEN EXISTS(${eligible}) THEN 1 ELSE 0 END`, runId, runId),
+      system ? stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT 'erase-workflow:'||?1,CASE WHEN EXISTS(${system.eligible})
+        AND EXISTS(SELECT 1 FROM crank_wf_runs r WHERE r.id=?1 AND (${noIntakeCopies})) THEN 1 ELSE 0 END`, ...system.params)
+        : stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT 'erase-workflow:'||?,CASE WHEN EXISTS(${eligible} AND (${noIntakeCopies})) THEN 1 ELSE 0 END`, runId, runId),
       ...(!system ? [stmt(env, `INSERT OR IGNORE INTO crank_app_erased_records(workflow_id,record_id) SELECT workflow_id,business_key FROM crank_wf_runs WHERE id=? AND trigger_kind='app_poll' AND business_key IS NOT NULL`, runId)] : []),
       // Fence snapshots before the cascade removes their entries and receipts.
       stmt(env,`UPDATE crank_digests SET revision=revision+1,mutation_id=NULL WHERE id IN (

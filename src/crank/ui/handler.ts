@@ -108,9 +108,12 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         if (request.method === 'GET' && !action) {
           const choices = await read(intakeApiPath)
           if (!formId) return page('Intake forms', intakeList(choices))
-          const form = await read(apiPath), before = url.searchParams.get('before')
-          const records = await read(apiPath + '/records' + (before ? '?before=' + encodeURIComponent(before) : ''))
-          return page(form.name, intakeDetails(form, choices, records, url.origin), section)
+          const form = await read(apiPath), params = new URLSearchParams()
+          const before = url.searchParams.get('before'), key = url.searchParams.get('business_key') ?? ''
+          if (before) params.set('before', before)
+          if (key) params.set('business_key', key)
+          const records = await read(apiPath + '/records?' + params)
+          return page(form.name, intakeDetails(form, choices, records, url.origin, key), section)
         }
         if (request.method === 'GET' && recordId) {
           const [form, record] = await Promise.all([read(apiPath), read(apiPath + '/records/' + recordId)])

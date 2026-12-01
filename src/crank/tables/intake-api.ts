@@ -87,6 +87,7 @@ async function submit(env: CrankEnv, actor: Actor, form: IntakeForm, input: Reco
   const session = authority(actor, 'read')
   let run
   try {
+    // D1 serializes admission with the receipt. An interrupted response can retry the key safely.
     run = await createRun(env, workflow, 'intake_form', {
       key, businessKey, payload: { input: values },
       admission: {
@@ -127,7 +128,7 @@ export async function intakeFormApi(request: Request, env: CrankEnv, actor: Acto
   if (formId && action === 'submit' && !runId) {
     const form = await receivingForm(env, actor, formId)
     if (read) return json({ id: form.id, name: form.name, version_id: form.version_id, fields: formView(form).fields })
-    const input = await body(request, 48 * 1024)
+    const input = await body(request, 128 * 1024)
     requireValue(input.version_id === form.version_id, 'The intake form changed. Reload it before submitting.', 409)
     return submit(env, actor, form, input)
   }
@@ -159,15 +160,18 @@ export async function intakeFormApi(request: Request, env: CrankEnv, actor: Acto
 
   if (read && !action) {
     const members = await stmt(env, 'SELECT operator_id FROM crank_intake_members WHERE form_id=? ORDER BY operator_id', formId).all<{operator_id:string}>()
-    return json({ ...formView(form), member_ids: members.results.map(row => row.operator_id) })
+    return json({ ...formView(form), receiving_enabled: !!form.active, member_ids: members.results.map(row => row.operator_id) })
   }
   if (action === 'records') {
     const records = `FROM crank_intake_submissions s JOIN crank_wf_runs r ON r.id=s.run_id WHERE s.form_id=?`
     if (read && !runId) {
-      const before = new URL(request.url).searchParams.get('before')
+      const params = new URL(request.url).searchParams
+      const filter = params.get('business_key')?.trim(), before = params.get('before')
+      const keyDigest = filter ? await digest(formId + '\0' + text(filter, 'Business key', 120)) : null
       const rows = await stmt(env, `SELECT r.id,r.business_key,r.received_at,r.status ${records}
+        ${keyDigest ? 'AND s.key_digest=?' : ''}
         ${before ? 'AND (r.received_at,r.id)<(SELECT received_at,id FROM crank_wf_runs WHERE id=?)' : ''}
-        ORDER BY r.received_at DESC,r.id DESC LIMIT 51`, formId, ...(before ? [before] : [])).all<{ id: string }>()
+        ORDER BY r.received_at DESC,r.id DESC LIMIT 51`, formId, ...(keyDigest ? [keyDigest] : []), ...(before ? [before] : [])).all<{ id: string }>()
       return json({ records: rows.results.slice(0, 50), next: rows.results.length > 50 ? rows.results[49].id : null })
     }
     if (runId && (read ? !erase : !!erase)) {

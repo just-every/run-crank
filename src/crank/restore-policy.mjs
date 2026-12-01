@@ -183,7 +183,7 @@ export async function validateRestore({ read }) {
     return version?.workflow_id === workflowId && version.mode === 'production' && JSON.parse(version.graph_json).trigger?.type === 'intake_form';
   };
   for (const form of intakeForms.values()) {
-    if (!workflows.has(form.workflow_id) || !intakeVersion(form.version_id, form.workflow_id) ||
+    if (!/^[a-f0-9-]{36}$/.test(form.id) || !workflows.has(form.workflow_id) || !intakeVersion(form.version_id, form.workflow_id) ||
         typeof form.name !== 'string' || !form.name.trim() || form.name.length > 100) return false;
   }
   const retainedIntakes = new Set();

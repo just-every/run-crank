@@ -4,7 +4,7 @@ import { action, chip, esc, hidden, json, timestamp } from './document'
 export const intakePath = '/app/intake-forms'
 export const intakeApiPath = '/api/crank/intake-forms'
 
-interface Form { id: string; workflow_id: string; version_id: string; name: string; active: boolean; fields: IntakeField[]; member_ids?: string[] }
+interface Form { id: string; workflow_id: string; version_id: string; name: string; active: boolean; receiving_enabled?: boolean; fields: IntakeField[]; member_ids?: string[] }
 interface Workflow { id: string; version_id: string; version: number; name: string }
 interface Person { id: string; name: string }
 interface RecordSummary { id: string; business_key: string; status: string; received_at: string }
@@ -26,16 +26,18 @@ export function intakeList({ forms, workflows, people }: { forms: Form[]; workfl
     <section class="panel"><h2>Publish an intake form</h2><p>Add typed intake fields in a workflow’s Trigger settings, map them in its steps and publish the workflow.</p>${publish(workflows, people)}</section>`
 }
 
-export function intakeDetails(form: Form, { workflows, people }: { workflows: Workflow[]; people: Person[] }, submissions: { records: RecordSummary[]; next: string | null }, origin: string) {
+export function intakeDetails(form: Form, { workflows, people }: { workflows: Workflow[]; people: Person[] }, submissions: { records: RecordSummary[]; next: string | null }, origin: string, businessKey: string) {
   const path = intakePath + '/' + form.id
   return `<section class="panel"><h2>Access</h2><p>${chip(form.active ? 'active' : 'inactive')}</p>
     <p><a href="/app/workflows/${esc(form.workflow_id)}">Open workflow</a></p>
     ${form.active ? `<label>Share with the selected members<input type="url" readonly value="${esc(origin + formLink(form.id))}"></label>
-      <p><a href="${esc(formLink(form.id))}">Open submission page</a></p>
-      ${action(intakeApiPath + '/' + form.id + '/pause', 'Pause intake', { return_to: path }, 'secondary')}` : ''}
+      <p><a href="${esc(formLink(form.id))}">Open submission page</a></p>` : ''}
+    ${form.receiving_enabled ? action(intakeApiPath + '/' + form.id + '/pause', 'Pause intake', { return_to: path }, 'secondary') : ''}
     <details${form.active ? '' : ' open'}><summary>Publish access for a reviewed version</summary>${publish(workflows.filter(workflow => workflow.id === form.workflow_id), people, form)}</details></section>
     <section class="panel"><h2>Form fields</h2><ul>${form.fields.map(field => `<li>${esc(field.label)} · ${esc(field.type)} <code>trigger.input.${esc(field.name)}</code></li>`).join('')}</ul></section>
     <section class="panel"><h2>Submissions</h2><p>Each business key starts one run. Submission values follow workflow retention and are included in the workspace archive.</p>
+    <form action="${path}" method="get"><label>Business key<input name="business_key" value="${esc(businessKey)}" maxlength="120"></label>
+      <button class="btn btn-secondary">Find submission</button>${businessKey ? ` <a href="${path}">Clear search</a>` : ''}</form>
     ${submissions.records.length ? `<ul>${submissions.records.map(record => `<li><a href="${path}/records/${esc(record.id)}">${esc(record.business_key)}</a> · ${timestamp(record.received_at)} · ${chip(record.status)}</li>`).join('')}</ul>` : '<p>No submissions on this page.</p>'}
     ${submissions.next ? `<a href="${path}?before=${encodeURIComponent(submissions.next)}">Older submissions</a>` : ''}</section>`
 }
@@ -47,7 +49,7 @@ export function intakeRecord(form: Form, record: RecordSummary & { payload: unkn
   return `<section class="panel"><h2>Submission</h2><p>${timestamp(record.received_at)} · ${chip(record.status)}</p>
     <p><a href="/app/workflow-runs/${esc(record.id)}">Open run</a></p>
     ${record.payload === null ? '<p>Submission values expired under the workflow retention policy.</p>' : `<pre>${json(record.payload)}</pre>`}
-    <h2>Erase submission</h2><p>Pause the workflow and finish or cancel the run before erasing this submission and its run history. A legal hold prevents erasure.</p>
+    <h2>Erase submission</h2><p>Pause the workflow, finish or cancel the run, and erase any linked repairs first. A legal hold prevents erasure.</p>
     <form method="post" action="/app/action">
       ${hidden('path', intakeApiPath + '/' + form.id + '/records/' + record.id + '/erase')}${hidden('return_to', path)}
       <label>Type ERASE to confirm<input name="confirm" required autocomplete="off"></label><button class="btn btn-danger">Erase submission</button>
@@ -70,9 +72,11 @@ export function intakeSubmit(form: Pick<Form, 'id' | 'version_id' | 'fields'>, v
 }
 
 export function browserIntakeValues(fields: IntakeField[], form: Record<string, string>) {
-  return Object.fromEntries(fields.flatMap<[string, string | number | boolean]>(field => {
-    const value = form['field_' + field.name]
-    if (value === undefined || value === '') return []
+  return Object.fromEntries(Object.entries(form).flatMap<[string, string | number | boolean]>(([control, value]) => {
+    if (!control.startsWith('field_')) return []
+    const name = control.slice(6), field = fields.find(field => field.name === name)
+    if (!field) return [[name, value]]
+    if (value === '') return []
     if (field.type === 'number' && /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) {
       const number = Number(value)
       return [[field.name, Number.isFinite(number) ? number : value]]

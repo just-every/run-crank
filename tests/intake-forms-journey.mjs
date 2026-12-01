@@ -83,6 +83,8 @@ export async function intakeFormsJourney() {
     for (const invalid of [{ quantity: 1 }, { ...values, quantity: '0' }, { ...values, extra: true }]) {
       await h.post(submitPath, { ...submission, fields: invalid }, member.cookie, 422);
     }
+    assert.equal((await postPage(h, page, { version_id: version, business_key: submission.business_key,
+      field_request: values.request, field_quantity: '0', field_extra: 'Unknown' }, member.cookie)).status, 422);
     assert.deepEqual(await runs(h, workflow), []);
     assert.deepEqual((await h.get(formPath + '/records')).records, []);
 
@@ -97,6 +99,9 @@ export async function intakeFormsJourney() {
     const recordPath = formPath + '/records/' + run.id;
     const record = await h.get(recordPath);
     assert.deepEqual(record.payload, { input: values });
+    const recordSearch = formPath + '/records?business_key=';
+    assert.equal((await h.get(recordSearch + '%20Warehouse-241%20')).records[0].id, run.id);
+    assert.deepEqual((await h.get(recordSearch + 'warehouse-241')).records, []);
     await h.get(recordPath, member.cookie, 403);
     await h.get(formPath + '/records', outsider.cookie, 403);
     await h.restart();
@@ -129,6 +134,24 @@ export async function intakeFormsJourney() {
     const erased = await archive(restored);
     assert.equal(intakeInventory(erased).some(item => item.table === 'crank_intake_submissions'), false);
     assert.equal(erased.includes(values.request), false);
+
+    const receivingMember = await invite(restored, 'Receiving member');
+    const { restore: review } = await restored.get('workflows/' + workflow.id);
+    await restored.post('workflows/' + workflow.id + '/publish', { restore_snapshot: review.snapshot, restore_decisions: {} }, restored.owner, 201);
+    const { published_version_id: newVersion } = await restored.get('workflows/' + workflow.id);
+    await restored.get(submitPath, receivingMember.cookie, 403);
+    await restored.post(formPath + '/publish', { ...publication, version_id: version, member_ids: [receivingMember.id] }, restored.owner, 409);
+    await restored.post(formPath + '/publish', { ...publication, version_id: newVersion, member_ids: [receivingMember.id] });
+    await restored.post(submitPath, { ...submission, version_id: newVersion }, receivingMember.cookie, 409);
+    assert.deepEqual(await runs(restored, workflow), [], 'Reopening the form cannot recreate an erased key');
+    const received = await postPage(restored, page, { version_id: newVersion, business_key: 'Warehouse-242',
+      field_request: 'Count bolts', field_quantity: '2.5', field_urgent: '' }, receivingMember.cookie);
+    assert.equal(received.status, 200);
+    assert.match(await received.text(), /Submission received/);
+    const [newRun] = await runs(restored, workflow);
+    assert.deepEqual(stepOf(await settled(restored, newRun.id), 'mapped').output, { item: 'Count bolts', count: 2.5, expedite: null });
+    await restored.post(formPath + '/pause');
+    await restored.post(submitPath, { ...submission, version_id: newVersion, business_key: 'Warehouse-243' }, receivingMember.cookie, 403);
   } finally {
     await restored?.close();
     await h.close();
