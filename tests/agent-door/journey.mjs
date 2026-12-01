@@ -177,7 +177,7 @@ export async function resourceJourney() {
    ...(params.uri || params.name ? {'mcp-name':params.uri ?? params.name} : {}),
   });
   const result = reply => {
-   assert.equal(reply.status,200);
+   assert.equal(reply.status,200,reply.text);
    assert.ok(reply.value.result,reply.text);
    assert.ok(!reply.value.result.isError,reply.text);
    return reply.value.result;
@@ -217,8 +217,10 @@ export async function resourceJourney() {
   const duplicate=await tool(owner,'crank.workflows.duplicate',{workflow_id:draft.id,idempotency_key:crypto.randomUUID()});
   assert.deepEqual(links(duplicate),['crank://workflows/'+duplicate.structuredContent.id]);
 
-  const run=await h.post('workflows/'+draft.id+'/test',{input:{customer:'Private trigger value'},bindings:{}});
-  const outside=await h.post('workflows/'+duplicate.structuredContent.id+'/test',{bindings:{}});
+  await h.post('workflows/'+draft.id+'/publish',{},h.owner,201);
+  const businessKey='Supplier receipt 42';
+  const run=await h.post('workflows/'+draft.id+'/run',{input:{customer:'Private trigger value'},business_key:businessKey},h.owner,201);
+  const outside=await h.post('workflows/'+duplicate.structuredContent.id+'/test',{bindings:{}},h.owner,201);
   await h.post('team/'+person.id,{role:'viewer',workflow_ids:[draft.id],connection_ids:[]});
   const runs=await tool(owner,'crank.runs.list',{workflow:draft.id});
   const [runUri]=links(runs);
@@ -228,13 +230,29 @@ export async function resourceJourney() {
   const nativeRun=await h.get('workflow-runs/'+run.id);
   const nativeViewer=await h.get('workflow-runs/'+run.id,signed.cookie);
   assert.equal(nativeViewer.payload,'restricted');
+  const setup=await h.mf.dispatchFetch(origin+'/setup',{method:'POST',redirect:'manual',
+   headers:{origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'});
+  assert.equal(setup.status,303);
+  await setup.body?.cancel();
+  const ownerPage=await h.send('/app/workflow-runs/'+run.id,undefined,h.owner);
+  const viewerPage=await h.send('/app/workflow-runs/'+run.id,undefined,signed.cookie);
+  assert.equal(ownerPage.status,200);
+  assert.equal(viewerPage.status,200);
+  assert.ok(ownerPage.text.includes(businessKey));
+  assert.ok(!viewerPage.text.includes(businessKey));
   const ownerRead=await read(owner,runUri), viewerRead=await read(viewer,runUri);
+  assert.deepEqual(links(await tool(viewer,'crank.runs.list',{})),[runUri]);
+  assert.deepEqual(links(await tool(viewer,'crank.workflows.list',{})),[workflowUri]);
   assert.equal(ownerRead.value.result._meta['com.runeditrun/decision'].classes[0].class,'sensitive');
   assert.equal(viewerRead.value.result._meta['com.runeditrun/decision'].classes[0].class,'standard');
   assert.ok(nativeRun.source_id);
+  assert.equal(nativeRun.business_key,businessKey);
   assert.deepEqual(contents(ownerRead,runUri),{...detail.structuredContent,source_id:nativeRun.source_id,business_key:nativeRun.business_key});
   assert.deepEqual(contents(viewerRead,runUri),detail.structuredContent);
-  assert.deepEqual(contents(await read(viewer,workflowUri),workflowUri),updated.structuredContent);
+  const latest=await tool(viewer,'crank.workflows.get',{workflow_id:draft.id});
+  assert.deepEqual(links(latest),[workflowUri]);
+  assert.equal(latest.structuredContent.status,'published');
+  assert.deepEqual(contents(await read(viewer,workflowUri),workflowUri),latest.structuredContent);
 
   for (const [uri,missing] of [[links(duplicate)[0],'crank://workflows/'],['crank://runs/'+outside.id,'crank://runs/']]) {
    const id='resource-indistinguishability';
@@ -251,6 +269,9 @@ export async function resourceJourney() {
   assert.equal(refused.value.error?.data?.code,'policy_blocked');
   assert.equal(refused.value.result,undefined);
   assert.deepEqual(contents(await read(viewer,runUri),runUri),detail.structuredContent);
+  await h.post('team/'+person.id,{role:'viewer',workflow_ids:[],connection_ids:[]});
+  assert.equal((await read(viewer,runUri)).value.error?.data?.code,'resource_unavailable');
+  assert.equal((await read(viewer,workflowUri)).value.error?.data?.code,'resource_unavailable');
  } finally { await h.close(); }
 }
 

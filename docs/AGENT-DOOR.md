@@ -104,9 +104,9 @@ literal hostile labels through the production renderer, and captures the page
 at 1440 and 390. Existing client-server browser assertions remain in that journey.
 This extension adds no test registration or independently invoked script.
 
-The page supplies no resource, prompt, event or subscription capability. Full
-specialist jobs, native and provider parity, stranger-specialist completion and
-remaining conformance families stay unfinished.
+The page describes the workflow and run templates and the two specialist
+prompts. Full specialist jobs, native and provider parity, stranger-specialist
+completion and remaining conformance families stay unfinished.
 
 ## The declared tools
 
@@ -358,8 +358,8 @@ through SURFACE-013. It is a target, not evidence of implemented behavior.
 | --- | --- | --- |
 | Tools | 224 exact tool names | 12 exact-name overlaps; 212 draft names absent. |
 | Proposal mapping | `crank.custom.propose`, citing CONN-020 | Same name; native OpenAPI preparation cites CONN-011 and CONN-020. |
-| Record resources | 34 URI templates | 0; no record-resource links. |
-| Classes | All 11 fleet classes, including computed combinations | Only `standard`; ten class families and the draft's computed-class pairs remain outside this declaration. |
+| Record resources | 34 URI templates | Two URI templates for workflow and run metadata. |
+| Classes | All 11 fleet classes, including computed combinations | `standard` for metadata and preparation, `access` for scope removal, and `sensitive` for source identifiers on run resources. |
 | Specialist guidance | Six specialist prompts, typed events and handoffs | Two bounded native prompts; events and subscriptions remain undeclared. |
 | Journey | SURFACE-013's seeded business week under All-autonomous and Held policies | 13 declared steps covering these 12 tools, with a second workflow read; preparation and metadata only. |
 

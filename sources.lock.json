@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "1779f29df2ecaf546ba120974b2c2c49219797d4107910c12331dce8084f34f2",
+      "sha256": "d0116e0161e3c0736ed559f30d6b25d1319bcc6de659e7b555808012569c6098",
       "executable": false
     },
     "docs/API.md": {
@@ -7040,7 +7040,7 @@
       "executable": false
     },
     "tests/agent-door/journey.mjs": {
-      "sha256": "bd2599f21e40c9409e0bf9cadeae0ea23520a00026c975da587ae7e0073761a1",
+      "sha256": "24c426a75aad0a754bf777f05db6c36898d0d4937c2e9e9eec0edf1aa47f643c",
       "executable": false
     },
     "tests/agent-door/named-approvals-browser.mjs": {
@@ -7048,7 +7048,7 @@
       "executable": false
     },
     "tests/agent-door/named-approvals-journey.mjs": {
-      "sha256": "9d8466ce11f00958054d5ec061320c6c82d3dd83a683efc8429de18c9eee41cc",
+      "sha256": "a753299e61e13b02cf1b6b38f74dbbe44ab3bad34b21e95d706ecbf5bab91ab5",
       "executable": false
     },
     "tests/agent-door/narrowing-browser.mjs": {
