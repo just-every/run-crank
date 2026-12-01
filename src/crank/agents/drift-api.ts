@@ -8,12 +8,12 @@ import { recheckDriftPermission } from './drift-permission'
 
 /** Root dispatches this before the generic workflow API. Every action is native-owner only. */
 export async function driftApi(request: Request, env: CrankEnv): Promise<Response | null> {
-  const path = new URL(request.url).pathname
+  const { pathname: path, searchParams } = new URL(request.url)
   if (path !== '/api/crank/drift' && !path.startsWith('/api/crank/drift/')) return null
   try {
     const actor = await authorize(request, env)
     if (request.method === 'GET') {
-      if (path === '/api/crank/drift') return json(await listDrift(env, actor))
+      if (path === '/api/crank/drift') return json(await listDrift(env, actor, searchParams.get('workflow_id') ?? undefined))
       const match = /^\/api\/crank\/drift\/([^/]+)$/.exec(path)
       if (match) return json(await readDrift(env, actor, match[1]))
     }

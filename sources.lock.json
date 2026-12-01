@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "963430fe733bf4bf75b900c77b52c5d062c8b78b2394af427825b9a69a2936b9",
+      "sha256": "12347e8f7473e9ba73aafb0f5a452656b766047bc375425ec10f2b209498d8b0",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9a6c7e17729df0ecbab37f6c9da7a57af3b96b70cfd8830ae3cf48f0a80069a5",
+      "sha256": "57a5e996a7a4bd4866b96dd8fe3013c1323444262f02d74cb902f82afe9b297b",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e7cb35d4cf8e9c429e381f7e32707ea73559639855b5b2152f1bfc33be74a79f",
+      "sha256": "a1409d40374192ccd837c5d33dd6b27b81cd628d12f002a75438615707e42d4b",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -3084,7 +3084,7 @@
       "executable": false
     },
     "src/crank/agents/drift-api.ts": {
-      "sha256": "6f84a797af5acaa6cf17006823e24bad34a54da55fa517f40a9800fa88cfa5f1",
+      "sha256": "0081d4b35c9864e8094c5a39c149e27a3f5add7d8004a639c8c8dd43a4aaff5e",
       "executable": false
     },
     "src/crank/agents/drift-approval.ts": {
@@ -3096,11 +3096,11 @@
       "executable": false
     },
     "src/crank/agents/drift-step.ts": {
-      "sha256": "5ca41c0954e52da5d3d65014799d5c454eca82b0914b8e0d4748f52043e62de3",
+      "sha256": "c9d51dec349d6a03d9022685d9acefa1339235f59002a643bfa97db2d6d8180a",
       "executable": false
     },
     "src/crank/agents/drift-store.ts": {
-      "sha256": "87f4bfb286974174bddf1f052f7b226923e85791cb0640789e300faa0c4dad10",
+      "sha256": "978fd86b94fefa631cd27543917f35861451d51f12a08a396d04f9856e4543e7",
       "executable": false
     },
     "src/crank/agents/drift-testing.ts": {
@@ -3432,7 +3432,7 @@
       "executable": false
     },
     "src/crank/engine/executor.ts": {
-      "sha256": "031257e0d8001fce3160f89a3432b79b970bf34ad7c153dc9c6c2bdd47fcfb7c",
+      "sha256": "4c3026acd14cc79adb1fd75f99e1e8a944d3174a71357c5954d0bc986e0cc22b",
       "executable": false
     },
     "src/crank/engine/graph.ts": {
@@ -4092,7 +4092,7 @@
       "executable": false
     },
     "src/crank/ui/drift.ts": {
-      "sha256": "693185c47243775144ed022fe6948697d783fd457e0a5a6227ef1369e756a956",
+      "sha256": "6653bb19263b8aac2349b69c798a768bafccf130da9b50b5fda1574fd13e99f9",
       "executable": false
     },
     "src/crank/ui/editor/canvas.ts": {
@@ -4160,7 +4160,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "c28fd52613186820116519b33fa952f8b28afaba4e71d890f13bdda7b2056c46",
+      "sha256": "2edc740bbe671d2381a135a4959fb7f576c36c3b85ecf5ecbda0479cddec8d90",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -7004,7 +7004,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "e75eae391f9e446a850a24c795146d01d7466f639d029d596efcf4db19774552",
+      "sha256": "90c013e4c45a509887015b6fd43ee4be1e638fba3d5758080b5cc7659d9a8960",
       "executable": false
     },
     "tests/accounting-poll-journey.mjs": {
@@ -7204,11 +7204,11 @@
       "executable": false
     },
     "tests/drift-fixture.mjs": {
-      "sha256": "5d057502eb05b6dec8442033cb0f13646c446cd19304dd61c65397631b8e96db",
+      "sha256": "5d0b95bff38d18750f4627475155aaed9e38be702185fc41c57aaad9a9efe0e0",
       "executable": false
     },
     "tests/drift-journey.mjs": {
-      "sha256": "6e30d2abb71e54c50cec8e6872e8b29226d644af68b40046b5a521bdfd1028fe",
+      "sha256": "5f8ba3190f34ac02d51dbbfb4cb8fccefc04d7d462ec49ef6dffff0c6f8ae7ed",
       "executable": false
     },
     "tests/drift-live-provider.mjs": {
@@ -7224,7 +7224,7 @@
       "executable": false
     },
     "tests/drift.test.mjs": {
-      "sha256": "85c47ebc7ffb3e8b771b6c01b4ee65c4f4d5eab520474ff62bdb72ae30a9896e",
+      "sha256": "989d714bd1d147021fe458a8b1b306776abc415bf837a62ba32a574492c20370",
       "executable": false
     },
     "tests/editor-browser.mjs": {

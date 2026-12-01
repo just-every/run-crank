@@ -1,6 +1,7 @@
 import { mappingTables } from '../tables/mapping'
 import { text as transformText } from './transforms/args'
 import { assertDriftWriteAllowed, recordDriftFailure } from '../agents/drift-step'
+import { draftDriftFromChangelog } from '../agents/drift-store'
 import { assertAuthoringStep } from './authoring-authority'
 import { settleRecurringRun } from '../agents/recurring-authority'
 import { SubflowWait } from '../workflows/subflow-calls'
@@ -216,6 +217,11 @@ class Execution {
       }
       if (error instanceof StepError && (error.category === 'connection' || error.category === 'authority')) {
         await this.save(step, path, 'waiting', { input, trace:error.detail.trace })
+        const fields = error.detail.fields
+        if (this.run.mode === 'production' && step.type === 'drift.map' && error.detail.drift
+          && Array.isArray(fields) && fields.length === 1 && typeof fields[0] === 'string') {
+          await draftDriftFromChangelog(this.env, this.run.id, this.lease, this.graph, path, fields[0], input)
+        }
         return { kind: 'paused', reason: error.message, connectionId: String(error.detail.connection_id ?? ''), authority: error.category === 'authority' }
       }
       const originalFailure = error instanceof StepError ? error.toJSON() : { category: 'provider', message: `Step ${step.id} failed unexpectedly` }

@@ -5,11 +5,21 @@ import { canonical, id, now, stmt, type CrankEnv } from '../model'
 import { auditStatementWhen } from '../ops/audit'
 
 export interface DriftField { source: string; type: 'string' | 'number' | 'boolean' | 'object' | 'array' }
-const types = ['string', 'number', 'boolean', 'object', 'array']
+export interface DriftRename { from: string; to: string; type: DriftField['type'] }
+const types: string[] = ['string', 'number', 'boolean', 'object', 'array']
 export const valueType = (value: unknown) => Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value
 export function safeField(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 160 && /^[A-Za-z_][\w-]*(?:\[\d+\])*(?:\.[A-Za-z_][\w-]*(?:\[\d+\])*)*$/.test(value)
     && !value.split(/[.\[\]]/).some(part => ['__proto__', 'constructor', 'prototype'].includes(part))
+}
+export function isDriftChangelog(value: unknown): value is DriftRename[] {
+  return Array.isArray(value) && value.length <= 100 && value.every(change =>
+    isObject(change) && safeField(change.from) && safeField(change.to) && typeof change.type === 'string'
+    && types.includes(change.type) && Object.keys(change).every(key => ['from', 'to', 'type'].includes(key)))
+}
+export function isDriftSchema(value: unknown): value is Record<string, DriftField['type']> {
+  return isObject(value) && Object.keys(value).length <= 200 && Object.entries(value).every(([key, type]) =>
+    safeField(key) && typeof type === 'string' && types.includes(type))
 }
 export function driftFields(step: Step): Record<string, DriftField> {
   if (!isObject(step.fields) || !Object.keys(step.fields).length || Object.keys(step.fields).length > 40)
@@ -68,9 +78,9 @@ export const driftMap: StepType = {
     const fields = driftFields(step), output: Record<string, unknown> = {}, mismatches: string[] = []
     if (!isObject(ctx.input.record)) throw new StepError('validation', 'Drift mapping record must be an object')
     const providerSchema = ctx.input.provider_schema, changelog = ctx.input.changelog
-    if (providerSchema !== undefined && (!isObject(providerSchema) || Object.keys(providerSchema).length > 200 || Object.entries(providerSchema).some(([key,type])=>!safeField(key)||!types.includes(String(type)))))
+    if (providerSchema !== undefined && !isDriftSchema(providerSchema))
       throw new StepError('validation','Provider schema must declare bounded field names and types')
-    if (changelog !== undefined && (!Array.isArray(changelog) || changelog.length > 100 || changelog.some(change=>!isObject(change)||!safeField(change.from)||!safeField(change.to)||!types.includes(String(change.type))||Object.keys(change).some(key=>!['from','to','type'].includes(key)))))
+    if (changelog !== undefined && !isDriftChangelog(changelog))
       throw new StepError('validation','Provider changelog must contain bounded typed field changes; it cannot grant scopes or meaning')
     for (const [name, field] of Object.entries(fields)) {
       const found = lookup(ctx.input.record, field.source)
