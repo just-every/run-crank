@@ -86,6 +86,23 @@ test('EXEC-005: older business-key history, date/error filters, mapping decision
   await h.get(prefix + '&limit=NaN', h.owner, 422);
 });
 
+test('Native HTTP field edits refuse a request body mapped as a whole object', async () => {
+  const graph = { trigger: { type: 'manual' }, steps: [
+    { id: 'send', type: 'http', input: { method: 'POST', url: 'https://history.example/invoices', body: { $ref: 'trigger.input' } } },
+  ] };
+  const workflow = await h.post('workflows', { name: 'Whole mapped body', graph }, h.owner, 201);
+  const base = '/app/workflows/' + workflow.id;
+  const before = edge.requests.length;
+  assert.doesNotMatch(await page(base + '?step=send'), /JSON body fields/);
+  const response = await form({
+    draft_digest: workflow.draft_digest, operation: 'field', step: 'send', part: 'body', key: '',
+    field_name: 'invoice', value_kind: 'number', value: '1',
+  }, base + '/edit');
+  assert.equal(response.status, 422);
+  assert.deepEqual((await h.get('workflows/' + workflow.id)).draft, graph);
+  assert.equal(edge.requests.length, before);
+});
+
 test('Native visual drafting builds named branches, fences stale and unauthorized saves, and preserves published execution', async () => {
   const created=await form({name:'Native routing',description:'A bounded native draft',folder:'Operations'},'/app/workflows/create');
   assert.equal(created.status,303);

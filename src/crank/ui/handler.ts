@@ -127,7 +127,9 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
         const workflowId=decodeURIComponent(nativeEdit[1]), workflow=await read('/api/crank/workflows/'+encodeURIComponent(workflowId))
         if(form.draft_digest!==workflow.draft_digest)return page('Draft changed',`<p class="notice">The draft changed. Reload it before saving; your changes were not applied.</p><a href="/app/workflows/${esc(workflowId)}">Reload draft</a>`,{},409)
         try {
-          const samples = form.value_kind === 'field' && form.reference?.startsWith('steps.') &&
+          const usesStepField = (form.value_kind === 'field' && form.reference?.startsWith('steps.')) ||
+            (form.operation === 'rule' && form.source?.startsWith('steps.'))
+          const samples = usesStepField &&
             workflow.draft.steps.some((step: {type: string}) => step.type === 'http') && canReadPayload(actor, workflowId)
             ? (await read('/api/crank/workflows/'+encodeURIComponent(workflowId)+'/samples')).samples : []
           const edited=editNative(workflow.draft,form,httpResponseFields(workflow.draft,samples))

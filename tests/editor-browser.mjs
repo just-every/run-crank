@@ -5,7 +5,9 @@ import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium,expect} from '@playwright/test';
 import {customBrowserRuntime} from './custom-browser-runtime.mjs';
+import {harness} from './harness.mjs';
 import {fakeEdge,jsonResponse} from './kit.mjs';
+import {archive} from './restore-journey.mjs';
 
 const evidence=process.env.CRANK_EVIDENCE;
 assert.ok(evidence,'Set CRANK_EVIDENCE outside the repository');
@@ -247,7 +249,7 @@ try {
   await field('company', 'Text', 'North & East');
   await field('active', 'Boolean', 'true');
   await add('HTTP request', 'After Company details');
-  await nameStep('Create receipt', async form => {
+  await nameStep('Create receipt draft', async form => {
     await form.getByLabel('Request method', { exact: true }).selectOption({ label: 'JSON POST' });
     await form.getByLabel('Request URL', { exact: true }).fill('https://' + host + '/receipts');
   });
@@ -259,6 +261,19 @@ try {
   await shot('http-request-settings');
   assert.equal(edge.to(host).length, 0, 'saving, sample setup and reopening send nothing');
   assert.equal((await h.get('workflow-runs?workflow=' + httpWorkflowId)).runs.length, 0);
+  const requestSettings = page.url();
+  await testTab();
+  await ownerPage.goto(requestSettings);
+  page = ownerPage;
+  await nameStep('Create receipt');
+  page = builderPage;
+  const staleTest = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/app/action'));
+  await page.getByRole('button', { name: 'Test this step', exact: true }).click();
+  assert.equal((await staleTest).status(), 409);
+  await expect(page.getByText('The draft changed. Reload it before testing.', { exact: true })).toBeVisible();
+  assert.equal(edge.to(host).length, 0);
+  assert.equal((await h.get('workflow-runs?workflow=' + httpWorkflowId)).runs.length, 0);
+  await page.goto(requestSettings);
   await testTab();
   await page.getByRole('button', { name: 'Test this step', exact: true }).click();
   await page.waitForURL(/\/app\/workflow-runs\//);
@@ -284,7 +299,7 @@ try {
     await form.getByLabel('Request method', { exact: true }).selectOption({ label: 'GET' });
     await form.getByLabel('Request URL', { exact: true }).fill('https://' + host + '/receipts');
   });
-  await namedRequestField('Query parameters', 'receipt', 'Create receipt · body.receipt · text');
+  await namedRequestField('Query parameters', 'receipt-id', 'Create receipt · body.receipt · text');
   await page.reload();
   await expect(page.getByLabel('Request method', { exact: true })).toHaveValue('GET');
   assert.equal(edge.to(host).length, 1, 'saving a request mapped from a test response sends nothing');
@@ -296,7 +311,7 @@ try {
   const requests = edge.to(host);
   assert.equal(requests.length, 2, 'the GET test reuses the retained POST output');
   assert.equal(requests[1].method, 'GET');
-  assert.equal(requests[1].url.href, 'https://' + host + '/receipts?receipt=receipt%2F001+%26+west');
+  assert.equal(requests[1].url.href, 'https://' + host + '/receipts?receipt-id=receipt%2F001+%26+west');
   assert.equal(requests[1].body, '');
 
   await page.getByRole('link', { name: '← Visual HTTP actions', exact: true }).click();
@@ -314,6 +329,30 @@ try {
   assert.equal(savedHttp.published_version_id, null);
   assert.equal(JSON.stringify(savedHttp.draft).includes(receipt), false, 'the mapping stores a reference to the tested value');
   await shot('http-mapped-response');
+
+  await add('Filter', 'After Look up receipt');
+  await nameStep('Keep high scores');
+  await condition(currentSettings(), 'Look up receipt · body.records[0].score · number', 'Number at least', 'Number', '40');
+  await expect(currentSettings().getByText('Look up receipt · body.records[0].score · Number at least', { exact: true })).toBeVisible();
+  await testTab();
+  await page.getByRole('button', { name: 'Preview selected sample', exact: true }).click();
+  await expect(page.locator('.preview-list li').filter({ hasText: 'Keep high scores' })).toHaveAttribute('data-outcome', 'passed');
+  assert.equal(edge.to(host).length, 2, 'filter preview uses the retained response without another request');
+
+  const completedDraft = (await h.get(httpWorkflow)).draft;
+  const samples = (await h.get(httpWorkflow + '/samples')).samples;
+  await h.post('team/' + person.id, { role: 'builder', workflow_ids: [workflowId], connection_ids: [] });
+  assert.equal((await builderPage.request.get(h.origin + '/api/crank/' + httpWorkflow + '/samples')).status(), 403);
+  const receiving = await harness('http://127.0.0.1:9', { edge: edge.edge });
+  try {
+    await receiving.post('data/restore', { archive: await archive(h), confirm: 'RESTORE' });
+    assert.deepEqual((await receiving.get(httpWorkflow)).draft, completedDraft);
+    assert.deepEqual((await receiving.get(httpWorkflow + '/samples')).samples, samples.map(sample => ({ ...sample, selected: false })));
+    await receiving.post(httpWorkflow + '/test', { step_path: completedDraft.steps.find(step => step.name === 'Create receipt').id }, receiving.owner, 409);
+    assert.equal(edge.to(host).length, 2, 'restoring the draft and its test samples sends nothing');
+  } finally {
+    await receiving.close();
+  }
   await builderContext.close();
   console.log('Visual HTTP actions PASS: exact JSON POST after approval, exact GET using the saved response, and named downstream preview without additional requests.');
 } finally {await browser?.close();await runtime.close()}

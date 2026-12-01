@@ -55,17 +55,14 @@ export async function testWorkflow(env: CrankEnv, actor: Actor, workflowId: stri
   if (snapshotGraph !== undefined) requireOwner(actor)
   let draft = snapshotGraph === undefined ? currentDraft : validateGraph(structuredClone(snapshotGraph))
   let payload: unknown = { input: input.input ?? {} }, sampleSource = 'manual sample', sources: unknown[] = []
-  if (input.sample_id !== undefined || input.step_path !== undefined || input.use_sample === true) {
-    requireValue(snapshotGraph === undefined, 'Choose either a selected sample or an internal test snapshot', 422)
-    const selected = await previewSample(env, actor, workflowId, input)
-    payload = selected.payload; sampleSource = selected.source.label; sources = [selected.source]
-  }
+  const sampleCapture = input.step_path !== undefined || input.sample_id !== undefined || input.use_sample === true
+  requireValue(!sampleCapture || snapshotGraph === undefined, 'Choose either a selected sample or an internal test snapshot', 422)
   if (input.step_path !== undefined) {
     requireValue(typeof input.step_path === 'string', 'Choose a step to test', 422)
     const step = currentDraft.graph.steps.find(step => step.id === input.step_path)
     requireValue(step?.type === 'http', 'Direct step tests currently support top-level HTTP reads and actions', 422)
     requireValue(!JSON.parse(workflow.settings_json).authoring && !await authoringRecord(env, workflowId), 'Use the complete authoring sandbox test for an authored workflow', 422)
-    const preview = await evaluatePreview(env, actor, workflowId, input, step.id)
+    const preview = await evaluatePreview(env, actor, workflowId, input, { graph: currentDraft.graph, stepId: step.id })
     requireValue(preview.reached, 'Load earlier step outputs or finish the preceding control before testing this step', 422)
     const values = preview.scope.steps
     // Sample values live only in the sealed run payload, never in a graph version.
@@ -75,6 +72,9 @@ export async function testWorkflow(env: CrankEnv, actor: Actor, workflowId: stri
       ...Object.keys(values).map(id => ({ id, type: 'map', input: { $ref: `trigger.__crank_test_steps.${id}` } })),
       structuredClone(step),
     ] })
+  } else if (sampleCapture) {
+    const selected = await previewSample(env, actor, workflowId, input)
+    payload = selected.payload; sampleSource = selected.source.label; sources = [selected.source]
   }
   const operationalState = (steps: Step[]): boolean => steps.some(step => ['table.atomic', 'table.lookup'].includes(step.type) || step.type === 'loop' && operationalState(step.steps as Step[]) || step.type === 'paths' && branchesOf(step).some(branch => operationalState(branch.steps)))
   requireValue(!mappingTableIds(draft.graph.steps).size && !operationalState(draft.graph.steps), 'Operational tables have no isolated test bindings; draft tests are refused', 422)
@@ -95,7 +95,6 @@ export async function testWorkflow(env: CrankEnv, actor: Actor, workflowId: stri
     accounts.push({ from: key, to: target.id, purpose: target.purpose })
   }
   const draftDigest = await digest(canonical(input.step_path === undefined ? draft.graph : currentDraft.graph))
-  const sampleCapture = input.step_path !== undefined || input.sample_id !== undefined || input.use_sample === true
   const sampleSchemas = sampleCapture ? Object.fromEntries(await Promise.all(currentDraft.declared.steps.map(async step => [step.path, await sampleSchema(env, currentDraft.graph, step.path)]))) : {}
   const { graph, declared } = validateGraph(bindGraph(draft.graph, bindings as Record<string, string>))
   const at = now(), runId = id(), versionId = id(), graphJson = canonical(graph)

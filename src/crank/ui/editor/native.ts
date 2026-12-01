@@ -26,10 +26,13 @@ export function locations(graph: Graph): Location[] {
 }
 function nativeHttp(step: Step) {
   const input = step.input
-  return isObject(input) && ['GET', 'POST'].includes(String(input.method)) && typeof input.url === 'string' && !input.url.includes('{{') &&
+  const fieldMap = (value: unknown) => isObject(value) &&
+    !Object.hasOwn(value, '$literal') && !Object.hasOwn(value, '$table') &&
+    typeof value.$ref !== 'string' && typeof value.$fn !== 'string'
+  return isObject(input) && (input.method === 'GET' || input.method === 'POST') && typeof input.url === 'string' && !input.url.includes('{{') &&
     Object.keys(input).every(key => ['method', 'url', 'query', 'body'].includes(key)) &&
-    (input.query === undefined || isObject(input.query)) &&
-    (input.body === undefined || input.method === 'POST' && isObject(input.body)) &&
+    (input.query === undefined || fieldMap(input.query)) &&
+    (input.body === undefined || input.method === 'POST' && fieldMap(input.body)) &&
     Object.keys(step).every(key => ['id', 'type', 'name', 'input', 'body_kind'].includes(key)) &&
     (step.body_kind === undefined || step.body_kind === 'json')
 }
@@ -278,7 +281,11 @@ export function editNative(source: Graph, form: Record<string,string>, responses
       if (operation==='remove-field') delete input[form.key]
       else {
         const key=form.field_name?.trim()
-        if (!/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key??'') || ['__proto__','constructor','prototype'].includes(key)) return fail('field_name','Use a field name starting with a letter, with up to 40 letters, digits or underscores.')
+        const requestField = step.type === 'http'
+        const fieldName = requestField ? /^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/ : /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/
+        if (!fieldName.test(key??'') || ['__proto__','constructor','prototype'].includes(key)) return fail('field_name',requestField
+          ? 'Use a field name starting with a letter, with up to 40 letters, digits, underscores or hyphens.'
+          : 'Use a field name starting with a letter, with up to 40 letters, digits or underscores.')
         if (key!==form.key && Object.hasOwn(input,key)) return fail('field_name','That field name is already used.')
         const value=valueOf(form,fields,input[form.key])
         if (form.key && form.key!==key) delete input[form.key]
