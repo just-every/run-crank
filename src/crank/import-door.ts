@@ -9,6 +9,7 @@ import { IMPORT_DESTINATION, importFlowTargets } from './import-target.ts'
 import { N8N_MAX_WORKFLOWS, n8nSource } from './n8n.ts'
 import { screenZapierUpload, zapierSource } from './zapier.ts'
 import { makeSource, screenMakeBlueprint } from './make-blueprint'
+import { workatoSource } from './workato'
 import { stmt, type Actor, type CrankEnv } from './model'
 import { auditStatement, auditStatementWhen } from './ops/audit'
 
@@ -19,6 +20,7 @@ const OPERATOR = '/api/operator/import/'
 const sources: Record<string, (env: CrankEnv, ownerId: string) => ImportDoorSource> = {
   n8n: n8nSource,
   make: makeSource,
+  workato: workatoSource,
   zapier: (_env, ownerId) => zapierSource(ownerId),
 }
 /** The one server-owned allow-list of import sources; each is its own namespace. */

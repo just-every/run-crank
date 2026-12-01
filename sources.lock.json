@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "131affc65c290b3217c91e42b5329f7d46e6a0e31ffc901cba483d65c4cdb256",
+      "sha256": "13554d411e20284c830c8541850d858244f2d808de299b19b7cf757406cd768e",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0a1337cf7d6bcd0adef0cd4dac2f42ef1705d0bfbb7156edc6ea7c16ac566ae9",
+      "sha256": "c08c98ad3b248601320b2b6df7f4ce451e9660c8e52a1be7d77ea64acffed3d3",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "d3cf7632f455047b40310d7c6e6b4553c489e02cc93e76a123a320ec1259e6c1",
+      "sha256": "135ef21bccbba10a7789e072975d9dab44a28d699559a22e4d907f1aa8e08398",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "7a1cfdbb07c5c3068db85e34dba03e9ecd083b30bfa12d04fb0ade64b5a91375",
+      "sha256": "17eb6433295ffc4846a86d8416b46dcb642496aa3cc891fb093d1c8f99163efd",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -1756,7 +1756,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "de9ec78559a8a7efa288235bb56576db1a58e5a3d54d4317def05633d75f970f",
+      "sha256": "805ae65ea6d7859e6ee4422a6692003d7599026f12646e7daed7644e72f45310",
       "executable": false
     },
     "packaging.json": {
@@ -1764,7 +1764,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "4eeaef5c6ef65e1f08b0abea764f047f0a93d0248fbb40b19bfb53dcf6579a34",
+      "sha256": "57602b4eec43220c32b7766cf05ce5ef2f7a553b64a388898cc61cca4815e1b7",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -3628,7 +3628,7 @@
       "executable": false
     },
     "src/crank/import-door.ts": {
-      "sha256": "4a876f935523b49a05999aae3a2b5ee6164c632c4a98fa375412da7fcfc4c60a",
+      "sha256": "ef698c1b27735980f296a131682c49c5cada89cfd3aab67d5f3a14e744576a26",
       "executable": false
     },
     "src/crank/import-target.ts": {
@@ -3636,7 +3636,7 @@
       "executable": false
     },
     "src/crank/import-workflow-target.ts": {
-      "sha256": "4ffbabf7bc5292d1203e324a55f8d5e0e2c661797e3ab0956f0b152e26004b47",
+      "sha256": "36892ed8be8e2179f2ae4d7489a92477156916f5beba6b77e82c4e1a11c54f41",
       "executable": false
     },
     "src/crank/imports.ts": {
@@ -4164,7 +4164,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "791bec9d130a3cb8323a9cba2d8364c7f06ac9dc883f963f317f8841ea238997",
+      "sha256": "881ad05fb5229a33cdddce808b47114ad76e198871c181abde52426aa2d0c657",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4184,11 +4184,11 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "416029d771564644e597f717cb5dcd77325764c93733e5085f34a3fadbba08d3",
+      "sha256": "6e7522e265d98cd5bbd9742dfa44fd8cbaf02bb5414cc3b115f4cd90f7ca9854",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
-      "sha256": "04ad6cbc4ac0d2405715c79d5458a104f824dd26280ae662f5d4a6bcd0078a92",
+      "sha256": "66d1f9c985d9cab1183f281a1fc74a2b4875ca944177e1840086140819696d32",
       "executable": false
     },
     "src/crank/ui/navigation.ts": {
@@ -4259,12 +4259,20 @@
       "sha256": "ea092d7b104d7ee68f6a73950c8d2bf9c1c9d572d8384efe2005b35d08610ddb",
       "executable": false
     },
+    "src/crank/ui/workato-move-in.ts": {
+      "sha256": "f12e3501cead05bfb53e2636699c46b87e299d34f14492db623dbc5991205921",
+      "executable": false
+    },
     "src/crank/ui/workflow-data.ts": {
       "sha256": "d2a8b08efb13b21ef71b3afac30e91c05d06ed0c31682aeea56d3502b4c7d6a8",
       "executable": false
     },
     "src/crank/ui/workflow-run.ts": {
       "sha256": "155587b23d5b88ab380d880738e12557947de6a1978c9235d2d312f088ef6487",
+      "executable": false
+    },
+    "src/crank/workato.ts": {
+      "sha256": "1145933646c250261eabca8f3e4706a766aa3b72b945fa52aa7212db11166f09",
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
@@ -7016,7 +7024,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "5ce1b6efc91d996f4a4390e29f5789159abadf9dfd23b33246724917321c0bd8",
+      "sha256": "15acf36f599be54dea7b280941d17ccd123b1eb6a3210511db7610e873e6d241",
       "executable": false
     },
     "tests/accounting-poll-journey.mjs": {
@@ -7305,6 +7313,10 @@
     },
     "tests/fixtures/main-agent-archive.rer.gz": {
       "sha256": "65d9f72973d37b2b364f6a5180bc72aff3c7fc9a45f5e272d9bca6409fccd8d0",
+      "executable": false
+    },
+    "tests/fixtures/workato/operations.zip": {
+      "sha256": "3b84dbc8586d3647e48323d49dcba7d653f8289460d29abf10c053cc9bd6b1e0",
       "executable": false
     },
     "tests/fixtures/zapier-workflows.json": {
@@ -7775,6 +7787,10 @@
       "sha256": "0feffcd4e30f28212252fa480cf746b7b62ca3c842272136f61e530b869a4fa1",
       "executable": false
     },
+    "tests/workato-import.test.mjs": {
+      "sha256": "72ea535a309ca982a19659f778bba65bb78a529807f83abb6f0f4255e9303617",
+      "executable": false
+    },
     "tests/worker.ts": {
       "sha256": "d33636da6188ba6b98235732d7d08ec54555f2c4f45aea1cab1992f4ded859a0",
       "executable": false
@@ -7788,7 +7804,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "dc1d52905a67d1d0a4ae7c1f194fbc2d727360dde27a8638977f0aa03b6632c8",
+      "sha256": "a322b65f4f6edfd05c119ce4166205fe5e8e8a2b9393e473b1637b785efe092f",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
