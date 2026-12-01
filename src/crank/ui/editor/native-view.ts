@@ -2,11 +2,11 @@ import { esc, hidden } from '../document'
 import type { Graph } from '../../engine/graph'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
-import { DEFAULT_SUMMARY_SOURCE, destinations, EDIT_OPERATORS, emailMappingText, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, type NamedField } from './native'
+import { ARITHMETIC, DEFAULT_SUMMARY_SOURCE, emailMappingText, destinations, EDIT_OPERATORS, fieldFormat, isRunInputField, namedFields, nativeGraph, NATIVE_TYPES, positionOf, reference, ROUNDING, runInputFields, type NamedField } from './native'
 import { intakeFields, type IntakeField } from '../../tables/intake-schema'
 
-export interface EditFeedback { form: Record<string,string>; field: string; message: string }
-export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback }
+export interface EditFeedback { form: Record<string,string>; field?: string; message?: string }
+export interface NativeContext { workflowId: string; graph: Graph; digest: string; feedback?: EditFeedback; triggerSample?: {id: string; payload: unknown}; fieldPreview?: string }
 type Values = Record<string, unknown>
 let serial = 0
 function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
@@ -27,16 +27,32 @@ function builder(ctx: NativeContext, operation: string, identity: Values = {}) {
     const invalid = error?.field === key, errorId = formId + '-' + key + '-error'
     return `<label for="${formId}-${key}">${esc(label)}</label><textarea id="${formId}-${key}" name="${key}" rows="${rows}"${invalid ? ` aria-invalid="true" aria-describedby="${errorId}"` : ''}>\n${esc(value(key,initial))}</textarea>${invalid ? `<p class="field-error" id="${errorId}">${esc(error.message)}</p>` : ''}`
   }
-  const form = (body: string, label: string, danger=false) => `<form class="native-form" method="post" action="/app/workflows/${esc(ctx.workflowId)}/edit" novalidate>${hidden('draft_digest',ctx.digest)}${Object.entries(fields).map(([k,v])=>hidden(k,v)).join('')}${error && !body.includes('aria-invalid') ? `<p role="alert" class="field-error">${esc(error.message)}</p>` : ''}${body}<button class="btn btn-${danger?'danger':'secondary'} btn-small">${esc(label)}</button></form>`
+  const form = (body: string, label: string, danger=false, extra='') => `<form class="native-form" method="post" action="/app/workflows/${esc(ctx.workflowId)}/edit" novalidate>${hidden('draft_digest',value('draft_digest', ctx.digest))}${Object.entries(fields).map(([k,v])=>hidden(k,v)).join('')}${error?.message && !body.includes('aria-invalid') ? `<p role="alert" class="field-error">${esc(error.message)}</p>` : ''}${body}<button class="btn btn-${danger?'danger':'secondary'} btn-small">${esc(label)}</button>${extra}</form>`
   return {input,select,textarea,form}
 }
 const options = (items: Record<string,string>) => Object.entries(items).map(([value,label])=>({value,label}))
-function valueControls(b: ReturnType<typeof builder>, value: unknown, fields: NamedField[]) {
-  const ref=reference(value), literal=isObject(value) && '$literal' in value?value.$literal:value
-  const type=ref?'field':literal===null?'null':typeof literal==='number'?'number':typeof literal==='boolean'?'boolean':'text'
-  return b.select('value_kind','Value type',type,options({text:'Text',number:'Number',boolean:'Boolean',null:'Null',field:'Named field'}))+
-    b.input('value','Literal value',ref?'':literal===null?'':String(literal??''),'maxlength="4000"')+
-    b.select('reference','Named source field',ref??'',[{value:'',label:'Choose an earlier field'},...fields.map(f=>({value:f.ref,label:f.label+' · '+f.kind}))])
+function sourceOptions(fields: NamedField[], selected: string | null, placeholder: string) {
+  const choices = [{value:'',label:placeholder}, ...fields.map(f=>({value:f.ref,label:f.label+' · '+f.kind}))]
+  if (isRunInputField(selected) && !fields.some(f=>f.ref===selected)) choices.push({value:selected,label:'Run input · '+selected.slice('trigger.input.'.length)})
+  return choices
+}
+function valueControls(b: ReturnType<typeof builder>, value: unknown, fields: NamedField[], mapField = false) {
+  const format = mapField ? fieldFormat(value) : null, math = format?.kind === 'arithmetic' ? format : null
+  const ref = format?.source ?? reference(value), literal = isObject(value) && '$literal' in value ? value.$literal : value
+  const type = format?.kind ?? (ref?'field':literal===null?'null':typeof literal==='number'?'number':typeof literal==='boolean'?'boolean':'text')
+  const types = {text:'Text',number:'Number',boolean:'Boolean',null:'Null',field:'Named field'}
+  const select = b.select('value_kind','Value type',type,options(mapField ? {...types,arithmetic:'Decimal arithmetic',default:'Default when blank'} : types))
+  const literalControl = b.input('value','Literal value',ref?'':String(literal??''),'maxlength="4000"')
+  const sourceControl = b.select('reference','Named source field',ref??'',sourceOptions(fields,ref,mapField?'Choose a source field':'Choose an earlier field'))
+  if (!mapField) return select + literalControl + sourceControl
+  return `<div class="native-map-value">${select}<div class="native-value-literal">${literalControl}</div><div class="native-value-source">${sourceControl}</div>
+    <div class="native-value-arithmetic">${b.select('math_operator','Operation',math?.operator??'number.divide',options(ARITHMETIC))}
+    <div class="native-value-operand">${b.select('operand_reference','Second source field',math?.rightRef??'',sourceOptions(fields,math?.rightRef??null,'Use a decimal literal'))}
+    <div class="native-value-decimal">${b.input('operand','Decimal operand',math?.literal??'','maxlength="100" inputmode="decimal"')}</div></div>
+    ${b.input('scale','Decimal places',math?.scale??2,'type="number" min="0" max="20" step="1"')}
+    ${b.select('rounding','Rounding',math?.rounding??'half_up',options(ROUNDING))}</div>
+    <div class="native-value-default">${b.input('fallback','Default text',format?.kind==='default'?format.fallback:'','maxlength="4000"')}
+    <p>Used when the source is missing, null, or blank.</p></div></div>`
 }
 export function addStepPanel(ctx: NativeContext) {
   if(!nativeGraph(ctx.graph))return ''
@@ -82,12 +98,17 @@ export function nativeSettings(ctx: NativeContext, step: Step | null) {
   if(step.type==='paths')body+=b.select('mode','Matching routes',step.mode,options({exclusive:'First matching route',parallel:'All matching routes'}))+b.select('otherwise','Extra route',step.fallback?'fallback':step.always?'always':'none',options({fallback:'Fallback when none match',always:'Always run',none:'No extra route'}))
   let settings=b.form(body,'Save step')
   if(step.type==='map' && isObject(step.input)) {
+    const sampleFields = runInputFields(ctx.triggerSample?.payload), sources = [...sampleFields, ...fields]
+    const previewButton = ctx.triggerSample ? hidden('sample_id',ctx.triggerSample.id) + '<button class="btn btn-secondary btn-small" name="intent" value="preview">Preview mapping</button>' : ''
     const row=(key:string,value:unknown) => {
       const b=builder(ctx,'field',{step:step.id,key}), remove=builder(ctx,'remove-field',{step:step.id,key})
-      const supported=value===null || typeof value!=='object' || reference(value) || isObject(value)&&'$literal' in value && (value.$literal===null || typeof value.$literal!=='object')
-      return `<details${ctx.feedback?.form.operation==='field' && ctx.feedback.form.key===key?' open':''}><summary>${esc(key||'Add a field')}</summary>${supported?b.form(b.input('field_name','Field name',key,'maxlength="40" required')+valueControls(b,value,fields),key?'Save field':'Add field'):'<p>Existing structured mapping preserved.</p>'}${key?remove.form('','Remove field',true):''}</details>`
+      const format=fieldFormat(value), ref=format?.source ?? reference(value)
+      const sourceAvailable=(path: string) => isRunInputField(path) || sources.some(field=>field.ref===path)
+      const supported=ref ? sourceAvailable(ref) && (format?.kind!=='arithmetic' || !format.rightRef || sourceAvailable(format.rightRef)) : value===null || (typeof value!=='object' && !(typeof value==='string' && value.includes('{{'))) || isObject(value)&&Object.keys(value).length===1&&'$literal' in value && (value.$literal===null || typeof value.$literal!=='object')
+      const active=ctx.feedback?.form.operation==='field' && ctx.feedback.form.key===key
+      return `<details${active?' open':''}><summary>${esc(key||'Add a field')}</summary>${supported?b.form(b.input('field_name','Field name',key,'maxlength="40" required')+valueControls(b,value,sources,true),key?'Save field':'Add field',false,previewButton):'<p>This mapping uses options outside the visual controls.</p>'}${active ? ctx.fieldPreview ?? '' : ''}${key?remove.form('','Remove field',true):''}</details>`
     }
-    settings+=`<h3>Mapped output fields</h3>${Object.entries(step.input).map(([k,v])=>row(k,v)).join('')}${row('','')}`
+    settings+=`<h3>Mapped output fields</h3>${sampleFields.length?'':'<p><a href="?step=trigger&amp;tab=test">Save a trigger sample</a> to pick fields from run input.</p>'}${Object.entries(step.input).map(([k,v])=>row(k,v)).join('')}${row('','')}`
   }
   if(step.type==='filter')settings+=conditionControls(ctx,step,step)
   if(step.type==='paths') {

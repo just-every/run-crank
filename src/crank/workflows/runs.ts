@@ -107,7 +107,7 @@ export async function runDetail(env: CrankEnv, actor: Actor, runId: string) {
 
 /** Runs received since the start of today in the workflow's timezone, with failed and waiting counts. */
 export async function runsToday(env: CrankEnv, workflowId: string) {
-  const workflow = await getWorkflow(env, workflowId), graph = JSON.parse(workflow.draft_json) as Graph
+  const graph = options.editedStep?.graph ?? JSON.parse((await getWorkflow(env, workflowId)).draft_json) as Graph
   const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone), since = new Date(startOfDay(Date.now(), zone)).toISOString()
   const row = await stmt(env, `SELECT COUNT(*) AS runs, SUM(status='failed' AND COALESCE(json_extract(error_json,'$.category'),'')!='uncertain') AS failed, SUM(status='awaiting_approval') AS awaiting_approval FROM crank_wf_runs WHERE workflow_id=? AND mode='production' AND received_at>=?`, workflowId, since).first<{ runs: number; failed: number | null; awaiting_approval: number | null }>()
   return { since, timezone: zone, runs: row?.runs ?? 0, failed: row?.failed ?? 0, awaiting_approval: row?.awaiting_approval ?? 0 }
@@ -237,7 +237,7 @@ type PreviewSample = { payload: unknown; source: PreviewSource }
 type StepSamples = Awaited<ReturnType<typeof previewStepSamples>>
 
 async function evaluateDraft(env: CrankEnv, actor: Actor, workflowId: string, graph: Graph, zone: string,
-  selected: PreviewSample, saved: StepSamples, stopBefore?: string, captureWrite = false) {
+  selected: PreviewSample, saved: StepSamples, options: {stopBefore?: string; editedStep?: {graph: Graph; path: string}} = {}, captureWrite = false) {
   const scope: Scope = { trigger: selected.payload, steps: {}, run: { id: 'preview', workflow_id: workflowId } }
   if (captureWrite) Object.defineProperty(scope, 'run', { get() { throw new StepError('mapping', 'Live run fields are unavailable during replay') } })
   const results: Record<string, unknown>[] = [], time = Date.now()
@@ -249,10 +249,10 @@ async function evaluateDraft(env: CrankEnv, actor: Actor, workflowId: string, gr
   const walk = async (steps: Step[], prefix: string): Promise<PreviewOutcome> => {
     for (const step of steps) {
       const path = prefix + step.id
-      if (path === stopBefore) { reached = true; return 'blocked' }
+      if (path === options.stopBefore) { reached = true; return 'blocked' }
       try {
         const sample = saved.get(path)
-        if (sample && !['approval','collect','delay','wait_for_callback','join','loop','subflow','filter','paths'].includes(step.type)) {
+        if (sample && path !== options.editedStep?.path && !['approval','collect','delay','wait_for_callback','join','loop','subflow','filter','paths'].includes(step.type)) {
           scope.steps[step.id] = sample.payload
           sources.push(sample.source)
           record({ path, type: step.type, output: sample.payload, outcome: 'saved sample; step not run' })
@@ -288,6 +288,7 @@ async function evaluateDraft(env: CrankEnv, actor: Actor, workflowId: string, gr
           const output = step.type === 'map' ? resolved : runTransform(String(step.fn), resolved)
           scope.steps[step.id] = output
           record({ path, type: step.type, output })
+          if (path === options.editedStep?.path) return 'blocked'
           continue
         }
         if (captureWrite && step.type === 'http') {
@@ -309,12 +310,12 @@ async function evaluateDraft(env: CrankEnv, actor: Actor, workflowId: string, gr
 
 /** Pure previews carry retained source provenance. An app step can supply a saved
  * output, but preview never calls the app or starts a run. */
-export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>, stopBefore?: string) {
-  const workflow = await getWorkflow(env, workflowId), graph = JSON.parse(workflow.draft_json) as Graph
+export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>, options: {stopBefore?: string; editedStep?: {graph: Graph; path: string}} = {}) {
+  const graph = options.editedStep?.graph ?? JSON.parse((await getWorkflow(env, workflowId)).draft_json) as Graph
   const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone)
   const selected = await previewSample(env, actor, workflowId, input)
   const saved = await previewStepSamples(env, actor, workflowId)
-  const { scope, reached, results, sources } = await evaluateDraft(env, actor, workflowId, graph, zone, selected, saved, stopBefore)
+  const { scope, reached, results, sources } = await evaluateDraft(env, actor, workflowId, graph, zone, selected, saved, options)
   return { scope, reached, result: { sample_source: sources.map(source => source.label).join(' + '), source: selected.source, sources, digest: await digest(canonical([selected.payload, ...[...saved].map(([path, sample]) => [path, sample.payload])])), steps: results } }
 }
 

@@ -6,6 +6,8 @@ import {join} from 'node:path';
 import {chromium,expect} from '@playwright/test';
 import {customBrowserRuntime} from './custom-browser-runtime.mjs';
 import {fakeEdge} from './kit.mjs';
+import {harness} from './harness.mjs';
+import {archive,inventory} from './restore-journey.mjs';
 
 const evidence=process.env.CRANK_EVIDENCE;
 assert.ok(evidence,'Set CRANK_EVIDENCE outside the repository');
@@ -44,12 +46,15 @@ try {
     const f=formFor('Save step');await f.getByLabel('Step name',{exact:true}).fill(name);
     if(extra)await extra(f);await submit(f,'Save step');
   }
-  async function field(name,type,value,source) {
+  async function newFieldForm() {
     const details=currentSettings().locator('details').filter({has:page.locator('summary').filter({hasText:/^Add a field$/})}).first();await open(details);
-    const f=details.locator('form');await f.getByLabel('Field name',{exact:true}).fill(name);
+    return details.locator('form');
+  }
+  async function field(name,type,value,source) {
+    const f=await newFieldForm();await f.getByLabel('Field name',{exact:true}).fill(name);
     await f.getByLabel('Value type',{exact:true}).selectOption({label:type});
     if(source)await f.getByLabel('Named source field',{exact:true}).selectOption({label:source});
-    else await f.getByLabel('Literal value',{exact:true}).fill(value);
+    else if(type!=='Null')await f.getByLabel('Literal value',{exact:true}).fill(value);
     await submit(f,'Add field');
   }
   async function condition(scope,source,operator,type,value) {
@@ -162,13 +167,13 @@ try {
   await page.mouse.move(0,0);await search.focus();await expect(tooltip).toBeVisible({timeout:100});
   await expectHoverTooltip(page,search,tooltip);
   // Quote only the account-free native work; publishing remains an explicit UI action.
-  async function quoteNativeWork() {
+  async function quoteNativeWork(workflowUrl=base) {
     const details=page.locator('details').filter({has:page.locator('input[name="path"][value$="/estimate"]')}).first();await open(details);
     for(const kind of ['orchestration','connectors','models','executors']) {
       await details.locator('[name="estimate_'+kind+'_usd_per_run"]').fill('0');
       await details.locator('[name="estimate_'+kind+'_assumption"]').fill('Native local processing; no provider work');
     }
-    await details.getByRole('button',{name:'Save owner estimate',exact:true}).click();await page.waitForURL(base);
+    await details.getByRole('button',{name:'Save owner estimate',exact:true}).click();await page.waitForURL(workflowUrl);
   }
   await quoteNativeWork();
   await page.reload();await page.getByRole('button',{name:'Publish',exact:true}).focus();await page.getByRole('button',{name:'Publish',exact:true}).press('Enter');
@@ -215,4 +220,115 @@ try {
   await searchForm.getByRole('button',{name:'Find workflows',exact:true}).click();
   await expect(page.locator('.list-row[href*="/app/workflows/"]')).toHaveCount(0);
   console.log('Native visual editor PASS: no-code construction, typed named mappings, field errors, stable graph, stale and revoked saves, deliberate publication, both exact branch outputs; proof at 1440 and 390.');
+
+  // Build the homepage payment mapping from run input using only the visual editor.
+  await page.goto(h.origin+'/app');
+  await create.getByLabel('Workflow name',{exact:true}).fill('Format payment fields');
+  await create.getByRole('button',{name:'Create manual workflow',exact:true}).click();
+  await page.waitForURL(/\/app\/workflows\/[^/?]+\?step=trigger$/);
+  const paymentUrl=new URL(page.url()), paymentId=paymentUrl.pathname.split('/').at(-1);
+  const payment={amount:48005,customer:{name:'Harbor Supply Co.'},metadata:{po:''}};
+  const expected={amount_usd:480.05,customer:'Harbor Supply Co.',po:'none'};
+  await add('Map fields','Start of workflow');await nameStep('Payment fields');
+  const mappingUrl=page.url();
+  await currentSettings().getByRole('link',{name:'Save a trigger sample',exact:true}).click();
+  const saveSample=page.locator('form').filter({has:page.getByRole('button',{name:'Save sample',exact:true})});
+  await saveSample.locator('textarea[name="sample"]').fill(JSON.stringify({input:payment}));
+  await saveSample.getByRole('button',{name:'Save sample',exact:true}).click();
+  await expect(page.getByText('Selected: manual sample',{exact:true})).toBeVisible();
+  await page.goto(mappingUrl);
+  const paymentApi='workflows/'+paymentId;
+  const emptyMapping=await h.get(paymentApi);
+  const paymentMapId=emptyMapping.draft.steps[0].id;
+  const moneyForm=await newFieldForm();
+  await moneyForm.getByLabel('Field name',{exact:true}).fill('amount_usd');
+  await moneyForm.getByLabel('Value type',{exact:true}).selectOption({label:'Decimal arithmetic'});
+  await moneyForm.getByLabel('Named source field',{exact:true}).selectOption({label:'Run input · amount · number'});
+  await moneyForm.getByLabel('Operation',{exact:true}).selectOption({label:'Divide'});
+  await moneyForm.getByLabel('Decimal operand',{exact:true}).fill('0');
+  await moneyForm.getByLabel('Decimal places',{exact:true}).fill('2');
+  await moneyForm.getByLabel('Rounding',{exact:true}).selectOption({label:'Half even'});
+  const divideRefusal=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/edit'));
+  await moneyForm.getByRole('button',{name:'Add field',exact:true}).click();
+  assert.equal((await divideRefusal).status(),422);
+  await expect(moneyForm.getByText('The divisor must be nonzero.',{exact:true})).toBeVisible();
+  await expect(moneyForm.getByLabel('Named source field',{exact:true})).toHaveValue('trigger.input.amount');
+  await moneyForm.getByLabel('Decimal operand',{exact:true}).fill('100');
+  const retainedOutput=await h.post(paymentApi+'/samples',{step_path:paymentMapId,source:'manual',sample:{amount_usd:999}},h.owner,201);
+  await moneyForm.getByRole('button',{name:'Preview mapping',exact:true}).click();
+  const draftPreview=page.locator('.preview-list li').filter({hasText:'Payment fields'});
+  await expect(draftPreview).toContainText('manual sample');
+  assert.deepEqual(JSON.parse(await draftPreview.locator('pre').textContent()),{amount_usd:480.05});
+  assert.equal((await h.get(paymentApi)).draft_digest,emptyMapping.draft_digest);
+  assert.equal((await h.get('workflow-runs?workflow='+paymentId)).runs.length,0);
+  await expect(moneyForm.getByLabel('Decimal operand',{exact:true})).toHaveValue('100');
+  await shot('payment-unsaved-preview');
+  await h.post(paymentApi+'/samples/delete',{sample_id:retainedOutput.samples.find(sample=>sample.step_path===paymentMapId).id});
+  await submit(moneyForm,'Add field');
+  await field('customer','Named field','','Run input · customer.name · text');
+  const poForm=await newFieldForm();
+  await poForm.getByLabel('Field name',{exact:true}).fill('po');
+  await poForm.getByLabel('Value type',{exact:true}).selectOption({label:'Default when blank'});
+  await poForm.getByLabel('Named source field',{exact:true}).selectOption({label:'Run input · metadata.po · text'});
+  await poForm.getByLabel('Default text',{exact:true}).fill('none');
+  await poForm.getByRole('button',{name:'Preview mapping',exact:true}).click();
+  await expect(draftPreview.locator('pre')).toContainText('none');
+  assert.deepEqual(JSON.parse(await draftPreview.locator('pre').textContent()),expected);
+  assert.equal(Object.hasOwn((await h.get(paymentApi)).draft.steps[0].input,'po'),false);
+  await submit(poForm,'Add field');
+
+  const amountSettings=currentSettings().locator('details').filter({has:page.locator('summary').filter({hasText:/^amount_usd$/})});
+  await open(amountSettings);
+  await expect(amountSettings.getByLabel('Operation',{exact:true})).toHaveValue('number.divide');
+  await expect(amountSettings.getByLabel('Decimal operand',{exact:true})).toHaveValue('100');
+  await expect(amountSettings.getByLabel('Rounding',{exact:true})).toHaveValue('half_even');
+  await shot('payment-formatting');
+  await page.getByRole('navigation',{name:'Step details'}).getByRole('link',{name:'Test',exact:true}).click();
+  await page.getByRole('button',{name:'Preview selected sample',exact:true}).click();
+  const preview=page.locator('.preview-list li').filter({hasText:'Payment fields'});
+  await expect(preview).toContainText('manual sample');
+  assert.deepEqual(JSON.parse(await preview.locator('pre').textContent()),expected);
+  assert.equal((await h.get('workflow-runs?workflow='+paymentId)).runs.length,0);
+  await shot('payment-preview');
+  const unsavedPreview=page.locator('details').filter({has:page.locator('summary').filter({hasText:/^Preview without saving$/})});
+  await open(unsavedPreview);
+  await unsavedPreview.locator('textarea[name="sample"]').fill(JSON.stringify({input:{...payment,amount:'48004.5',metadata:{po:'PO-42'}}}));
+  await unsavedPreview.getByRole('button',{name:'Run preview',exact:true}).click();
+  await expect(preview.locator('pre')).toContainText('PO-42');
+  assert.deepEqual(JSON.parse(await preview.locator('pre').textContent()),{...expected,amount_usd:480.04,po:'PO-42'});
+  await open(unsavedPreview);
+  await unsavedPreview.locator('textarea[name="sample"]').fill(JSON.stringify({input:{...payment,amount:'invalid'}}));
+  await unsavedPreview.getByRole('button',{name:'Run preview',exact:true}).click();
+  await expect(preview).toHaveAttribute('data-outcome','validation failure');
+  await expect(preview).toContainText('is not a number');
+  await expect(preview.locator('pre')).toHaveCount(0);
+
+  const paymentBase=paymentUrl.origin+paymentUrl.pathname;
+  await quoteNativeWork(paymentBase);
+  await page.getByRole('button',{name:'Publish',exact:true}).click();
+  await page.waitForURL(paymentBase);
+  await page.locator('.run-menu > summary').click();
+  await page.locator('.run-menu textarea[name="input"]').fill(JSON.stringify(payment));
+  await page.getByRole('button',{name:'Start run',exact:true}).click();
+  await page.waitForURL(/\/app\/workflow-runs\//);
+  await h.tick(Date.now()+2000);await page.reload();
+  const paymentRun=await h.get('workflow-runs/'+new URL(page.url()).pathname.split('/').at(-1));
+  assert.equal(paymentRun.status,'succeeded');
+  assert.equal(paymentRun.version.number,1);
+  assert.deepEqual(paymentRun.steps.find(step=>step.type==='map').output,expected);
+  const paymentStep=page.locator('.timeline-item').filter({hasText:'Payment fields'});
+  await paymentStep.getByText('Input and output',{exact:true}).click();
+  await expect(paymentStep).toContainText('480.05');
+  await expect(paymentStep).toContainText('none');
+  await shot('payment-published-output');
+  const exported=await archive(h), receiving=await harness('http://127.0.0.1:9',{edge:edge.edge});
+  try {
+    const portableRecords=text=>inventory(text).map(JSON.parse).filter(({table})=>['crank_workflow_versions','crank_workflow_samples'].includes(table)).filter(({row})=>row.workflow_id===paymentId);
+    await receiving.post('data/restore',{archive:exported,confirm:'RESTORE'});
+    assert.deepEqual(portableRecords(await archive(receiving)),portableRecords(exported));
+    assert.equal((await receiving.get(paymentApi)).status,'paused');
+    await receiving.post(paymentApi+'/run',{input:payment},receiving.owner,409);
+  } finally {await receiving.close()}
+  assert.equal(edge.requests.length,0,'payment formatting uses only local inputs');
+  console.log('WORK-012 PASS: visual payment mapping, retained sample preview, and matching published output.');
 } finally {await browser?.close();await runtime.close()}

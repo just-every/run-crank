@@ -62,7 +62,7 @@ export async function testWorkflow(env: CrankEnv, actor: Actor, workflowId: stri
     const step = currentDraft.graph.steps.find(step => step.id === input.step_path)
     requireValue(step?.type === 'http', 'Direct step tests currently support top-level HTTP reads and actions', 422)
     requireValue(!JSON.parse(workflow.settings_json).authoring && !await authoringRecord(env, workflowId), 'Use the complete authoring sandbox test for an authored workflow', 422)
-    const preview = await evaluatePreview(env, actor, workflowId, input, step.id)
+    const preview = await evaluatePreview(env, actor, workflowId, input, {stopBefore: step.id})
     requireValue(preview.reached, 'Load earlier step outputs or finish the preceding control before testing this step', 422)
     const values = preview.scope.steps
     // Sample values live only in the sealed run payload, never in a graph version.

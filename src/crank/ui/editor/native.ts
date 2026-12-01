@@ -1,5 +1,6 @@
 import { branchesOf, validateGraph, type Graph } from '../../engine/graph'
 import { SUMMARIZER } from '../../engine/steps/ai'
+import { parseDecimal } from '../../engine/decimal'
 import type { Step } from '../../engine/types'
 import { isObject } from '../../engine/values'
 import { id } from '../../model'
@@ -33,6 +34,54 @@ export interface NamedField { ref: string; label: string; kind: Kind }
 const kindOf = (value: unknown): Kind => value === null ? 'null' : Array.isArray(value) ? 'list' : typeof value === 'number' ? 'number' : typeof value === 'boolean' ? 'boolean' : typeof value === 'object' ? 'object' : 'text'
 export const reference = (value: unknown): string | null => isObject(value) && typeof value.$ref === 'string' ? value.$ref : typeof value === 'string' ? /^\{\{\s*([\w.\-[\]]+)\s*\}\}$/.exec(value)?.[1] ?? null : null
 
+export const ARITHMETIC = {
+  'number.add': 'Add', 'number.subtract': 'Subtract', 'number.multiply': 'Multiply',
+  'number.divide': 'Divide', 'number.negate': 'Negate',
+} as const
+export const ROUNDING = {half_up: 'Half up', half_even: 'Half even', up: 'Away from zero', down: 'Toward zero'} as const
+const MAX_SCALE = 20
+const MAX_OPERAND_LENGTH = 100
+const isScale = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_SCALE
+const operand = (value: unknown) => typeof value === 'string' && value.length <= MAX_OPERAND_LENGTH ? parseDecimal(value) : null
+export const isRunInputField = (ref: unknown): ref is string => typeof ref === 'string' && ref.length <= 160 && /^trigger\.input(?:\.[\w-]+|\[\d+\])+$/.test(ref)
+const argumentRef = (value: unknown) => isObject(value) && Object.keys(value).length === 1 && typeof value.$ref === 'string' ? value.$ref : null
+const literalText = (value: unknown) => isObject(value) && Object.keys(value).length === 1 && typeof value.$literal === 'string' ? value.$literal : null
+
+/** Only expressions fully represented by the visual controls can be reopened here. */
+export function fieldFormat(value: unknown) {
+  if (!isObject(value) || Object.keys(value).length !== 2 || typeof value.$fn !== 'string' || !isObject(value.args)) return null
+  const args = value.args, keys = Object.keys(args).length
+  if (value.$fn === 'text.default') {
+    const source = argumentRef(args.value), fallback = literalText(args.default)
+    return source && fallback !== null && keys === 2 ? {kind:'default' as const, source, fallback} : null
+  }
+  if (!Object.hasOwn(ARITHMETIC,value.$fn) || !isScale(args.scale) || typeof args.rounding !== 'string' || !Object.hasOwn(ROUNDING,args.rounding)) return null
+  const unary = value.$fn === 'number.negate', source = argumentRef(unary ? args.value : args.a)
+  const rightRef = argumentRef(args.b), literal = literalText(args.b)
+  if (!source || keys !== (unary ? 3 : 4) || (!unary && !rightRef && !operand(literal))) return null
+  return {kind:'arithmetic' as const, source, operator:value.$fn, scale:args.scale, rounding:args.rounding, rightRef, literal}
+}
+
+/** The sample supplies paths and types for the picker. Its values never enter the draft. */
+export function runInputFields(sample: unknown): NamedField[] {
+  if (!isObject(sample)) return []
+  const fields: NamedField[] = []
+  const visit = (value: unknown, ref: string, depth: number) => {
+    if (fields.length >= 100 || depth > 8 || ref.length > 160) return
+    if (isRunInputField(ref)) fields.push({ref, label: 'Run input · ' + ref.slice('trigger.input.'.length), kind: kindOf(value)})
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length && fields.length < 100; i++) visit(value[i], ref + '[' + i + ']', depth + 1)
+    } else if (isObject(value)) {
+      for (const [key, item] of Object.entries(value)) {
+        if (fields.length >= 100) break
+        if (/^[\w-]+$/.test(key)) visit(item, ref + '.' + key, depth + 1)
+      }
+    }
+  }
+  if (isObject(sample.input)) visit(sample.input, 'trigger.input', 0)
+  return fields
+}
+
 /** Only declared outputs that are guaranteed earlier on this route are offered.
  * A sibling route never supplies an unconditional mapping source. */
 export function namedFields(graph: Graph, target: string): NamedField[] {
@@ -48,8 +97,9 @@ export function namedFields(graph: Graph, target: string): NamedField[] {
       if (step.type === 'map' && isObject(step.input)) {
         const leaves = (value: unknown, path: string, label: string, depth = 0) => {
           if (depth > 8) return
-          const ref = reference(value), literal = isObject(value) && '$literal' in value ? value.$literal : value
-          if (ref) fields.push({ref: path, label, kind: fields.find(f => f.ref === ref)?.kind ?? 'text'})
+          const format = fieldFormat(value), ref = reference(value), literal = isObject(value) && '$literal' in value ? value.$literal : value
+          if (format?.kind === 'arithmetic') fields.push({ref: path, label, kind: 'number'})
+          else if (ref || format?.kind === 'default') fields.push({ref: path, label, kind: fields.find(f => f.ref === (ref ?? format?.source))?.kind ?? 'text'})
           else if (isObject(literal) && !('$fn' in literal)) {
             fields.push({ref: path, label, kind: 'object'})
             for (const [key, item] of Object.entries(literal)) if (/^[\w-]+$/.test(key)) leaves(item, path + '.' + key, label + ' · ' + key, depth + 1)
@@ -103,9 +153,9 @@ export const EDIT_OPERATORS: Record<string, string> = {
   'number.eq':'Number equals', 'number.gt':'Number greater than', 'number.gte':'Number at least', 'number.lt':'Number less than', 'number.lte':'Number at most',
   'boolean.is_true':'Boolean is true', 'boolean.is_false':'Boolean is false', exists:'Has a value', not_exists:'Has no value', is_empty:'Is empty', not_empty:'Is not empty',
 }
-function valueOf(form: Record<string,string>, fields: NamedField[]): unknown {
+function valueOf(form: Record<string,string>, fields: NamedField[], mapField = false): unknown {
   if (form.value_kind === 'field') {
-    if (!fields.some(f => f.ref === form.reference)) return fail('reference', 'Choose an earlier named field on this route.')
+    if (!fields.some(f => f.ref === form.reference) && !(mapField && isRunInputField(form.reference))) return fail('reference', 'Choose a named source field.')
     return {$ref:form.reference}
   }
   if (form.value_kind === 'null') return null
@@ -121,6 +171,28 @@ function valueOf(form: Record<string,string>, fields: NamedField[]): unknown {
   if ((form.value ?? '').length > 4000) return fail('value', 'Text is limited to 4000 characters.')
   // Text entered in a literal control is data, even when it resembles a mapping.
   return {$literal:form.value ?? ''}
+}
+function mapValue(form: Record<string,string>, fields: NamedField[]): unknown {
+  const kind = form.value_kind
+  if (kind !== 'arithmetic' && kind !== 'default') return valueOf(form,fields,true)
+  const source = valueOf({...form, value_kind:'field'},fields,true)
+  if (kind === 'default') {
+    if ((form.fallback ?? '').length > 4000) return fail('fallback', 'Text is limited to 4000 characters.')
+    return {$fn:'text.default', args:{value:source, default:{$literal:form.fallback ?? ''}}}
+  }
+  const operator = form.math_operator, scale = Number(form.scale), rounding = form.rounding
+  if (!Object.hasOwn(ARITHMETIC,operator)) return fail('math_operator','Choose an arithmetic operation.')
+  if (!form.scale?.trim() || !isScale(scale)) return fail('scale', 'Enter a whole number from 0 to ' + MAX_SCALE + '.')
+  if (!Object.hasOwn(ROUNDING,rounding)) return fail('rounding','Choose a rounding mode.')
+  if (operator === 'number.negate') return {$fn:operator, args:{value:source, scale, rounding}}
+  if (form.operand_reference) {
+    if (!fields.some(f => f.ref === form.operand_reference) && !isRunInputField(form.operand_reference)) return fail('operand_reference','Choose a named source field.')
+    return {$fn:operator, args:{a:source, b:{$ref:form.operand_reference}, scale, rounding}}
+  }
+  const decimal = operand(form.operand)
+  if (!decimal) return fail('operand','Enter a valid decimal of at most ' + MAX_OPERAND_LENGTH + ' characters.')
+  if (operator === 'number.divide' && decimal.units === 0n) return fail('operand','The divisor must be nonzero.')
+  return {$fn:operator, args:{a:source, b:{$literal:form.operand}, scale, rounding}}
 }
 function ruleOf(form: Record<string,string>, fields: NamedField[]) {
   const source = fields.find(f => f.ref === form.source)
@@ -268,7 +340,7 @@ export function editNative(source: Graph, form: Record<string,string>): {graph: 
         const key=form.field_name?.trim()
         if (!/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key??'') || ['__proto__','constructor','prototype'].includes(key)) return fail('field_name','Use a field name starting with a letter, with up to 40 letters, digits or underscores.')
         if (key!==form.key && Object.hasOwn(input,key)) return fail('field_name','That field name is already used.')
-        const value=valueOf(form,fields)
+        const value=mapValue(form,fields)
         if (form.key && form.key!==key) delete input[form.key]
         input[key]=value
       }

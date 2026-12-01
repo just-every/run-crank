@@ -236,6 +236,13 @@
 .native-form :is(input, select) { width: 100%; min-width: 0; max-width: 100%; font-size: 14px; }
 .native-form label { font-size: 13px; font-weight: 600; }
 .native-form .btn { justify-self: start; white-space: normal; text-align: left; }
+.native-map-value, .native-map-value div { display: grid; gap: 6px; min-width: 0; }
+.native-map-value:not(:has(> select option:is([value="text"], [value="number"], [value="boolean"]):checked)) > .native-value-literal,
+.native-map-value:not(:has(> select option:is([value="field"], [value="arithmetic"], [value="default"]):checked)) > .native-value-source,
+.native-map-value:not(:has(> select option[value="arithmetic"]:checked)) > .native-value-arithmetic,
+.native-map-value:not(:has(> select option[value="default"]:checked)) > .native-value-default,
+.native-value-arithmetic:has(> select option[value="number.negate"]:checked) > .native-value-operand,
+.native-value-operand:not(:has(> select option[value=""]:checked)) > .native-value-decimal { display: none; }
 .native-settings :is(p, summary, legend), .native-add p { font-size: 13px; overflow-wrap: anywhere; }
 .native-settings details { margin: 10px 0; }
 .native-settings summary { cursor: pointer; font-weight: 600; }
