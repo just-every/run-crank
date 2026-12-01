@@ -19,7 +19,9 @@ The generic `--as member` persona uses a different identity.
 Back in the owner session, scroll to **Team workflow access**, open
 **Manage access for …**, and choose a product role and the exact workflows and
 connections they need. Save access. Choose **Add another grant** if you intend
-to keep their existing grants.
+to keep their existing grants. The form shows each saved grant and starts with
+empty scope selections for the grant you are entering. To share an approval
+flow with a preparer, choose **Builder** and the matching **Approval flow**.
 
 | Product role | Starting scope |
 | --- | --- |

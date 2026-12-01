@@ -1,26 +1,16 @@
-# Foundation setup adapter
+# Crank setup adapter
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
+For workflow move-in, sign in as the owner and open **Move in** (`/app/import`).
+Upload a supported n8n export, review the plan and its differences, then
+approve that exact plan. Reconcile the result against the native draft and use
+**Undo unused import** from the same history if needed. See [Move in from n8n](docs/IMPORTING.md).
 
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
+For installation `.rer` archives, use **Data** or `rer import` in an empty
+destination. See [Backup, restore and erasure](docs/BACKUP-RESTORE.md).
 
 First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
+run `npx -y @runeditrun/rer setup just-every/run-crank` (`dev` in place of
+`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-crank`).
 Inside the checkout, the bare `rer setup` does the same. The public
 command's flags, effects, state handling and exits are defined in
 `SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
@@ -29,7 +19,7 @@ It is not a separate first-party setup command.
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+Crank owns:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -39,11 +29,11 @@ The foundation edition owns:
   the product presentation for setup surfaces;
 - `src/branding.json`, which stores the app's actual name and color.
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
-may prompt for it or accept the documented owner-email flag. Managed secrets
-are kept private. The branding hook writes application values before the real
-build; the owner-claim step uses the declared owner and setup-token fields.
+The manifest defines branding, owner identity, generated secrets and optional
+identity and mail configuration. The local CLI can prompt for the owner email
+or accept the documented owner-email flag. The branding hook writes application
+values before the build. The owner-claim step uses the declared owner and setup
+token. Managed secrets stay private.
 Keep setup defaults factual and do not infer owner identity or credentials.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points
@@ -73,8 +63,8 @@ fallbacks.
 Canonical local durable data is `.wrangler/state`; private settings and
 installer records remain outside source control. State selection rejects
 symlinks, unsafe overlap and ambiguous prior state. Preserve unclear bytes and
-require explicit recovery. To back up and restore this installation, use the declared portability
-policy, verifies archives and restores atomically into an empty destination.
+require explicit recovery. The declared portability policy verifies archives
+and restores atomically into an empty destination.
 Every first-party seed verifies a complete local export/import/export round
 trip across supported resources. Remote transfer requires complete resource
 coverage; unsupported targets fail visibly.

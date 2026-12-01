@@ -41,15 +41,17 @@ binding as upstream, resolve that specific change using the release diff and
 reapply the business intent. Retain upstream release metadata and dependency
 pins unless your adaptation deliberately overrides them. Keep applied
 migration names and SQL bytes intact and use a forward migration to reconcile
-schema changes. For a pinned runner or lockfile change, install the merged
-dependencies before regenerating and checking `sources.lock.json` using
+schema changes. Install the merged dependencies before regenerating and
+checking `sources.lock.json` using
 [VERIFY-WORKFLOW.md](../VERIFY-WORKFLOW.md). Resolve any source-lock conflict
 by regeneration after settling the source files. During the merge, you can
 seed the generated file from upstream with
 `git restore --source=MERGE_HEAD --staged --worktree sources.lock.json`.
-Run the authoring lock and check commands, stage the regenerated file, then
-run `git diff --name-only --diff-filter=U` and confirm it prints nothing.
-Run the verification checks for your adaptation before promoting the merge.
+Stage the resolved files, run `git diff --name-only --diff-filter=U` and confirm
+it prints nothing. Run the authoring lock and check commands, stage the
+regenerated file, and run the verification checks for your adaptation. Commit
+the verified merge in the rehearsal worktree and record its SHA with
+`git rev-parse HEAD`. Keep the worktree until you upgrade the running checkout.
 
 ## Upgrade the running copy
 
@@ -58,8 +60,10 @@ Run the verification checks for your adaptation before promoting the merge.
    and make a backup at the original revision. Stop the local app before a CLI
    export. Record the exact adapted source revision and preserve the last
    working runtime and private configuration.
-2. Stop Crank, apply the rehearsed source merge in its existing checkout, and
-   run `rer install` from that checkout. Start with `rer dev` locally. Keep
+2. Stop Crank and run `git merge --ff-only REHEARSED_MERGE_COMMIT` in its existing
+   checkout, substituting the recorded SHA. If your company branch has advanced,
+   repeat the rehearsal from its new tip. Run `rer install` from the upgraded
+   checkout. Start with `rer dev` locally. Keep
    the existing local state and settings. Confirm the runner applies any new
    migrations and serves the expected revision before allowing input again.
 3. Compare workflow versions and representative run and approval IDs against

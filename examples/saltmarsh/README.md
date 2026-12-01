@@ -17,7 +17,9 @@ rer dev
 ```
 
 Keep the patch's changes in the company's source branch before taking a
-backup. `src/branding.json` is the existing setup and sign-in branding
+backup. Stage the changes and regenerate `sources.lock.json` using
+[Crank verification](../../VERIFY-WORKFLOW.md#maintain-the-adopted-files)
+before committing. `src/branding.json` is the existing setup and sign-in branding
 input. The signed-in shell, its main action color and the Flows introduction
 needed source changes. The patch keeps those changes out of the generic seed.
 Restart the app after applying the patch to a running checkout.
@@ -25,9 +27,11 @@ Restart the app after applying the patch to a running checkout.
 In **Flows**, open **Advanced graph import**. Name the workflow
 **Warehouse return triage**, paste [returns.graph.json](returns.graph.json)
 into **Workflow graph (JSON)**, and select **Create draft workflow**.
-Open the owner's estimate section. For this exercise, record USD 0 and an
-assumption for each of orchestration, connectors, models and executors. The
-example only filters, reviews and maps locally. Save the estimate and publish.
+Open **Before publishing: per-run USD estimate**, then **Review four per-run
+estimates for Warehouse return triage**. For this exercise, record USD 0 and
+an assumption for each of orchestration, connectors, models and executors. The
+example only filters, reviews and maps locally. Select **Save owner estimate**,
+then **Publish**.
 
 ## Exercise returns and warehouse access
 
@@ -37,10 +41,17 @@ Open **Run now** on the published workflow. For damage, use this input:
 {"return_id":"RET-4027","return_category":"damaged-on-arrival","amount_usd":49}
 ```
 
-Try `fit-exchange` at $89, then `warranty-inspection` at $200. The first
-finishes with restock clearance. Damage and the $200 boundary wait for
-approval. Unknown categories stop at the filter. Use a different authorized
-person if you want to approve a waiting run.
+Try `fit-exchange` at $89, then `warranty-inspection` at $200 with distinct
+return IDs. The first finishes with `restock_cleared: true` in **Record restock
+clearance**. Damage and the $200 boundary wait for approval. Unknown categories,
+negative amounts and return IDs outside the `RET-4027` format cannot clear
+restock.
+
+To complete the review, invite a warehouse lead in a separate browser profile
+and grant **Approver** on **Warehouse return triage** with no connections.
+Start both exception runs as the owner. As the lead, open **Approvals** and
+approve one run and reject the other. Check that only the approved run records
+restock clearance.
 
 **Return category** is a native run column backed by the input field
 `return_category`. The workflow's run list displays it. On **Runs**, use
@@ -73,7 +84,12 @@ The comparison range for this example is tag `v0.1.1` to
 `028d075d` (the 0.1.2 release-preparation commit). The upstream change touches
 the deploy binding, release metadata and source lock. The example graph
 and workspace source changes do not share those source paths. There are no
-migration changes in this range. A separate Git-only rehearsal changed `MAIL_PROVIDER` on v0.1.1 and
-reproduced a conflict in `deploy.json`. Taking the upstream file as the base
-and reapplying the local provider choice retained the new `MAIL_RELAY_URL`
-declaration.
+migration changes in this range. To repeat that comparison from the current
+checkout, start a worktree with `git worktree add --detach ../saltmarsh-old v0.1.1`,
+apply this example's patch in that worktree using its absolute path, and commit
+the adaptation there before merging `028d075d`. Use the same workflow JSON
+from this checkout to create the workflow on the old revision.
+
+A separate Git-only rehearsal changed `MAIL_PROVIDER` on v0.1.1 and reproduced
+a conflict in `deploy.json`. Taking the upstream file as the base and reapplying
+the local provider choice retained the new `MAIL_RELAY_URL` declaration.

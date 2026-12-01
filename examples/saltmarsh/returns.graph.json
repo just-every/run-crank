@@ -13,11 +13,21 @@
   },
   "steps": [
     {
-      "id": "known_category",
+      "id": "valid_return",
       "type": "filter",
-      "name": "Known return category",
+      "name": "Valid warehouse return",
       "when": [
         [
+          {
+            "field": "trigger.input.return_id",
+            "op": "text.matches",
+            "value": "^RET-[0-9]+$"
+          },
+          {
+            "field": "trigger.input.amount_usd",
+            "op": "number.gte",
+            "value": 0
+          },
           {
             "field": "trigger.input.return_category",
             "op": "text.in",
@@ -59,7 +69,7 @@
               "id": "review_exception",
               "type": "approval",
               "name": "Review damaged and high-value returns",
-              "instructions": "Check the receiving notes before release to the restock queue.",
+              "instructions": "Check the receiving notes before recording restock clearance.",
               "input": {
                 "return_id": "{{trigger.input.return_id}}",
                 "return_category": "{{trigger.input.return_category}}",

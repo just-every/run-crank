@@ -105,28 +105,36 @@ paste the archive text under **Restore into an empty installation**, type
 `RESTORE`, and select **Restore archive**. The form is for small archives only;
 use the command if it refuses the size.
 
-For a larger archive, use a separate empty checkout with the app stopped:
+For a larger archive, keep this shell open so both sets of commands use the
+same private directory. Start at the source checkout with the app stopped and
+all of your source changes committed:
 
 ```sh
-# From the source checkout, while stopped:
-backup_dir="$(cd "$HOME" && pwd)/crank-backup"
-(umask 077 && mkdir -p "$backup_dir")
-rer export --output "$backup_dir/crank.rer"
-git rev-parse HEAD > "$backup_dir/source-revision"
-(cd "$backup_dir" && sha256sum crank.rer > SHA256SUMS)
-
-# From a fresh checkout of the recorded adapted revision:
-(cd "$backup_dir" && sha256sum -c SHA256SUMS)
-rer install
-rer import --input "$backup_dir/crank.rer" --yes
-rer setup --owner-email you@example.com
-rer dev
+backup_dir=$(mktemp -d "$HOME/crank-backup.XXXXXX") &&
+  rer export --output "$backup_dir/crank.rer" &&
+  chmod 600 "$backup_dir/crank.rer" &&
+  git rev-parse HEAD > "$backup_dir/source-revision" &&
+  (cd "$backup_dir" && shasum -a 256 crank.rer source-revision > SHA256SUMS)
 ```
 
-Use an unused backup directory for each drill and set `backup_dir` again if
-you switch shells. Start with the exact recorded source revision, then rehearse
-a newer version separately. The CLI operates on local installation state. For
-hosted product data use the **Data** and **Operations** screens above.
+After the backup succeeds, choose an unused path for the receiving checkout
+and replace the example owner email. Keep the source checkout stopped:
+
+```sh
+(cd "$backup_dir" && shasum -a 256 -c SHA256SUMS) &&
+  git worktree add --detach ../crank-restore "$(cat "$backup_dir/source-revision")" &&
+  cd ../crank-restore &&
+  rer install &&
+  rer import --input "$backup_dir/crank.rer" --yes &&
+  rer setup --owner-email you@example.com &&
+  rer dev
+```
+
+After import, inspect the receipt for activation changes and confirm the
+workflows and run history before adopting any work. Start with the exact
+recorded source revision, then rehearse a newer version separately. The CLI
+operates on local installation state. For hosted product data use the **Data**
+and **Operations** screens above.
 
 Supply your own owner email. The archive must be a regular private file; use
 `chmod 600` on it before import. Set up the destination's owner and private
