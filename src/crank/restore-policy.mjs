@@ -2,6 +2,7 @@ import { manualChoicesError } from './triggers/manual-definition.mjs';
 import { validatePureRecipe } from './workflows/recipe-definition.mjs';
 import { validateSubflowDefinition } from './workflows/subflow-definition.mjs';
 import { intakeFieldError } from './tables/intake-definition.mjs';
+import { parseDraftGraph } from './workflows/draft-graph.mjs';
 const sealedValue = value => value?.sealed === 'crank-payload-v1' && typeof value.k === 'string' && ['customer','financial','health'].includes(value.c) && typeof value.iv === 'string' && atob(value.iv).length === 12 && typeof value.ct === 'string' && atob(value.ct).length >= 16;
 const unfinished = ['queued', 'running', 'waiting', 'awaiting_approval', 'paused'];
 const distant = '9999-12-31T00:00:00.000Z';
@@ -249,7 +250,7 @@ export async function validateRestore({ read }) {
     if (Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('') !== version.graph_digest) return false;
   }
   for (const draft of await rows('crank_workflow_drafts')) {
-    const graph = JSON.parse(draft.graph_json);
+    const graph = parseDraftGraph(draft.graph_json);
     if (!graph.trigger || manualChoicesError(graph.trigger)) return false;
     if (!workflows.has(draft.workflow_id) || draft.base_version_id && versions.get(draft.base_version_id)?.workflow_id !== draft.workflow_id) return false;
     const trigger = graph.trigger;

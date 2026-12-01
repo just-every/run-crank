@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {harness} from './harness.mjs';
 import {connection,fakeEdge,jsonResponse,publish,runs} from './kit.mjs';
 const minute=60000;
@@ -25,7 +26,7 @@ export async function sheetPollJourney({inspect=async()=>{},provider='google_she
   return jsonResponse({range:'Orders!A1:E'+(rows.length+1),majorDimension:'ROWS',values:[headers,...rows]});
  });
  edge.routes.set('receiver.example',({body})=>{effects.push(JSON.parse(body));return jsonResponse({ok:true})});
- let restored;
+ let restored,legacyDraft;
  try {
   const c=await connection(h,excel?{app:'microsoft_graph',label:'Orders workbook',auth_kind:'bearer',secret:{token:'synthetic-crank-10'}}:{app:'google',label:'Orders spreadsheet',auth_kind:'oauth2',scopes:['https://www.googleapis.com/auth/spreadsheets.readonly'],secret:{access_token:'synthetic-crank-10'}});
   const trigger={type:'app_poll',provider,resource:table?'table_rows':'rows',...(excel?{workbook_id:'synthetic-crank-11',...(table?{table_id:'Orders'}:{worksheet_id:'Orders',range:'A1:E1001'})}:{spreadsheet_id:'synthetic-crank-11',range:'Orders!A1:E1001'}),key_field:'Record ID',event:'updated',connection_id:c.id,interval_minutes:1,backfill:'from_now',watched_fields:['Status'],changed_to:[[{field:'Status',op:'text.equals',value:'Approved'}]]};
@@ -42,6 +43,23 @@ export async function sheetPollJourney({inspect=async()=>{},provider='google_she
   const newer=await h.get(`workflows/${settingsDraft.id}/trigger/fields`);headers[4]='Changed notes';
   assert.equal((await h.send(`/api/crank/workflows/${settingsDraft.id}/trigger/fields`,{...selection,draft_digest:newer.draft_digest},h.owner)).status,409,'a renamed source column invalidates the loaded schema');headers[4]='Notes';
   await inspect({h,w:settingsDraft,state:'watch-picker'});
+  if(!excel) {
+   const path=`workflows/${settingsDraft.id}`,loaded=await h.get(`${path}/trigger/fields`);
+   await h.post(`${path}/trigger/fields`,{draft_digest:loaded.draft_digest,schema_digest:loaded.schema_digest,watched_fields:[],any_field:true});
+   const snapshot=await h.db.prepare("SELECT id,graph_json FROM crank_workflow_drafts WHERE workflow_id=? AND json_extract(graph_json,'$.trigger.any_field')=1").bind(settingsDraft.id).first();
+   assert.ok(snapshot,'Any field creates a valid immutable draft');
+   const graph=(await h.get(`${path}/drafts/${snapshot.id}`)).graph;
+   assert.equal(graph.trigger.any_field,true);
+   assert.equal(Object.hasOwn(graph.trigger,'watched_fields'),false);
+   // Editions that saved Any field before this fix retained this exact token.
+   const bytes=snapshot.graph_json.replace('"type":"app_poll"','"type":"app_poll","watched_fields":undefined');
+   assert.notEqual(bytes,snapshot.graph_json);
+   const hash=createHash('sha256').update(bytes).digest('hex'),id=crypto.randomUUID();
+   await h.db.prepare(`INSERT INTO crank_workflow_drafts(id,workflow_id,base_version_id,graph_json,graph_digest,metadata_json,created_by,created_at)
+    SELECT ?,workflow_id,base_version_id,?,?,metadata_json,created_by,created_at FROM crank_workflow_drafts WHERE id=?`).bind(id,bytes,hash,snapshot.id).run();
+   legacyDraft={path:`${path}/drafts/${id}`,graph,hash};
+   assert.deepEqual((await h.get(legacyDraft.path)).graph,graph);
+  }
   assert.equal((await runs(h,settingsDraft)).length,0);assert.deepEqual(effects,[],'field discovery and draft choices never admit work');
   const workflows=[];
   for(const identity of ['change','first_value'])workflows.push(await publish(h,'Approved sheet rows '+identity,{trigger:{...trigger,identity},steps:[{id:'send',type:'http',input:{method:'POST',url:'https://receiver.example/rows',body:{identity,id:'{{trigger.record_id}}',previous:'{{trigger.previous.Status}}',current:'{{trigger.current.Status}}',row:'{{trigger.properties}}',source:'{{trigger.change_time_source}}'}}}]}));
@@ -67,6 +85,11 @@ export async function sheetPollJourney({inspect=async()=>{},provider='google_she
   assert.equal(pending.length,1);assert.equal(pending[0].stable_since,new Date(stable).toISOString());assert.ok(!JSON.stringify(pending).includes('Filled buyer'));
   const archive=await h.send('/api/crank/data/export',{},h.owner);assert.equal(archive.status,200);
   restored=await harness('http://127.0.0.1:9',{edge:edge.edge});await restored.post('./data/restore',{archive:archive.text,confirm:'RESTORE'});
+  if(legacyDraft) {
+   const draft=await restored.get(legacyDraft.path);
+   assert.deepEqual(draft.graph,legacyDraft.graph);
+   assert.equal(draft.graph_digest,legacyDraft.hash,'the historical draft retains its saved digest');
+  }
   const copied=(await restored.db.prepare('SELECT * FROM crank_app_pending_rows WHERE workflow_id=?').bind(settled.id).all()).results;assert.deepEqual(copied,pending);
   const beforeRestoreEffects=effects.length;await restored.restart();await restored.tick(time+86400000);assert.equal(effects.length,beforeRestoreEffects);assert.equal((await restored.get('workflows/'+settled.id)).status,'paused');
   time+=minute;await Promise.all([h.tick(time),h.tick(time)]);assert.equal((await runs(h,settled)).length,1);

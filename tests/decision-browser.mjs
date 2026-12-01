@@ -472,6 +472,7 @@ try {
     await shot(width, 'reconciliation-error');
     failReads = false; holdNextRead = true;
     await page.evaluate(() => { const marker = document.createElement('span'); marker.id = 'journey-old-body'; document.body.append(marker); });
+    const reconciliationStarted = Date.now();
     await activate(page.locator('[data-decision-refresh]'), touch);
     await expect(status(page)).toContainText('Checking the latest state');
     await expect(page.locator('[data-decision-refresh]')).toBeDisabled();
@@ -479,6 +480,18 @@ try {
     await shot(width, 'checking-latest-state');
     assert.equal(posts().length, initialPosts, 'checking state sends no decision');
     readRelease();
+    await expect(status(page)).toContainText(/Latest state (loaded|is unavailable)/);
+    if ((await status(page).innerText()).includes('Latest state is unavailable')) {
+      assert.ok(Date.now() - reconciliationStarted >= 15000, 'only the request deadline explains an expired held read');
+      await frozen(page, note);
+      // The accessibility capture can outlast the live request. Prove the same
+      // held-read recovery again without running the audit inside the deadline.
+      holdNextRead = true; readRelease = undefined;
+      await activate(page.locator('[data-decision-refresh]'), touch);
+      await expect(status(page)).toContainText('Checking the latest state');
+      await expect.poll(() => typeof readRelease).toBe('function');
+      readRelease();
+    }
     await expect(formFor(page, approved.id).getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();
     await expect(page.locator('#journey-old-body')).toHaveCount(0);
     assert.equal(posts().length, initialPosts, 'manual reconciliation only reads');

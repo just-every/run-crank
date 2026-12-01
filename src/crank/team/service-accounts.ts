@@ -3,6 +3,7 @@ import { gatewayScopeId, validateConnectionScopes } from '../custom/use-scope'
 import { randomToken } from '../connections/vault'
 import { body, digest, id, json, now, requireValue, stmt, text, type Actor, type CrankEnv } from '../model'
 import { auditStatement } from '../ops/audit'
+import { parseDraftGraph } from '../workflows/draft-graph.mjs'
 import { freshOwnerStatement, requireFreshOwner } from './fresh-owner'
 
 interface ServiceRow {
@@ -109,7 +110,7 @@ export async function admitServiceAccountRequest(request: Request, env: CrankEnv
     const draft = /^drafts\/(.+)$/.exec(match[2]), version = /^versions\/(\d+)$/.exec(match[2])
     const row = draft ? await stmt(env, 'SELECT graph_json FROM crank_workflow_drafts WHERE workflow_id=? AND id=?', workflowId, decodeURIComponent(draft[1])).first<{ graph_json: string }>() :
       await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE workflow_id=? AND number=?', workflowId, Number(version![1])).first<{ graph_json: string }>()
-    if (row) await check(JSON.parse(row.graph_json))
+    if (row) await check(draft ? parseDraftGraph(row.graph_json) : JSON.parse(row.graph_json))
   }
 }
 

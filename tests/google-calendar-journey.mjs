@@ -65,6 +65,8 @@ export async function googleCalendarJourney() {
     const parked = await startRun(h, workflow, {});
     assert.equal(parked.status, 'waiting'); assert.equal(writes, 3);
     const operationKey = stepOf(parked, 'event').operation_key;
+    const due = Math.max(...parked.attempts.filter(a => a.retry_at).map(a => Date.parse(a.retry_at)));
+    assert.ok(Number.isFinite(due), 'the parked readback records its next retry');
     const archived = await h.send('/api/crank/data/export', {}, h.owner);
     assert.equal(archived.status, 200); assert.ok(!archived.text.includes(token));
     restored = await harness('http://127.0.0.1:9', { edge: fake.edge });
@@ -73,11 +75,12 @@ export async function googleCalendarJourney() {
     await restored.restart(); await restored.tick(Date.now() + 120000);
     assert.equal(fake.requests.length, beforeRestore, 'inactive restore grants no execution authority');
     assert.ok((await restored.get('connections')).every(c => c.status === 'needs_reconnect'));
-    await h.restart(); await h.tick();
+    await h.restart({ clock: new Date(due - 1).toISOString() });
+    await h.tick(due - 1);
     assert.equal((await h.get('workflow-runs/' + parked.id)).status, 'waiting');
-    const due = Math.max(...parked.attempts.filter(a => a.retry_at).map(a => Date.parse(a.retry_at)));
-    await new Promise(resolve => setTimeout(resolve, Math.max(0, due - Date.now()) + 20));
-    await h.tick();
+    assert.equal(reads, 1, 'Cron before the deadline makes no readback request');
+    await h.restart({ clock: new Date(due).toISOString() });
+    await h.tick(due);
     run = await h.get('workflow-runs/' + parked.id);
     assert.equal(run.status, 'succeeded', JSON.stringify(run.error));
     assert.equal(stepOf(run, 'event').operation_key, operationKey);

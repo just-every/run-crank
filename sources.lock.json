@@ -3752,7 +3752,7 @@
       "executable": false
     },
     "src/crank/model.ts": {
-      "sha256": "a7e11c9b67d8bdf07acb511b51f9534b7011dbeabcc054a12f4e74713bed70f7",
+      "sha256": "7fd90b1b3610b2322b43d7d4be8048708a82ad3e6eff18221c8352b73386437b",
       "executable": false
     },
     "src/crank/n8n-code.ts": {
@@ -3972,7 +3972,7 @@
       "executable": false
     },
     "src/crank/restore-policy.mjs": {
-      "sha256": "6c0339554957429a351764afe4d00b7a6ee371f570e7dc55186b6ab7b2750ec1",
+      "sha256": "f96f7d0b29237722dc3bf29c65422448775e244e5ebba459aa07f0aaa15027a3",
       "executable": false
     },
     "src/crank/runs.ts": {
@@ -4024,7 +4024,7 @@
       "executable": false
     },
     "src/crank/team/service-accounts.ts": {
-      "sha256": "db7f92ad41bf5fbe3277b68b3368fdbd3c2060b152365acc846a20d2e7b15964",
+      "sha256": "3575012c979d43bde0e46c9b615ad69dd9dae9a5a1c605811a6aec9e1f0fd3c0",
       "executable": false
     },
     "src/crank/tokens.ts": {
@@ -4415,8 +4415,16 @@
       "sha256": "df8ac0924ab0a706ce8b230b5e2c6f7472900185ada99e4062abe86640d01482",
       "executable": false
     },
+    "src/crank/workflows/draft-graph.d.mts": {
+      "sha256": "1fd6678f3ca3ab27a17696d4a1d4bf7d677f2ce13f9cd196ff71c56ff4103636",
+      "executable": false
+    },
+    "src/crank/workflows/draft-graph.mjs": {
+      "sha256": "b7b45be6f6f720d94005a92c90293e897cd14c89ac6b4989a1f45ace8214b8fd",
+      "executable": false
+    },
     "src/crank/workflows/drafts.ts": {
-      "sha256": "1c64205ed6b9c788e8d314e40009b2260ec0db6bcfb75fd2e98d38ac45d489b1",
+      "sha256": "edfe022ac6af043a285cd572f5e28ca0f3fa1fc35bdc4e630fba64d1e0942d65",
       "executable": false
     },
     "src/crank/workflows/idempotency.ts": {
@@ -7348,7 +7356,7 @@
       "executable": false
     },
     "tests/decision-browser.mjs": {
-      "sha256": "949f610ae635b35229c492a7ab13a128d912d4ba4572bdf6937a7c1cb9e70038",
+      "sha256": "accc60997db8e1913995c8d0a4b290b2439f82a66cd5326a6cecafe3116a3677",
       "executable": false
     },
     "tests/deployment.test.mjs": {
@@ -7508,7 +7516,7 @@
       "executable": false
     },
     "tests/google-calendar-journey.mjs": {
-      "sha256": "758bd532ba3b10119a1971ea10c9d138b060c20a1a85a8e15cadef58e988ae3c",
+      "sha256": "23b38716f3d2a7a358b44298529be3ca9e57be2f080c724a7bbbf14b8d0d0732",
       "executable": false
     },
     "tests/google-calendar-search-browser.mjs": {
@@ -7852,7 +7860,7 @@
       "executable": false
     },
     "tests/sheet-poll-journey.mjs": {
-      "sha256": "391552d03ad77441b8ecf71f98ee7bd169c36c10b6cc50552fe8b864d3f774bd",
+      "sha256": "3afd6bde8145d6d0d1660dd2b3f3fc4640ec4ad56c82d44e74eebefcd666534c",
       "executable": false
     },
     "tests/sibling-browser.mjs": {
