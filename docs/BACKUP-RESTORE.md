@@ -24,6 +24,10 @@ rer export --output exports/crank.rer
 chmod 600 exports/crank.rer
 ```
 
+Use `rer preview --stop` if the installation is running in preview. If the
+stop command reports an error, repeat it with `--json` and check that the
+managed server has stopped before retrying the transfer.
+
 The browser download supports archives up to 8 MiB; use the command when it asks
 you to. Keep archive files outside public or shared folders.
 

@@ -10,10 +10,10 @@ review. This workflow sends no requests to that system.
 ## Try the edition
 
 From a checkout containing this example, create an isolated local worktree.
-The patch uses Crank's branding configuration and changes the installed Lobby
-wording, navigation header, tab title, footer and CSS. The installed app shell
-hardcodes some text and colours in this revision, so the patch changes those
-source files in the example worktree.
+The patch uses Crank's branding configuration for the installed Lobby and
+updates the workspace header, tab title, footer wording and colours. The app
+shell hardcodes some text and colours in this revision, so the patch changes
+those source files in the example worktree.
 
 ```sh
 git worktree add --detach ../crank-harbour-and-vine HEAD
@@ -23,8 +23,9 @@ git apply examples/harbour-and-vine/branding.patch
 rer dev
 ```
 
-Open the private hand-off link in your browser and finish setup. Check the
-Lobby at `/` and the installed workspace at `/app`. For an edition you keep,
+Open the private hand-off link in your browser, confirm the owner using the
+checkbox and select **Finish setup**. Check the Lobby at `/` and the installed
+workspace at `/app`. For an edition you keep,
 create a local branch, commit the applied source with its regenerated
 [source lock](../../VERIFY-WORKFLOW.md#maintain-the-adopted-files), and back
 up its data and source revision together.

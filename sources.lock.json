@@ -220,7 +220,7 @@
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
-      "sha256": "20e11e03d5f3353d1e042ae0c0895bbb8c1ee9b48e3223bf23011e2893df6073",
+      "sha256": "6d681a765ab255b7d0c2c212a319c1a1ea393e1a1f3b76eee16728eae988c904",
       "executable": false
     },
     "docs/BATCH.md": {
@@ -1212,7 +1212,7 @@
       "executable": false
     },
     "examples/harbour-and-vine/README.md": {
-      "sha256": "2bc60455ebdfb66ea1dcebbb0ccc2d73874d36753c4473f4edff236967f65b59",
+      "sha256": "196fb2e8ecf9cebdfefbbc8e053ad55d839a1180204735b6a67dd3a87c5432d1",
       "executable": false
     },
     "examples/harbour-and-vine/stock-transfer.json": {
@@ -7780,7 +7780,7 @@
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "a426f7aa372716d1c7cf8780b96bb1655fe2648e6064747a4da1806e4cd05c86",
+      "sha256": "49f1a90a94af0d5428696ee6d8f73c6bc0bb28b9c10fafab3bfa2471c2263faf",
       "executable": false
     },
     "vite.config.ts": {
