@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "963430fe733bf4bf75b900c77b52c5d062c8b78b2394af427825b9a69a2936b9",
+      "sha256": "8deeaee6f55416917e1a8bf51b398ec832f53a61d497b7ac97684bfe50fdb8cf",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9a6c7e17729df0ecbab37f6c9da7a57af3b96b70cfd8830ae3cf48f0a80069a5",
+      "sha256": "6fdd4d9c5ebc8a05e2d52f20258a1eab2afe50a3b0f86846effad7224e38096d",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e7cb35d4cf8e9c429e381f7e32707ea73559639855b5b2152f1bfc33be74a79f",
+      "sha256": "e56d77cb19216f87ddc4690655477553b6ccc6d9d0f63f9785cec1e3e5900fa4",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
