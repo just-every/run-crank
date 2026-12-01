@@ -15,6 +15,8 @@ export interface WorkflowRow {
 }
 export interface TriggerEvent {
   key: string; payload: unknown; sourceTime?: string | null; businessKey?: string | null
+  /** Source authority and deduplication checked atomically with the run insertion. */
+  admission?: { sql: string; args: unknown[] }
   /** Internal comparison receipts committed with the run or held item. */
   onRetain?: (guard: string, params: unknown[]) => D1PreparedStatement[]
 }
@@ -29,8 +31,9 @@ export async function createRun(env: CrankEnv, workflow: WorkflowRow, kind: stri
   const runId = id(), target = await targetFor(env, workflow.id), plain = JSON.stringify(event.payload ?? null)
   const index = await indexStatement(env, target, runId, [plain], 'EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=?)', [runId])
   const insert = stmt(env, `INSERT INTO crank_wf_runs(id,workflow_id,version_id,trigger_kind,source_id,trigger_json,status,source_time,received_at,created_by,business_key,payload_key,payload_index)
-    SELECT ?,?,?,?,?,?,'queued',?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM crank_workflows WHERE id=? AND status='published' AND published_version_id=?)`, runId, workflow.id, workflow.published_version_id, kind, event.key, await sealText(target, plain), event.sourceTime ?? null, receivedAt, createdBy, event.businessKey ?? null,
-    target.key?.id ?? null, target.key ? target.fieldsJson : null, workflow.id, workflow.published_version_id)
+    SELECT ?,?,?,?,?,?,'queued',?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM crank_workflows WHERE id=? AND status='published' AND published_version_id=?)
+    ${event.admission ? `AND (${event.admission.sql})` : ''}`, runId, workflow.id, workflow.published_version_id, kind, event.key, await sealText(target, plain), event.sourceTime ?? null, receivedAt, createdBy, event.businessKey ?? null,
+    target.key?.id ?? null, target.key ? target.fieldsJson : null, workflow.id, workflow.published_version_id, ...(event.admission?.args ?? []))
   const jobs = [insert, ...(index ? [index] : []), ...(event.onRetain?.('EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=?)', [runId]) ?? [])]
   if (actor) await guardedBatch(env, actor, actor.team ? 'operate' : 'prepare', jobs)
   else await env.DB.batch(jobs)

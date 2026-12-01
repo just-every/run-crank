@@ -31,12 +31,13 @@ export async function eraseWorkflowRun(env: CrankEnv, actor: Actor | null, porta
 
   const keys = (await stmt(env, `SELECT dedup_key FROM crank_trigger_events WHERE run_id=?
     UNION SELECT item_key AS dedup_key FROM crank_hold_items i JOIN crank_holds h ON h.id=i.hold_id WHERE i.run_id=? AND h.source='webhook'
-    UNION SELECT source_id AS dedup_key FROM crank_wf_runs WHERE id=? AND trigger_kind IN ('webhook','email') AND source_id IS NOT NULL`, runId, runId, runId)
+    UNION SELECT source_id AS dedup_key FROM crank_wf_runs WHERE id=? AND trigger_kind IN ('webhook','email','intake_form') AND source_id IS NOT NULL`, runId, runId, runId)
     .all<{ dedup_key: string }>()).results
   const markers = await Promise.all(keys.map(async key => digest(key.dedup_key)))
   const service = createErasure({ db: env.DB, portability, declarations: [defineErasure({
     entity: 'workflow-run', root: { table: 'crank_wf_runs' },
     edges: [
+      { table: 'crank_intake_submissions', from: 'crank_wf_runs', on: { run_id: 'id' } },
       { table: 'crank_email_receipts', from: 'crank_wf_runs', on: { run_id: 'id' } },
       { table:'crank_digest_entries',from:'crank_wf_runs',on:{source_run_id:'id'} },
       { table:'crank_digest_operations',from:'crank_wf_runs',where:'run_id=? OR instr(result_json,?)>0',params:['id','id'] },

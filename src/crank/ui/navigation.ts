@@ -11,6 +11,7 @@ export function navigation(title: string, owner: boolean, approvals: number, sec
     ['Flows', '/app', 'flows'], ['Runs', '/app/runs', 'runs'], ['Connections', '/app/connections', 'connections'], ['Approvals', '/app/approvals', 'approvals'],
     ...(owner ? [['Operations', '/app/operations', 'runs'], ['Skills', '/app/skills', 'transform'], ['Move in', '/app/import', 'movein'], ['Access', '/app/access', 'access'], ['Data', '/app/data', 'data']] as [string, string, string][] : []),
     ['Inbox', '/app/inbox', 'approvals'],
+    ...(owner ? [['Intake forms', '/app/intake-forms', 'flows']] as [string,string,string][] : []),
     ...(owner ? [['Follow-ups', '/app/followups', 'schedule']] as [string,string,string][] : []),
     ['Account', '/app/account', 'account'],
   ]

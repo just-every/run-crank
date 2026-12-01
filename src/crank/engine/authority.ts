@@ -20,6 +20,12 @@ export async function assertDispatchAuthority(env: CrankEnv, runId: string) {
       AND a.active=1 AND a.revoked_at IS NULL AND a.workflow_id=r.workflow_id
       AND w.owner_id=a.owner_id AND o.status='active' AND o.role='owner' AND o.version=a.owner_version)`, runId).first()
   if (email) throw new StepError('authority', 'Email alias or its owner authority is no longer current')
+  const intake = await stmt(env, `SELECT 1 FROM crank_wf_runs r WHERE r.id=? AND r.trigger_kind='intake_form'
+    AND NOT EXISTS(SELECT 1 FROM crank_intake_submissions s JOIN crank_intake_forms f ON f.id=s.form_id
+      JOIN crank_workflows w ON w.id=f.workflow_id JOIN oa_operators o ON o.id=f.owner_id
+      WHERE s.run_id=COALESCE(r.repair_of,r.id) AND f.active=1 AND f.workflow_id=r.workflow_id AND f.version_id=r.version_id
+      AND w.owner_id=f.owner_id AND w.data_class='none' AND o.status='active' AND o.role='owner' AND o.version=f.owner_version)`, runId).first()
+  if (intake) throw new StepError('authority', 'Intake form or its owner authority is no longer current')
   const state = await stmt(env, `SELECT w.status,w.published_version_id,r.mode,r.grant_id,v.mode AS version_mode,
     EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=v.published_by AND o.status='active' AND o.version=r.test_owner_version AND (
       (o.role='owner' AND json_extract(v.declared_json,'$.test_team_revision') IS NULL) OR

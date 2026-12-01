@@ -148,7 +148,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "963430fe733bf4bf75b900c77b52c5d062c8b78b2394af427825b9a69a2936b9",
+      "sha256": "73a25e595b524ddeaf0ec8322e0df9995a940d829413f808e93bed2ad3712721",
       "executable": false
     },
     "agent-surface.json": {
@@ -176,7 +176,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9a6c7e17729df0ecbab37f6c9da7a57af3b96b70cfd8830ae3cf48f0a80069a5",
+      "sha256": "31f87a37667304b3e98c6a213a42d95ecf54dd128d913a774a2877b978be331a",
       "executable": false
     },
     "DEMO.md": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/API.md": {
-      "sha256": "0ebcd4a428b1c03e98148f124d2c3dbdda6e096e2fa97c89677fbf3d7ec2223a",
+      "sha256": "ee120337fa0314ab2e9f289d5a4646e9f62fa4e25da8840a74ea410d0162d7a4",
       "executable": false
     },
     "docs/APP-TRIGGERS.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e7cb35d4cf8e9c429e381f7e32707ea73559639855b5b2152f1bfc33be74a79f",
+      "sha256": "38a4f4e581afbfc3ce46011b9ca5b5ef5cf150676b98a27c31b5c4e8debe2dd0",
       "executable": false
     },
     "docs/CONTAINER-QUALIFICATION.md": {
@@ -1340,7 +1340,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "3840bdba5ed81dd2390f2d83ccadd2e6682ec9ffe92c83d2c7d5a31ceb0fd9a7",
+      "sha256": "a1e4c18ee7aa47bc6bec568f20c3d85c520b21f83074fd025fbe9c4fd1b24180",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1741,6 +1741,10 @@
     },
     "migrations/core/0097_owner_signin.sql": {
       "sha256": "98da904e768e35b43fb1be83d9dcc9c9b5d86ab3a795234ed5223c4fddc567d9",
+      "executable": false
+    },
+    "migrations/core/0098_intake_forms.sql": {
+      "sha256": "59edfd68f561daa9d68a5a4b0bcbc075fcbd500eadae88568c91c3ec2f029bb4",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3172,7 +3176,7 @@
       "executable": false
     },
     "src/crank/archive-policy.mjs": {
-      "sha256": "238ce6db4ab22fd0675fc015f5c82c7bc45bbb45239d19ae9d004fdbe1522c1b",
+      "sha256": "90a7663b03fd994dbe39550bf3381d45a1b31264049761792748c30334cab40f",
       "executable": false
     },
     "src/crank/archive-replay.d.mts": {
@@ -3380,7 +3384,7 @@
       "executable": false
     },
     "src/crank/data-flows.ts": {
-      "sha256": "418b56f3bcfdb6fc89269c542def29bc3c8680fc0e756a0daca252eb8ee16747",
+      "sha256": "30019ce82ee00d1bdae6dfa24cd84badfd352151842ececc986e35824246246e",
       "executable": false
     },
     "src/crank/data.ts": {
@@ -3400,7 +3404,7 @@
       "executable": false
     },
     "src/crank/engine/authority.ts": {
-      "sha256": "e866336964de75acb1681e148e5157cbbd6f6b48d3a8c1beba478677ad81744b",
+      "sha256": "ccb8797be0783aff105efb514c31c49592a180ce4db19fb3535c6a63bf90bc78",
       "executable": false
     },
     "src/crank/engine/calendar.ts": {
@@ -3708,7 +3712,7 @@
       "executable": false
     },
     "src/crank/operator-erasure.ts": {
-      "sha256": "23be1bfddbff62ccb9a3d682715ef5225161b6ea23c0bbdeb4caa0b0ab3009c2",
+      "sha256": "0d28261f596551a9d96e55ad173fc408601908f5a04f4cfb6905f50e42baa99e",
       "executable": false
     },
     "src/crank/ops/audit.ts": {
@@ -3876,7 +3880,7 @@
       "executable": false
     },
     "src/crank/restore-policy.mjs": {
-      "sha256": "e925ad5573bec21b31c7d613c160f522447477d78a4952199035b9565754fd4c",
+      "sha256": "94ac452a5cc89158bb6ecb0197ebca09c4356150505f49fbcf46d678c0000743",
       "executable": false
     },
     "src/crank/runs.ts": {
@@ -3889,6 +3893,14 @@
     },
     "src/crank/tables/api.ts": {
       "sha256": "876c683fe7deafebbb79899eb05ed4038f87a27238158bd91f258a7de74b6af9",
+      "executable": false
+    },
+    "src/crank/tables/intake-api.ts": {
+      "sha256": "82f9c7e72aeccdacc9cee06b6b48ebcfca63e6f333287ee5109b471e9c7441dc",
+      "executable": false
+    },
+    "src/crank/tables/intake-schema.ts": {
+      "sha256": "80039cddb51f42095348782b6236b92c45ccffaf6aaeeeeb7c509a5560922831",
       "executable": false
     },
     "src/crank/tables/mapping.ts": {
@@ -3908,7 +3920,7 @@
       "executable": false
     },
     "src/crank/team/policy.ts": {
-      "sha256": "02e69953800befb33ef95dad75f1adc900b1a7221902f8c9840d9fd8e6de6a1a",
+      "sha256": "b3e11ddf8557050b2debfe25bb364236329d8ba02b5d5329512c7bc160acd5ea",
       "executable": false
     },
     "src/crank/team/service-accounts.ts": {
@@ -3924,7 +3936,7 @@
       "executable": false
     },
     "src/crank/triggers/admission.ts": {
-      "sha256": "caa2d8869dcd0e1b1f7e02bcba2e191593d94cfb29a1a10eb6e13a8cc4f2fa91",
+      "sha256": "564727fe05f36e2881d254f6b0065f44e16f53129f4a36e93d44d9255467521b",
       "executable": false
     },
     "src/crank/triggers/airtable-poll.ts": {
@@ -3964,7 +3976,7 @@
       "executable": false
     },
     "src/crank/triggers/definition.ts": {
-      "sha256": "5b046d26ccd8baa11f34c45338f1bbbdcaf7e0063fca8a9524768ae8088e65fd",
+      "sha256": "fbeb922b9826e8d238861f48efa6d136998a8ee1968c249e670741c373eb9f89",
       "executable": false
     },
     "src/crank/triggers/email-mime.ts": {
@@ -4104,19 +4116,19 @@
       "executable": false
     },
     "src/crank/ui/editor/inspector.ts": {
-      "sha256": "d190a00bee24345f1312ee986204422462e37374fa00fa26c75f19a427203011",
+      "sha256": "d293c171517aa9b1b193d157b5ecb7b978355093a7699854bb473d595cd9e3ae",
       "executable": false
     },
     "src/crank/ui/editor/model.ts": {
-      "sha256": "833b9148191a6f52d938a276efb6e616f972123d6d4fded1a280f8789afcdb10",
+      "sha256": "aefa19beb077f586147062e3fe151c5dfabf2fe2f1359e9e15b8f39d32633f97",
       "executable": false
     },
     "src/crank/ui/editor/native-view.ts": {
-      "sha256": "8788a610b7da04d37089ea6de145195783fbfb46019853a05b09ebff9f5cd281",
+      "sha256": "6280731f112042a17a28fff7b8823d660c4b89e300913dff8b0d16071f63c573",
       "executable": false
     },
     "src/crank/ui/editor/native.ts": {
-      "sha256": "59b644dad8959d2af9513067d743890ee068f3b52aa3949ffebe5dd4b102c24e",
+      "sha256": "928f2a9bd85c50114abbbc47595183fe4a11203d0b84225fd09169008a8cb492",
       "executable": false
     },
     "src/crank/ui/editor/restore.ts": {
@@ -4160,11 +4172,15 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "c28fd52613186820116519b33fa952f8b28afaba4e71d890f13bdda7b2056c46",
+      "sha256": "bb10968883e3508015291b8d8e33ef48954469caaec26356d67526877aa1a4c1",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
       "sha256": "3cc835b4fc90b01e6cfb103d800d9158d5c8e32651602caba01e375b5b87d056",
+      "executable": false
+    },
+    "src/crank/ui/intake-forms.ts": {
+      "sha256": "99d23b296836410eb0ac4c8e6e4b139f8c798cf4ba876dd825947f60ab514d3f",
       "executable": false
     },
     "src/crank/ui/invoice-outcome.ts": {
@@ -4184,7 +4200,7 @@
       "executable": false
     },
     "src/crank/ui/navigation.ts": {
-      "sha256": "cb9a8572d524bb6068de74e5a3647bf8d1f798d3a6ae4a9382459c69e8849675",
+      "sha256": "b3cbc69b177ea6aa8a2a9145e46aea6e3cbae0b73ab0becbc3230fd161d3a9e8",
       "executable": false
     },
     "src/crank/ui/operations.ts": {
@@ -4260,11 +4276,11 @@
       "executable": false
     },
     "src/crank/workflow-erasure.ts": {
-      "sha256": "f521c961bf33e00be80f1d9c07b4301ce4e909e071eced9dd1e6f82b4946a8c7",
+      "sha256": "bc902694bf5d8ed607732ca6e8753eb13a0107d2a0754f79f6c3b7f5f8aac5b7",
       "executable": false
     },
     "src/crank/workflows/api.ts": {
-      "sha256": "122fe8cfbb901a9f89314464e345c4d016c08923a20409d619b2c34c3103b4f0",
+      "sha256": "8f211a34ddcb00f285079172d95f9224eb69875ac97d9ecf4a9f31450e5fa957",
       "executable": false
     },
     "src/crank/workflows/comparison.ts": {
@@ -4304,7 +4320,7 @@
       "executable": false
     },
     "src/crank/workflows/runs.ts": {
-      "sha256": "4f3f3f23cea1f0dd35ee0d2f42e8fd8e8498f90f4a5ccfdd388a2d19db608323",
+      "sha256": "1fb5d5317af0870dd9c40ae5cf987071a9717ec7ad5dd44ed3dc95d87bf747ee",
       "executable": false
     },
     "src/crank/workflows/sample-schema.ts": {
@@ -4320,7 +4336,7 @@
       "executable": false
     },
     "src/crank/workflows/store.ts": {
-      "sha256": "9fec326308b44b767ee3e62447597aa9da519c553c286cc715f8ef2ea2b91c8c",
+      "sha256": "3fd45b07eeff0a23c0e4db15e7b91b7bc06dae51e1d0fde89587eb2e6a696b59",
       "executable": false
     },
     "src/crank/workflows/subflow-calls.ts": {
@@ -7403,6 +7419,10 @@
       "sha256": "784d41a0bf8db32d59413acd4407ceeea5dfe0880b643197dfd2f043960e524b",
       "executable": false
     },
+    "tests/intake-forms-journey.mjs": {
+      "sha256": "419a4b357bffa707d0b2b88141641e0fc3d34f0c2ae22ee3e917f32197049f32",
+      "executable": false
+    },
     "tests/invoice-outcome-browser.mjs": {
       "sha256": "be34363d0ad61c94cfa83d9967d0652dd7c9008b0f58a9392fb98d20f2d8868b",
       "executable": false
@@ -7424,7 +7444,7 @@
       "executable": false
     },
     "tests/logic.test.mjs": {
-      "sha256": "9c56b6ac9b4acdca23b6d19bd05efc861fc7ad4d582427e5c2e992dcc8bd3c50",
+      "sha256": "8a98ae106629b0d96013015613fbe8c65cfbae352685ada550ac926520956067",
       "executable": false
     },
     "tests/mcp-browser-runtime.mjs": {
