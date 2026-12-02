@@ -3805,7 +3805,9 @@
         "src/modules/agent-door/counting.ts": "96045612467d5e752c668e8557b4bf6e906edfb1",
         "src/modules/agent-door/transport.ts": "96045612467d5e752c668e8557b4bf6e906edfb1",
         "src/modules/agent-door/index.ts": "feb76ac8321ff1275168cce10009291721064738",
-        "src/modules/agent-door/events.ts": "feb76ac8321ff1275168cce10009291721064738"
+        "src/modules/agent-door/events.ts": "feb76ac8321ff1275168cce10009291721064738",
+        "src/modules/agent-door/credentials.ts": "feb76ac8321ff1275168cce10009291721064738",
+        "src/modules/agent-door/operator-people.ts": "feb76ac8321ff1275168cce10009291721064738"
       },
       "acknowledged": {
         "src/modules/agent-door/tests/door.test.ts": {
@@ -3862,6 +3864,14 @@
         },
         "src/modules/agent-door/events.ts": {
           "sha256": "21e0ebf6874a99c65d38f26ca8dcfe854f0b01718b1a3ee09f3e4edb859a505f",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/credentials.ts": {
+          "sha256": "32c3b0f70ddaf5ef4d5725f90053e6ca083758e30007e00a05025b3f010ff43b",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/operator-people.ts": {
+          "sha256": "c07a80ef6acac4c105d8672af5cce121642b0a1e3532e72eeaf54066db7a9aae",
           "mode": "100644"
         }
       }

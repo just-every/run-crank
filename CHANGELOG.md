@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.3 (2 Dec 2026)
+
+- rer 0.2.175: setup finishes inside an agent sandbox that refuses ps
+
 ## 0.1.2 — 2026-12-01
 
 Hosted deployments now bind `MAIL_RELAY_URL` from the deployment environment so Run Edit Run Business sign-in email can reach the configured relay.

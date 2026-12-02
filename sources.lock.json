@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
+    "sha256": "7361412b1b21eebfc8bcf1e573bb0279f87c4bd8ec32d3c334263c77a17478aa"
   },
   "components": [
     {
@@ -140,7 +140,7 @@
       "executable": false
     },
     ".gitignore": {
-      "sha256": "4622b495c0f89c7df39d2414cec72842c11f40c188b98d067aeba6a99eb3f54a",
+      "sha256": "094edb32e8331cae09c5389b8b15469fa192baee7d69a942f6943b7deefc97e0",
       "executable": false
     },
     ".node-version": {
@@ -160,15 +160,15 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "9da91463d8082f06ec7f41d08335516e8849469a9acc3fdba63be7735b4d0d38",
+      "sha256": "0b1284f0986521bb7099d2e228359c9f816433758e54bd00df07f7544a5944a9",
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3dc833d9727bc80a09ae8928908b822881b9a2f46305043c074d8b727af7a185",
+      "sha256": "aa1f4d7ae69caf048185c7177a0df47f8b10c2e1eddeba6ad0cd15abd27c3c55",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "393d6cb4b39721fa254af038d3d8b9b7bd5c2a20923b8a85e345c05218732ec1",
+      "sha256": "4257dbe4e54748810e81d9d5631a06875a9f2d4122859dd18af75516595a97eb",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1816,7 +1816,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "08d0375f953bc510bace3f2b500159d3cda791c27fd47ebf0bb9378dd3ca7365",
+      "sha256": "dec3f1def33d19ea13fc63d483691dbdd509c0ca5be5405b1fc4ad7ee47377af",
       "executable": false
     },
     "packaging.json": {
@@ -1824,7 +1824,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "57602b4eec43220c32b7766cf05ce5ef2f7a553b64a388898cc61cca4815e1b7",
+      "sha256": "83b385b1a4e4d23fe7f422e25e7a487fb1ed475f6dd0b14fee9fa4d84fb77b87",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -2116,7 +2116,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "99c9897b06440397e61bb7cdf4e4f488d9a5a1b2e33b864eff5c049ac9bb7a14",
+      "sha256": "de58ce9db4bcb7c0a57c409466041c56d64f0aac30ed8787d2d1d46f8d3fc630",
       "executable": false
     },
     "rer-project.json": {
@@ -2924,7 +2924,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "b10269cd5a9e019e1601b3a18b87f6f44675f13eafa648a9618ee30637a9e6ec",
+      "sha256": "7c448425a54c2cb1c39dbde3b4441275d2dfbe8736af44a3097630bed064c7a1",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -4776,7 +4776,7 @@
       "executable": false
     },
     "src/modules/agent-door/credentials.ts": {
-      "sha256": "3ba1d15f58c9ccbe69825a24abd1bfb82efffb299e0204109b4f8a1c68066500",
+      "sha256": "32c3b0f70ddaf5ef4d5725f90053e6ca083758e30007e00a05025b3f010ff43b",
       "executable": false
     },
     "src/modules/agent-door/erasure.ts": {
@@ -4812,7 +4812,7 @@
       "executable": false
     },
     "src/modules/agent-door/operator-people.ts": {
-      "sha256": "9878f26eebeca27cb7f4e10040ee48d307167e018f68f83ed5119e7b0c1e1517",
+      "sha256": "c07a80ef6acac4c105d8672af5cce121642b0a1e3532e72eeaf54066db7a9aae",
       "executable": false
     },
     "src/modules/agent-door/page-style.ts": {
