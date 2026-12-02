@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { harness } from './harness.mjs';
-import { archive, inventory } from './restore-journey.mjs';
+import { archive, inventory, rewritten } from './restore-journey.mjs';
 
 const target = 'http://127.0.0.1:9';
 const company = {
@@ -101,9 +101,43 @@ test('a fresh configured installation can restore company data through the brows
     const saved = await archive(source);
     const receiving = await harness(target, { company });
     try {
+      const [starter] = await receiving.get('workflows');
+      const before = await receiving.get('workflows/' + starter.id);
+      const audit = await receiving.get('audit');
+      const invalid = await rewritten(saved, (table, row) => {
+        if (table === 'crank_workflow_drafts') row.graph_digest = 'invalid';
+      });
+      const refused = await receiving.send('/api/crank/data/restore', { archive: invalid, confirm: 'RESTORE' }, receiving.owner);
+      assert.equal(refused.status, 400);
+      assert.match(refused.value.error, /staged_validation/);
+      assert.deepEqual(await receiving.get('workflows/' + starter.id), before);
+      assert.deepEqual(await receiving.get('audit'), audit);
+
       const restored = await receiving.send('/api/crank/data/restore', { archive: saved, confirm: 'RESTORE' }, receiving.owner);
       assert.equal(restored.status, 200, JSON.stringify(restored.value));
+      await receiving.restart();
       assert.deepEqual((await receiving.get('workflows')).map(row => row.name), ['Existing dispatch']);
+      assert.equal(await receiving.db.prepare('SELECT id FROM crank_workflow_drafts WHERE workflow_id=?').bind(starter.id).first(), null);
+      assert.ok(!(await receiving.get('audit')).some(row => row.subject_id === starter.id));
+    } finally { await receiving.close(); }
+  } finally { await source.close(); }
+});
+
+test('browser restore preserves an edited starter even if the three row counts still match', async () => {
+  const source = await harness(target);
+  try {
+    const saved = await archive(source);
+    const receiving = await harness(target, { company });
+    try {
+      const [starter] = await receiving.get('workflows');
+      await receiving.db.prepare('UPDATE crank_workflows SET name=? WHERE id=?').bind('Owner routing rules', starter.id).run();
+      const before = await receiving.get('workflows/' + starter.id);
+      const audit = await receiving.get('audit');
+      const refused = await receiving.send('/api/crank/data/restore', { archive: saved, confirm: 'RESTORE' }, receiving.owner);
+      assert.equal(refused.status, 409);
+      assert.equal(refused.value.error, 'target_not_empty:crank_workflows');
+      assert.deepEqual(await receiving.get('workflows/' + starter.id), before);
+      assert.deepEqual(await receiving.get('audit'), audit);
     } finally { await receiving.close(); }
   } finally { await source.close(); }
 });

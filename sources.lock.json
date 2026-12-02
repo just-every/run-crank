@@ -3248,7 +3248,7 @@
       "executable": false
     },
     "src/crank/archive-migrations.ts": {
-      "sha256": "76003f3d0046c86bbf5dca34147be9f9e6a428de96a154258bab177b5c0d8363",
+      "sha256": "d7b90170d73d7f7abddf8e03a60e358f99b45701b6e9f090876094e291abf928",
       "executable": false
     },
     "src/crank/archive-policy.d.mts": {
@@ -4392,7 +4392,7 @@
       "executable": false
     },
     "src/crank/ui/settings.ts": {
-      "sha256": "4b7bb175250d6fca07a3f7cdb23f2b30041ce4a665d91a02a67c215d4b0b2b75",
+      "sha256": "7ee2ea1e4601547954fd831584fd2697e19800e9c119b5e233d644199e3717a5",
       "executable": false
     },
     "src/crank/ui/shell.ts": {
@@ -7508,7 +7508,7 @@
       "executable": false
     },
     "tests/first-run.test.mjs": {
-      "sha256": "ee9fb81086852b6a2cb8a08926f5dc360c47f31c6190d23a019c34c278ffc396",
+      "sha256": "f4b7be771e104bbb2feff9354bb2de586205e74caf0d99d98e386fa237601a07",
       "executable": false
     },
     "tests/fixtures/harbour-fulfilment.blueprint.json": {
