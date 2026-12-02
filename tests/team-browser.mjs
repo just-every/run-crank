@@ -120,6 +120,8 @@ try {
     await page.goto(origin+'/app/access');
     const form=page.locator('form').filter({has:page.locator(`input[name="path"][value="/api/crank/team/${dana.id}"]`)});
     await form.locator('..').locator('summary').click();
+    // A member with grants defaults to adding one; this step re-scopes, so it replaces them.
+    await form.locator('select[name="grant_mode"]').selectOption('replace');
     await form.locator('select[name="role"]').selectOption('builder');
     await form.locator(`input[name="workflow_${workflow.id}"]`).check();
     await form.locator(`input[name="connection_${connection.id}"]`).check();
