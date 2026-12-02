@@ -341,8 +341,10 @@ test('MIG-001 door refuses expressions and credential exports without echoing th
  const undone=await door(h,'undo',{planId:plan.planId});assert.ok(undone.status>=400 || undone.value.job?.state!=='undone',undone.text);assert.ok((await h.get()).flows.some(x=>x.id===flow.id),'a used import is never removed');
 });
 
-test('MIG-002 Zapier workflow export becomes reviewed, isolated and reproducible drafts', zapierImportJourney);
-test("MIG-002 company agent imports Zapier workflow and member files with reconciled counts and no invitations", zapierCompanyMoveInJourney);
+test('MIG-002 Zapier workflow export becomes reviewed, isolated and reproducible drafts', async () => {
+ await zapierImportJourney();
+ await zapierCompanyMoveInJourney();
+});
 test('MIG-003 Move in imports Make route filters and fallback and blocks unsupported modules', makeJourney);
 test('MIG-006 Move in compares captured writes by event ID and gates cutover without receiver traffic', async () => {
  const declared = 'https://receiver.example', network = fakeEdge();

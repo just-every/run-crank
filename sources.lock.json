@@ -7344,7 +7344,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "7f96886be0ee2e55582580e01d7321866c375d44727b9e18089f6cfdb815decd",
+      "sha256": "7cde47ce10ebd86fe5b1842df80c91c74d9f54d563b28a006b07b655ea11168b",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {
