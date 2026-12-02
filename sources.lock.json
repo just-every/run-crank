@@ -164,7 +164,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3dc833d9727bc80a09ae8928908b822881b9a2f46305043c074d8b727af7a185",
+      "sha256": "45768d3d4a0c556364f53eb942c22c141264d03955d59584f57832fb953fb668",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/SOURCES.md": {
-      "sha256": "574ed503cceb8ba5fc12429ada6a5f7b5720bc8e9695ec15f1c302d58666d8bb",
+      "sha256": "811f919e097c72fd77ba143d63b980e3786bdb59f4ea80ffada65156acaf375a",
       "executable": false
     },
     "docs/TEAM-ACCESS.md": {
@@ -4784,7 +4784,7 @@
       "executable": false
     },
     "src/modules/agent-door/credentials.ts": {
-      "sha256": "3ba1d15f58c9ccbe69825a24abd1bfb82efffb299e0204109b4f8a1c68066500",
+      "sha256": "32c3b0f70ddaf5ef4d5725f90053e6ca083758e30007e00a05025b3f010ff43b",
       "executable": false
     },
     "src/modules/agent-door/erasure.ts": {

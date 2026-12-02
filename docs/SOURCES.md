@@ -10,6 +10,8 @@ adaptations. The shared operator-auth runtime is at
 Command tooling comes from the exact published package
 `@runeditrun/rer@0.2.174`. The installed edition-authoring CLI regenerates
 `sources.lock.json` after the source and documentation changes.
+The agent door credential check adopts the Business binding guard from
+[Base rer 0.2.144](https://github.com/runeditrun/base/blob/a14f29453613554e30b45e00f433babd4a21e928/modules/agent-door/credentials.ts).
 
 Package-mode operation was informed by the public Coaster, Beam and Pier seeds.
 No sibling repository was edited. Crank's domain code adapts these MIT patterns:
