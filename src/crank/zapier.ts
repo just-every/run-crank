@@ -40,6 +40,23 @@ function emptySetting(value: unknown) {
   return EMPTY.includes(value) || (Array.isArray(value) && !value.length) || (isObject(value) && !Object.keys(value).length)
 }
 
+// Actual Classic editor files include these book-keeping fields even on
+// simple hook Zaps. Configuration with runtime meaning still needs review.
+function editorOnly(value: unknown, field: 'meta' | 'triple_stores') {
+  if (emptySetting(value)) return true
+  if (!isObject(value)) return false
+  if (field === 'meta') return Object.entries(value).every(([key, setting]) => {
+    if (key === '$editor') return isObject(setting) && Object.keys(setting).length === 1 && setting.has_automatic_issues === false
+    if (key === 'timezone' || key === 'stepTitle') return typeof setting === 'string'
+    return key === 'parammap' && emptySetting(setting)
+  })
+  const defaults: Record<string, unknown> = {
+    copied_from: null, created_by: null, polling_interval_override: 0,
+    block_and_release_limit_override: 0, spread_tasks: 1,
+  }
+  return Object.entries(value).every(([key, setting]) => Object.hasOwn(defaults, key) && setting === defaults[key])
+}
+
 function zapId(value: unknown): string | null {
   if (typeof value === 'number' && !Number.isSafeInteger(value)) return null
   if (typeof value !== 'number' && typeof value !== 'string') return null
@@ -95,8 +112,9 @@ function filterGroups(value: unknown, hookId: string): Groups {
 }
 
 function jsonPost(params: Record<string, unknown>, hookId: string, env: ImportTargetEnv): Graph['steps'][number] {
-  only(params, ['url', 'payload_type', 'data', 'wrap_in_array', 'unflatten', 'headers', 'basic_auth'], 'Unsupported POST option')
+  only(params, ['url', 'payload_type', 'data', 'wrap_in_array', 'unflatten', 'headers', 'basic_auth', 'file'], 'Unsupported POST option')
   const { data, headers, basic_auth, wrap_in_array, unflatten } = params
+  if (!emptySetting(params.file)) throw new Error('Attachments require manual conversion')
   const disabled = [...EMPTY, false, 'no']
   if (params.payload_type !== 'json' || !disabled.includes(wrap_in_array) || ![...disabled, true, 'yes'].includes(unflatten))
     throw new Error('Use JSON without array wrapping')
@@ -163,8 +181,8 @@ function compile(value: Json, env: ImportTargetEnv) {
       if (!EMPTY.includes(node.authentication_id)) throw new Error('The source account requires fresh connection review')
       if (!EMPTY.includes(node.title) && !validTitle(node.title)) throw new Error('The step title must be at most 160 characters')
       for (const field of ['meta', 'triple_stores']) {
-        if (!emptySetting(node[field])) gap(at + '.' + field, 'Unsupported step metadata')
-        else if (Object.hasOwn(node, field)) notes.push({ field: at + '.' + field, reason: 'Empty source metadata has no native setting.' })
+        if (!editorOnly(node[field], field as 'meta' | 'triple_stores')) gap(at + '.' + field, 'Unsupported step metadata')
+        else if (Object.hasOwn(node, field)) notes.push({ field: at + '.' + field, reason: 'Zapier editor metadata and timezone remain source evidence.' })
       }
       const params = object(node.params, 'Expected step settings')
       nodes.set(key, { event, parent: zapId(node.parent_id), root: node.root_id, title: validTitle(node.title) ? node.title : undefined, params })
@@ -172,11 +190,11 @@ function compile(value: Json, env: ImportTargetEnv) {
   }
   const hook = [...nodes].find(([, node]) => node.event === EVENTS[0] && node.parent === null)
   const filter = [...nodes].find(([, node]) => node.event === EVENTS[1] && node.parent === hook?.[0])
-  const post = [...nodes].find(([, node]) => node.event === EVENTS[2] && node.parent === filter?.[0])
-  if (Object.keys(zap.nodes).length !== 3 || !hook || !filter || !post ||
+  const post = [...nodes].find(([, node]) => node.event === EVENTS[2] && node.parent === (filter?.[0] ?? hook?.[0]))
+  if (Object.keys(zap.nodes).length !== (filter ? 3 : 2) || !hook || !post ||
     (!EMPTY.includes(hook[1].root) && zapId(hook[1].root) !== hook[0]) ||
-    ![filter[1], post[1]].every(node => node.root === undefined || zapId(node.root) === hook[0])) {
-    gap('nodes', 'Connect exactly one Catch Hook, one Filter, and one POST in that order')
+    ![filter?.[1], post[1]].every(node => node?.root === undefined || zapId(node.root) === hook[0])) {
+    gap('nodes', 'Connect exactly one Catch Hook, an optional Filter, and one POST in that order')
     return failed()
   }
   const graph: Graph = { trigger: { type: 'webhook', methods: ['POST'], name: hook[1].title ?? 'Catch Hook' }, steps: [] }
@@ -185,13 +203,16 @@ function compile(value: Json, env: ImportTargetEnv) {
     if (!EMPTY.includes(hook[1].params.child_key)) throw new Error('Picking off a child key requires manual conversion')
     supported('Catch Hook', 'incoming JSON POST body')
   } catch (error) { gap('Catch Hook', (error as Error).message) }
-  try {
-    only(filter[1].params, ['filter_criteria'], 'Unsupported Filter option')
-    graph.steps.push({ id: 'filter', name: filter[1].title ?? 'Filter', type: 'filter', when: filterGroups(filter[1].params.filter_criteria, hook[0]) })
-    supported('Filter', 'literal text rules with AND/OR groups')
-  } catch (error) { gap('Filter', (error as Error).message) }
+  if (filter) {
+    try {
+      only(filter[1].params, ['filter_criteria'], 'Unsupported Filter option')
+      graph.steps.push({ id: 'filter', name: filter[1].title ?? 'Filter', type: 'filter', when: filterGroups(filter[1].params.filter_criteria, hook[0]) })
+      supported('Filter', 'literal text rules with AND/OR groups')
+    } catch (error) { gap('Filter', (error as Error).message) }
+  }
   try {
     const step = jsonPost(post[1].params, hook[0], env)
+    if (!filter) step.id = 'post'
     graph.steps.push({ ...step, name: post[1].title ?? step.name })
     supported('JSON POST', 'JSON body with literal values and Catch Hook fields')
   } catch (error) { gap('JSON POST', (error as Error).message) }
@@ -238,19 +259,23 @@ interface DraftReview {
 export function previewZapierDrafts(entries: PlanEntry[], sample?: Record<string, unknown>): DraftReview[] {
   return entries.flatMap(entry => entry.effects.flatMap(effect => {
     const draft = effect.value as unknown as { name: string; graph: Graph }
-    const [filter, post] = draft.graph.steps
-    if (filter?.type !== 'filter' || post?.type !== 'http') return []
+    const [first, second] = draft.graph.steps
+    const filter = first?.type === 'filter' ? first : undefined
+    const post = filter ? second : first
+    if (post?.type !== 'http') return []
     const input = post.input as { url: { $literal: string }; body: PostFields }
-    const rules = filter.when as Groups
+    const rules = filter ? filter.when as Groups : []
     const review = { name: draft.name, url: input.url.$literal, fields: input.body, rules }
     if (!sample) return review
     const scope = { trigger: { body: sample }, steps: {}, run: {} }
     // The admitted rules are text-only and have no time or time zone dependency.
-    const result = evaluate(rules, scope, 'UTC', 0)
-    if (result.mismatch) return { ...review, outcome: 'Filter type mismatch' }
-    if (!result.pass) return { ...review, outcome: 'Stopped by filter.' }
+    if (filter) {
+      const result = evaluate(rules, scope, 'UTC', 0)
+      if (result.mismatch) return { ...review, outcome: 'Filter type mismatch' }
+      if (!result.pass) return { ...review, outcome: 'Stopped by filter.' }
+    }
     const body = resolve(input.body, scope) as Record<string, unknown>
     const omitted = Object.keys(input.body).filter(key => !Object.hasOwn(body, key))
-    return { ...review, outcome: 'Filter passed. Reached JSON POST.', body, omitted }
+    return { ...review, outcome: filter ? 'Filter passed. Reached JSON POST.' : 'Reached JSON POST.', body, omitted }
   }))
 }

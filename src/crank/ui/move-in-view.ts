@@ -15,7 +15,7 @@ function zapierDraftView(draft:ReturnType<typeof previewZapierDrafts>[number]) {
   }).join(' and '))
   const fields = Object.entries(draft.fields).map(([key,mapping])=>`<li><code>${esc(key)}</code> ← <code>${esc(mapping.$ref ? hookField(mapping.$ref) : JSON.stringify(mapping.$literal))}</code></li>`)
   return `<li style="overflow-wrap:anywhere"><strong>${esc(draft.name)}</strong>
-  <p>Filter (case-insensitive)</p>${list(rules.map((rule,index)=>`<li>${index?'or ':''}${rule}</li>`))}
+  ${rules.length ? `<p>Filter (case-insensitive)</p>${list(rules.map((rule,index)=>`<li>${index?'or ':''}${rule}</li>`))}` : ''}
   <p>POST <code>${esc(draft.url)}</code></p>${list(fields)}
   ${draft.outcome?`<p>${esc(draft.outcome)}</p>`:''}
   ${draft.body?`<p>Sample JSON POST body</p><pre style="white-space:pre-wrap">${esc(JSON.stringify(draft.body,null,2))}</pre>`:''}

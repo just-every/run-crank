@@ -1,0 +1,37 @@
+Email address,Full name,Role,Number of tasks,Number of Zaps,Number of app connections,Last login date
+mira.vale@example.com,Mira Vale,Owner,0,0,0,2026-12-01T09:15:00+05:45
+nora.silva@example.com,Nora “Nô” Silva,Admin,894,1,1,2026-12-01T09:15:00+05:45
+leon.wu@example.com,吴理昂,Super Admin,1788,2,2,2026-12-01T09:15:00+05:45
+claire.dupont@example.com,"Claire, Dupré",Member,2682,3,3,2026-12-01T09:15:00+05:45
+ana.ramos@example.com,Ana Ramos,Member,3576,4,4,2026-12-01T09:15:00+05:45
+sana.khan@example.com,Sana Khan,Member,4470,5,5,2026-12-01T09:15:00+05:45
+milo.hart@example.com,Milo Hart,Member,5364,6,0,2026-12-01T09:15:00+05:45
+alba.costa@example.com,Alba Costa,Member,6258,7,1,2026-12-01T09:15:00+05:45
+jules.henry@example.com,Jules Henry,Member,7152,8,2,2026-12-01T09:15:00+05:45
+mina.park@example.com,박민아,Member,8046,0,3,2026-12-01T09:15:00+05:45
+ren.ito@example.com,伊藤 蓮,Member,8940,1,4,2026-12-01T09:15:00+05:45
+jonas.lund@example.com,Jonas Lund,Member,9834,2,5,2026-12-01T09:15:00+05:45
+tere.sanz@example.com,Tere Sanz,Member,10728,3,0,2026-12-01T09:15:00+05:45
+marius.berg@example.com,Marius Berg,Member,11622,4,1,2026-12-01T09:15:00+05:45
+ada.meyer@example.com,Ada Meyer,Member,12516,5,2,2026-12-01T09:15:00+05:45
+jamie.jones@example.com,Jamie Jones,Member,13410,6,3,2026-12-01T09:15:00+05:45
+kiran.rai@example.com,किरण राई,Member,14304,7,4,2026-12-01T09:15:00+05:45
+tala.noor@example.com,Tala Noor,Member,15198,8,5,2026-12-01T09:15:00+05:45
+ainhoa.garcia@example.com,Ainhoa García,Member,16092,0,0,2026-12-01T09:15:00+05:45
+soraya.zane@example.com,Soraya Zane,Member,16986,1,1,2026-12-01T09:15:00+05:45
+ruben.diaz@example.com,Rubén Díaz,Member,17880,2,2,2026-12-01T09:15:00+05:45
+luca.kovac@example.com,Luca Kovač,Member,18774,3,3,2026-12-01T09:15:00+05:45
+ida.nilsson@example.com,Ida Nilsson,Member,19668,4,4,2026-12-01T09:15:00+05:45
+mateo.cruz@example.com,Mateo Cruz,Member,20562,5,5,2026-12-01T09:15:00+05:45
+hanna.bach@example.com,Hanna Bach,Member,21456,6,0,2026-12-01T09:15:00+05:45
+yara.katz@example.com,Yara Katz,Member,22350,7,1,2026-12-01T09:15:00+05:45
+biren.das@example.com,Biren Das,Member,23244,8,2,2026-12-01T09:15:00+05:45
+ella.gray@example.com,Ella Gray,Member,24138,0,3,2026-12-01T09:15:00+05:45
+tara.river@example.com,Tara River,Member,25032,1,4,2026-12-01T09:15:00+05:45
+sam.lake@example.com,Sam Lake,Member,25926,2,5,2026-12-01T09:15:00+05:45
+beck.lewis@example.com,Beck Lewis,Member,26820,3,0,2026-12-01T09:15:00+05:45
+ines.martin@example.com,Inés Martín,Member,27714,4,1,2026-12-01T09:15:00+05:45
+waiting@example.com,Pending Person,Member,0,0,0,
+claire.dupont@example.com,"Claire, Dupré",Member,2682,3,3,2026-12-01T09:15:00+05:45
+contradiction@example.com,"Same email, first name",Member,0,0,0,2026-10-11T09:15:00Z
+contradiction@example.com,"Same email, second name",Admin,0,0,0,2026-10-11T09:15:00Z

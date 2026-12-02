@@ -1,0 +1,1705 @@
+{
+  "metadata": {
+    "version": "gdpr_v1"
+  },
+  "zaps": [
+    {
+      "id": 731299100,
+      "title": "Montréal — retours «prioritaires»",
+      "status": "on",
+      "nodes": {
+        "731299100": {
+          "id": 731299100,
+          "account_id": 58123,
+          "customuser_id": 41001,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Réception",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299101": {
+          "id": 731299101,
+          "account_id": 58123,
+          "customuser_id": 41001,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/1",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299100__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-04:00",
+              "department": "Montréal — retours «prioritaires»",
+              "contact": "operations@example.com",
+              "note": "L’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299100,
+          "root_id": 731299100,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299110,
+      "title": "予約変更 — 関西",
+      "status": "on",
+      "nodes": {
+        "731299110": {
+          "id": 731299110,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299111": {
+          "id": 731299111,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/2",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299110__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "予約変更 — 関西",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299110,
+          "root_id": 731299110,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299120,
+      "title": "Zürich: Schlussprüfung",
+      "status": "off",
+      "nodes": {
+        "731299120": {
+          "id": 731299120,
+          "account_id": 58123,
+          "customuser_id": 41003,
+          "paused": true,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299121": {
+          "id": 731299121,
+          "account_id": 58123,
+          "customuser_id": 41003,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/3",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299120__case_id}}",
+              "opened_at": "2026-12-02T09:45:00+05:45",
+              "department": "Zürich: Schlussprüfung",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299120,
+          "root_id": 731299120,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299130,
+      "title": "Notificaciones de México",
+      "status": "on",
+      "nodes": {
+        "731299130": {
+          "id": 731299130,
+          "account_id": 58123,
+          "customuser_id": 41004,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299131": {
+          "id": 731299131,
+          "account_id": 58123,
+          "customuser_id": 41004,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/4",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299130__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-04:00",
+              "department": "Notificaciones de México",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299130,
+          "root_id": 731299130,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299140,
+      "title": "Warehouse exception 📦",
+      "status": "on",
+      "nodes": {
+        "731299140": {
+          "id": 731299140,
+          "account_id": 58123,
+          "customuser_id": 41005,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299141": {
+          "id": 731299141,
+          "account_id": 58123,
+          "customuser_id": 41005,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/5",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299140__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "Warehouse exception 📦",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299140,
+          "root_id": 731299140,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299150,
+      "title": "Warranty intake",
+      "status": "on",
+      "nodes": {
+        "731299150": {
+          "id": 731299150,
+          "account_id": 58123,
+          "customuser_id": 41006,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299151": {
+          "id": 731299151,
+          "account_id": 58123,
+          "customuser_id": 41006,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/6",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299150__case_id}}",
+              "opened_at": "2026-12-02T09:45:00+05:45",
+              "department": "Warranty intake",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299150,
+          "root_id": 731299150,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299160,
+      "title": "Address correction",
+      "status": "on",
+      "nodes": {
+        "731299160": {
+          "id": 731299160,
+          "account_id": 58123,
+          "customuser_id": 41007,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299161": {
+          "id": 731299161,
+          "account_id": 58123,
+          "customuser_id": 41007,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/7",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299160__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-04:00",
+              "department": "Address correction",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299160,
+          "root_id": 731299160,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299170,
+      "title": "Customs hold",
+      "status": "on",
+      "nodes": {
+        "731299170": {
+          "id": 731299170,
+          "account_id": 58123,
+          "customuser_id": 41008,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299171": {
+          "id": 731299171,
+          "account_id": 58123,
+          "customuser_id": 41008,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/8",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299170__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "Customs hold",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299170,
+          "root_id": 731299170,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299180,
+      "title": "Disputed delivery",
+      "status": "on",
+      "nodes": {
+        "731299180": {
+          "id": 731299180,
+          "account_id": 58123,
+          "customuser_id": 41009,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299181": {
+          "id": 731299181,
+          "account_id": 58123,
+          "customuser_id": 41009,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/9",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299180__case_id}}",
+              "opened_at": "2026-12-02T09:45:00+05:45",
+              "department": "Disputed delivery",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299180,
+          "root_id": 731299180,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299190,
+      "title": "Subscription pause",
+      "status": "on",
+      "nodes": {
+        "731299190": {
+          "id": 731299190,
+          "account_id": 58123,
+          "customuser_id": 41010,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299191": {
+          "id": 731299191,
+          "account_id": 58123,
+          "customuser_id": 41010,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/10",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299190__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-04:00",
+              "department": "Subscription pause",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299190,
+          "root_id": 731299190,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299200,
+      "title": "Wholesale intake",
+      "status": "on",
+      "nodes": {
+        "731299200": {
+          "id": 731299200,
+          "account_id": 58123,
+          "customuser_id": 41011,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299201": {
+          "id": 731299201,
+          "account_id": 58123,
+          "customuser_id": 41011,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/11",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299200__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "Wholesale intake",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299200,
+          "root_id": 731299200,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299210,
+      "title": "Dispatch cutoff",
+      "status": "on",
+      "nodes": {
+        "731299210": {
+          "id": 731299210,
+          "account_id": 58123,
+          "customuser_id": 41001,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299211": {
+          "id": 731299211,
+          "account_id": 58123,
+          "customuser_id": 41001,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/12",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299210__case_id}}",
+              "opened_at": "2026-12-02T09:45:00+05:45",
+              "department": "Dispatch cutoff",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299210,
+          "root_id": 731299210,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299220,
+      "title": "Stock reconciliation",
+      "status": "on",
+      "nodes": {
+        "731299220": {
+          "id": 731299220,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299221": {
+          "id": 731299221,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/13",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299220__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-04:00",
+              "department": "Stock reconciliation",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299220,
+          "root_id": 731299220,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299230,
+      "title": "Parcel damage",
+      "status": "on",
+      "nodes": {
+        "731299230": {
+          "id": 731299230,
+          "account_id": 58123,
+          "customuser_id": 41003,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299231": {
+          "id": 731299231,
+          "account_id": 58123,
+          "customuser_id": 41003,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/14",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299230__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "Parcel damage",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299230,
+          "root_id": 731299230,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299240,
+      "title": "Retail appointment",
+      "status": "on",
+      "nodes": {
+        "731299240": {
+          "id": 731299240,
+          "account_id": 58123,
+          "customuser_id": 41004,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299241": {
+          "id": 731299241,
+          "account_id": 58123,
+          "customuser_id": 41004,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/15",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299240__case_id}}",
+              "opened_at": "2026-12-02T09:45:00+05:45",
+              "department": "Retail appointment",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299240,
+          "root_id": 731299240,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299250,
+      "title": "Pro forma request",
+      "status": "off",
+      "nodes": {
+        "731299250": {
+          "id": 731299250,
+          "account_id": 58123,
+          "customuser_id": 41005,
+          "paused": true,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299251": {
+          "id": 731299251,
+          "account_id": 58123,
+          "customuser_id": 41005,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/16",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299250__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-04:00",
+              "department": "Pro forma request",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299250,
+          "root_id": 731299250,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299260,
+      "title": "Courier escalation",
+      "status": "on",
+      "nodes": {
+        "731299260": {
+          "id": 731299260,
+          "account_id": 58123,
+          "customuser_id": 41006,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299261": {
+          "id": 731299261,
+          "account_id": 58123,
+          "customuser_id": 41006,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/17",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299260__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "Courier escalation",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299260,
+          "root_id": 731299260,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299270,
+      "title": "Returns triage",
+      "status": "on",
+      "nodes": {
+        "731299270": {
+          "id": 731299270,
+          "account_id": 58123,
+          "customuser_id": 41007,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299271": {
+          "id": 731299271,
+          "account_id": 58123,
+          "customuser_id": 41007,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/18",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299270__case_id}}",
+              "opened_at": "2026-12-02T09:45:00+05:45",
+              "department": "Returns triage",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299270,
+          "root_id": 731299270,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299280,
+      "title": "Returns triage",
+      "status": "on",
+      "nodes": {
+        "731299280": {
+          "id": 731299280,
+          "account_id": 58123,
+          "customuser_id": 41008,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299281": {
+          "id": 731299281,
+          "account_id": 58123,
+          "customuser_id": 41008,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/19",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299280__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-04:00",
+              "department": "Returns triage",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299280,
+          "root_id": 731299280,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299290,
+      "title": "Pickup reschedule",
+      "status": "on",
+      "nodes": {
+        "731299290": {
+          "id": 731299290,
+          "account_id": 58123,
+          "customuser_id": 41009,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299291": {
+          "id": 731299291,
+          "account_id": 58123,
+          "customuser_id": 41009,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/20",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299290__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "Pickup reschedule",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299290,
+          "root_id": 731299290,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299300,
+      "title": "Repair handoff",
+      "status": "on",
+      "nodes": {
+        "731299300": {
+          "id": 731299300,
+          "account_id": 58123,
+          "customuser_id": 41010,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299301": {
+          "id": 731299301,
+          "account_id": 58123,
+          "customuser_id": 41010,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/21",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299300__case_id}}",
+              "opened_at": "2026-12-02T09:45:00+05:45",
+              "department": "Repair handoff",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299300,
+          "root_id": 731299300,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299310,
+      "title": "Regional count",
+      "status": "off",
+      "nodes": {
+        "731299310": {
+          "id": 731299310,
+          "account_id": 58123,
+          "customuser_id": 41011,
+          "paused": true,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299311": {
+          "id": 731299311,
+          "account_id": 58123,
+          "customuser_id": 41011,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/22",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299310__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-04:00",
+              "department": "Regional count",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299310,
+          "root_id": 731299310,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299320,
+      "title": "Lease notice",
+      "status": "on",
+      "nodes": {
+        "731299320": {
+          "id": 731299320,
+          "account_id": 58123,
+          "customuser_id": 41001,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299321": {
+          "id": 731299321,
+          "account_id": 58123,
+          "customuser_id": 41001,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/23",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299320__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "Lease notice",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299320,
+          "root_id": 731299320,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299330,
+      "title": "Trade counter",
+      "status": "on",
+      "nodes": {
+        "731299330": {
+          "id": 731299330,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299331": {
+          "id": 731299331,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/24",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299330__case_id}}",
+              "opened_at": "2026-12-02T09:45:00+05:45",
+              "department": "Trade counter",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299330,
+          "root_id": 731299330,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299340,
+      "title": "Customer callbacks",
+      "status": "on",
+      "nodes": {
+        "731299340": {
+          "id": 731299340,
+          "account_id": 58123,
+          "customuser_id": 41003,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299341": {
+          "id": 731299341,
+          "account_id": 58123,
+          "customuser_id": 41003,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/25",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299340__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-04:00",
+              "department": "Customer callbacks",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299340,
+          "root_id": 731299340,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299350,
+      "title": "Unclaimed parcel",
+      "status": "on",
+      "nodes": {
+        "731299350": {
+          "id": 731299350,
+          "account_id": 58123,
+          "customuser_id": 41004,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299351": {
+          "id": 731299351,
+          "account_id": 58123,
+          "customuser_id": 41004,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/26",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299350__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "Unclaimed parcel",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299350,
+          "root_id": 731299350,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299360,
+      "title": "SLA alert — archived process",
+      "status": "off",
+      "nodes": {
+        "731299360": {
+          "id": 731299360,
+          "account_id": 58123,
+          "customuser_id": 41005,
+          "paused": true,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299361": {
+          "id": 731299361,
+          "account_id": 58123,
+          "customuser_id": 41005,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/27",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299360__case_id}}",
+              "opened_at": "2026-12-02T09:45:00+05:45",
+              "department": "SLA alert — archived process",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299360,
+          "root_id": 731299360,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299370,
+      "title": "Escalations into Slack",
+      "status": "on",
+      "nodes": {
+        "731299370": {
+          "id": 731299370,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299371": {
+          "id": 731299371,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "channel": "C00NORTHSTAR",
+            "text": "Colis endommagé"
+          },
+          "parent_id": 731299370,
+          "root_id": 731299370,
+          "action": "channel_message",
+          "selected_api": "SlackCLIAPI@1.23.0",
+          "title": "Send to Operations",
+          "authentication_id": 741105,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299380,
+      "title": "Forward damaged-parcel photos",
+      "status": "on",
+      "nodes": {
+        "731299380": {
+          "id": 731299380,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299381": {
+          "id": 731299381,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/2",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299380__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "予約変更 — 関西",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": "https://operations.example.com/files/private-parcel-photo.png"
+          },
+          "parent_id": 731299380,
+          "root_id": 731299380,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299390,
+      "title": "Overnight Kathmandu schedule",
+      "status": "on",
+      "nodes": {
+        "731299390": {
+          "id": 731299390,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "read",
+          "params": {
+            "hod": "04:15",
+            "weekends": "no"
+          },
+          "parent_id": null,
+          "root_id": null,
+          "action": "every_day",
+          "selected_api": "ScheduleCLIAPI@1.0.0",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00",
+          "meta": {
+            "timezone": "Asia/Kathmandu"
+          }
+        },
+        "731299391": {
+          "id": 731299391,
+          "account_id": 58123,
+          "customuser_id": 41002,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/2",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299390__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-05:00",
+              "department": "予約変更 — 関西",
+              "contact": "operations@example.com",
+              "note": "Ship after review, then notify the desk.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299390,
+          "root_id": 731299390,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 731299100,
+      "title": "Montréal — retours «prioritaires»",
+      "status": "on",
+      "nodes": {
+        "731299100": {
+          "id": 731299100,
+          "account_id": 58123,
+          "customuser_id": 41001,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Réception",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "731299101": {
+          "id": 731299101,
+          "account_id": 58123,
+          "customuser_id": 41001,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://operations.example.com/intake/1",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{731299100__case_id}}",
+              "opened_at": "2026-11-01T01:15:00-04:00",
+              "department": "Montréal — retours «prioritaires»",
+              "contact": "operations@example.com",
+              "note": "L’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.\nL’équipe doit conserver les accents, les guillemets « » et les sauts de ligne.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 731299100,
+          "root_id": 731299100,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    }
+  ]
+}

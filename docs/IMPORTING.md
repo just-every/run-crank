@@ -14,7 +14,7 @@ As a Crank owner, open **Move in → Move from Zapier**, select the downloaded
 JSON, and choose **Plan Zapier import**. Review mapped Zaps and manual conversions,
 then approve the plan. The owner screen checks the complete file for credentials
 and private webhook data before saving upload chunks. Crank reads the classic Zap export's `zaps` list and
-ID-keyed `nodes` (up to 20 Zaps and 128 KiB per upload). A supported Zap starts
+ID-keyed `nodes` (up to 100 Zaps and 128 KiB per upload). A supported Zap starts
 with **Catch Hook** and sends a JSON **POST** to a static public HTTP or HTTPS URL
 without credentials or query parameters. The body can contain literals and whole references to
 top-level fields in the incoming JSON. Crank gives blank titles a name based on
@@ -35,8 +35,41 @@ the same export creates zero new drafts. Zaps omitted from a later upload stay
 in Crank. **Import history → Undo unused import**
 removes drafts that still match the imported version and have no recorded use.
 
-The importer has been exercised with a synthetic classic-format export. Live
-Zapier exports and side-by-side source execution still need verification.
+### Move workflows and people from an agent
+
+Use a native Crank owner session and set `Origin` to the exact Crank origin
+on each request. These paths use the same workflow plan and review boundary as
+**Move in**. Keep the receipt and take a Crank backup before adding to an
+existing workspace.
+
+| Request | Body and result |
+| --- | --- |
+| `POST /api/operator/zapier/plan` | Send the downloaded workflow JSON bytes with `Content-Type: application/json`. Review the plan, diagnostic reasons and itemized receipt. |
+| `POST /api/operator/zapier/apply` | Send JSON with `planId` and `reviewedFingerprint` from the approved plan. The result reconciles workflows against the live workspace and counts input rows, carried rows and reported differences, including steps and connection references. |
+| `POST /api/operator/zapier/members/plan` | Send the `Download member data` CSV bytes as `text/csv`. Review the proposed active members and skipped row numbers. |
+| `POST /api/operator/zapier/members/apply` | Resend the reviewed CSV as `text/csv` and set `X-Reviewed-Fingerprint` from the member plan. The receipt gives row dispositions and Crank operator IDs. |
+
+The person approving the CSV should confirm that its proposed members are still
+active in the source. The member usage export documents email, full name, role
+and last login. When the file has a status column, Crank requires Active.
+Without a status, Crank requires a recorded last login. The CSV limit is 500
+rows and 128 KiB. Removed members are absent from Zapier’s member exports.
+The owner row must match the signed-in Crank owner. Existing matching accounts
+are reused, and conflicting records remain as-is.
+
+| Source | Crank |
+| --- | --- |
+| Active member, name, email and role | Active base account. Super Admin maps to base Admin. The person can use ordinary sign-in when they next need access. The import creates no invitation, sign-in link or message. |
+| Workflow title, supported trigger, body mappings and POST destination | Native draft. Source activation is recorded in the export. The owner reviews and publishes supported workflows before repointing senders. |
+| Source ownership, scopes and connection references | The installation owner owns the drafts. Zapier references convey no Crank grants or credentials. The owner reviews workflow sharing and consents to any fresh connections. |
+| Unmapped workflow or member data | The receipt identifies records by source ID, file pointer or CSV row number. Usage totals, last login, editor metadata, old intake addresses and timestamps stay in the source files. |
+
+The Northstar test fixtures are synthetic and follow the Classic workflow JSON
+and member usage CSV formats. Zapier documents the download and the member CSV
+fields. Its community has shared a Classic version 2 workflow with ID-keyed
+nodes and editor metadata. Live export and provider parity remain unverified.
+[Member data export](https://help.zapier.com/hc/en-us/articles/46950572020621-Export-member-task-usage-data-in-your-Team-or-Enterprise-account) ·
+[Classic version 2 example](https://community.zapier.com/troubleshooting-99/slack-google-drive-file-uploads-hydrate-text-instead-of-real-file-works-in-testing-and-on-replays-fails-on-live-runs-50382?postid=193341).
 
 ## n8n
 ## Make blueprints
@@ -705,7 +738,7 @@ accounts can download the JSON. Account owners and super admins can export
 across users. Other members can export the Zaps they own.
 [Zapier export instructions](https://help.zapier.com/hc/en-us/articles/8496308481933-Import-and-export-Zaps-in-your-Team-or-Enterprise-account)
 
-The supported version 2 shape is **Catch Hook → Filter → JSON POST**. Catch Hook takes a
+The supported version 2 shape is **Catch Hook → JSON POST**, with an optional **Filter** between the two. Catch Hook takes a
 JSON object. Filter supports case-insensitive exact match and contains on fields
 from that body, with AND inside a rule group and OR across groups. POST maps
 named scalar values and direct Catch Hook field references into JSON. The URL
@@ -720,8 +753,7 @@ untouched. When the filter passes, review shows the native destination and the
 resolved JSON body. Fields missing from the sample are listed separately.
 
 If review lists a rejected Zap, cancel the plan before uploading a revised
-export. Unmapped settings that can change behavior, including paused steps or
-source credentials, block approval of the whole plan. Source activation state
+export. Known editor metadata and default bookkeeping stay in the source export. Unmapped settings that can change behavior, including paused steps or source credentials, block approval of the whole version 2 plan. Source activation state
 and export timestamps are reported in review. **Approve this plan** saves the
 mapped workflow as an inactive draft.
 Open **Flows** to inspect the draft and review the destination before publishing.
