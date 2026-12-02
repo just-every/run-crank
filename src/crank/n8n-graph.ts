@@ -15,15 +15,33 @@ import { n8nSheetsTrigger } from './n8n-sheets-trigger'
 type Obj = Record<string, any>
 const obj = (v: any): Obj => { if (!v || typeof v !== 'object' || Array.isArray(v)) throw Error('object required'); return v }
 const label = (v: any) => { if (typeof v !== 'string' || !v || v.length > 160 || /[\u0000-\u001f]/u.test(v)) throw Error('bounded text required'); return v }
+const rootDispositions: Record<string, string> = {
+  active: 'Omitted source activation. Crank creates an inactive draft.',
+  versionId: 'Omitted source version ID. Crank tracks its own versions.',
+  createdAt: 'Omitted source creation time. Crank records the import time.',
+  updatedAt: 'Omitted source update time. Crank records native draft edits.',
+  tags: 'Omitted source tags.',
+  pinData: 'Omitted source pins.',
+  staticData: 'Omitted source runtime state.',
+  meta: 'Omitted source metadata.',
+}
+const webhookDisposition = 'Omitted source webhook address information. Crank uses its own webhook URL.'
+
 /** A deliberately bounded compiler. Expressions are parsed as data paths, never evaluated.
  * Unsupported settings reject the entire graph, with value-free field diagnostics. */
 export function n8nGraph(value: Json, sourceId: string, env: ImportTargetEnv, ownerId: string, context = { prefix: '', input: 'trigger.input', depth: 0 }): MappingResult {
   if (context.depth > 4) throw Error('N8N_SUBFLOW_DEPTH_LIMIT')
   const {workflow:root,conversions}=migrationEnvelope(value), gaps: {field:string;reason:string}[] = [], coverage: {field:string;reason:string}[] = [], dispositions: Obj[] = []
   const gap = (field:string, reason:string) => gaps.push({field, reason:'Manual conversion required: '+reason})
-  const fields = (v:Obj, allowed:string[], at:string) => { for (const key of Object.keys(v)) if (!allowed.includes(key)) gap(at+'.'+key,'unsupported setting'); else coverage.push({field:at+'.'+key,reason:'Supported setting'}) }
+  const fields = (v:Obj, allowed:string[], at:string, dispositions: Record<string, string> = {}) => {
+    for (const key of Object.keys(v)) {
+      const field = `${at}.${key}`
+      if (!allowed.includes(key)) gap(field, 'unsupported setting')
+      else coverage.push({ field, reason: Object.hasOwn(dispositions, key) ? dispositions[key] : 'Supported setting' })
+    }
+  }
   const nodes: Obj[] = Array.isArray(root.nodes) ? root.nodes.map(obj) : []
-  fields(root,['id','name','nodes','connections','active','settings','versionId','createdAt','updatedAt','tags','pinData','staticData','meta'],'workflow')
+  fields(root,['id','name','nodes','connections','active','settings','versionId','createdAt','updatedAt','tags','pinData','staticData','meta'],'workflow',rootDispositions)
   if (!nodes.length || nodes.length > 100) gap('nodes','expected 1 to 100 nodes')
   for (const key of ['pinData','staticData','meta']) if (root[key] && Object.keys(root[key]).length) gap('workflow.'+key,'runtime or pinned data is not imported')
   if (root.tags?.length) gap('workflow.tags','tags need an explicit native choice')
@@ -35,7 +53,7 @@ export function n8nGraph(value: Json, sourceId: string, env: ImportTargetEnv, ow
     const httpBinding=n.type==='n8n-nodes-base.httpRequest'&&conversions[n.id]?.kind==='http-connection'&&conversions[n.id]?.reviewed===true
     const sheetsBinding=n.type==='n8n-nodes-base.googleSheetsTrigger'&&conversions[n.id]?.kind==='sheets-trigger'&&conversions[n.id]?.reviewed===true
     if(n.credentials&&!httpBinding&&!sheetsBinding)for(const key of Object.keys(obj(n.credentials)))gap('nodes.'+i+'.credentials.'+key,'fresh native account binding required; source credential reference grants no authority')
-    fields(n,['id','name','type','typeVersion','position','parameters','webhookId','credentials'],'nodes.'+i)
+    fields(n,['id','name','type','typeVersion','position','parameters','webhookId','credentials'],'nodes.'+i,{webhookId:webhookDisposition})
     if(!Array.isArray(n.position)||n.position.length!==2||n.position.some((x:any)=>typeof x!=='number'||!Number.isFinite(x))) gap('nodes.'+i+'.position','invalid layout')
   })
   const edges = new Map<number,number[][]>(), connections = obj(root.connections ?? {})
@@ -92,7 +110,7 @@ export function n8nGraph(value: Json, sourceId: string, env: ImportTargetEnv, ow
           coverage.push({field:at,reason:'Supported reviewed stable-key current-row polling with fresh native binding; source watched column names preserved, initial rows seed without running; Drive revision history and row-number metadata are not migrated'})
           break
         case 'n8n-nodes-base.webhook':
-          fields(p,['httpMethod','path','authentication','responseMode','options'],at+'.parameters')
+          fields(p,['httpMethod','path','authentication','responseMode','options'],at+'.parameters',{path:webhookDisposition})
           if(![1,2,2.1].includes(n.typeVersion)||p.httpMethod!=='POST'||(p.authentication??'none')!=='none'||(p.responseMode??'onReceived')!=='onReceived'||Object.keys(obj(p.options??{})).length)throw Error('unsupported webhook settings')
           label(p.path);Object.assign(trigger,{type:'webhook',methods:['POST']});previous='trigger';break
         case 'n8n-nodes-base.executeWorkflowTrigger':
@@ -104,7 +122,7 @@ export function n8nGraph(value: Json, sourceId: string, env: ImportTargetEnv, ow
           fields(p,['assignments','options','includeOtherFields'],at+'.parameters')
           if(![3,3.1,3.2,3.3,3.4].includes(n.typeVersion)||p.includeOtherFields===true||Object.keys(obj(p.options??{})).length)throw Error('only explicit replacement assignments supported')
           const assignments=obj(p.assignments);fields(assignments,['assignments'],at+'.parameters.assignments');if(!Array.isArray(assignments.assignments))throw Error('assignment list required')
-          const input:Obj={};for(const [a,raw]of assignments.assignments.entries()){const x=obj(raw);fields(x,['id','name','value','type'],at+'.assignments.'+a);if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(x.name)||Object.hasOwn(input,x.name)||['__proto__','constructor','prototype'].includes(x.name)||!['string','number','boolean','object','array'].includes(x.type))throw Error('unsupported assignment');const expression=typeof x.value==='string'&&x.value.startsWith('=');if(!expression&&((x.type==='array'&&!Array.isArray(x.value))||(x.type==='object'&&(!x.value||typeof x.value!=='object'||Array.isArray(x.value)))||(!['array','object'].includes(x.type)&&typeof x.value!==x.type)))throw Error('assignment type conversion requires manual mapping');input[x.name]={$fn:'utility.assert_type',args:{value:mapped(x.value,previous,at+'.assignments.'+a+'.value'),type:{$literal:x.type}}}}
+          const input:Obj={};for(const [a,raw]of assignments.assignments.entries()){const x=obj(raw);fields(x,['id','name','value','type'],at+'.assignments.'+a,{id:'Omitted source assignment ID. Crank maps fields by name.'});if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(x.name)||Object.hasOwn(input,x.name)||['__proto__','constructor','prototype'].includes(x.name)||!['string','number','boolean','object','array'].includes(x.type))throw Error('unsupported assignment');const expression=typeof x.value==='string'&&x.value.startsWith('=');if(!expression&&((x.type==='array'&&!Array.isArray(x.value))||(x.type==='object'&&(!x.value||typeof x.value!=='object'||Array.isArray(x.value)))||(!['array','object'].includes(x.type)&&typeof x.value!==x.type)))throw Error('assignment type conversion requires manual mapping');input[x.name]={$fn:'utility.assert_type',args:{value:mapped(x.value,previous,at+'.assignments.'+a+'.value'),type:{$literal:x.type}}}}
           Object.assign(step,{type:'map',input});previous='steps.'+id;result.push(step as Step);break
         }
         case 'n8n-nodes-base.splitOut': {

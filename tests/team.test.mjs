@@ -25,6 +25,9 @@ test('TEAM-001: product scopes fence direct reads, lists, publication, review an
   const builder=await invite(h,'Dana Reyes'),viewer=await invite(h,'Morgan Lee'),approver=await invite(h,'Alex Rivera'),operator=await invite(h,'Casey Nguyen');
   const scope=(person,role,workflow_ids=[restricted.id],connection_ids=[c.id])=>h.post('team/'+person.id,{role,workflow_ids,connection_ids});
   for(const [person,role] of [[builder,'builder'],[viewer,'viewer'],[approver,'approver'],[operator,'operator']]) await scope(person,role);
+  await h.post('workflows/'+restricted.id+'/samples/refresh-feed',{},builder.cookie,422);
+  await h.post('workflows/'+restricted.id+'/samples/refresh-feed',{},viewer.cookie,403);
+  await h.post('workflows/'+other.id+'/samples/refresh-feed',{},builder.cookie,403);
   for(const person of [builder,viewer,approver,operator]){
    assert.deepEqual((await h.get('workflows',person.cookie)).map(w=>w.id),[restricted.id]);
    assert.deepEqual((await h.get('connections',person.cookie)).map(c=>c.id),[c.id]);

@@ -38,20 +38,64 @@ tokens retain the canonical `/mcp` audience. Protected-resource discovery is at
 `/.well-known/oauth-protected-resource` and
 `/.well-known/oauth-protected-resource/mcp`.
 
-The explicit capability declaration contains the indivisible CORE duties
-`tools`, `policy`, `pause`, `audit` and `idempotency`, plus bounded `prompts`.
-Optional `resources`, `events` and `subscriptions` are undeclared and typed-refused. Their
-discovery lists are empty where the protocol supplies a list; they are not
-advertised as working families. No event-list tool is injected and tool replies
-emit no MCP resource links. A person's approval URL remains part of the policy
-handoff; it does not imply record-resource support.
+The capability declaration lists CORE `tools`, `policy`, `pause`, `audit` and
+`idempotency`, plus `resources`, `prompts` and `events`. Subscriptions return
+a typed refusal. Approval URLs are available through the policy handoff.
 
-The surface declares `resources: []`, an explicit scope-addition refusal fixture and
+The surface declares an explicit scope-addition refusal fixture and
 `spend: { "none": true }`. No paid or provider call is reachable from these
-thirteen declared tools. This no-spend boundary comes from the admitted native
+fourteen declared tools. This no-spend boundary comes from the admitted native
 operations; it does not claim provider-spend-cap enforcement. Other native
 Crank routes, execution paths and connectors have broader purposes outside this
 registry.
+
+## Workflow and run resources
+
+Call `resources/templates/list` on `/mcp` to discover
+`crank://workflows/{id}` and `crank://runs/{id}`. Workflow and run tools include
+stable `resource_link` entries in their content. Pass a link's URI to
+`resources/read` on the same installation to retrieve the current record as JSON.
+A workflow resource includes its current metadata and draft revision, including
+for drafts created through the n8n importer. A run
+resource includes status, timing and step, wait and attempt counts. The run
+also includes the business key and source event ID when the native run view
+permits them. Reads that return a source identifier use the `sensitive` policy
+class. The run template requires both `standard` and `sensitive` to be answered
+in company policy.
+
+Resources recheck the current workflow grant on every read. An inaccessible
+record and a missing ID both return `resource_unavailable`. Record content
+carries the MCP untrusted marker. These templates cover workflow and run
+metadata. Draft graphs, hook URLs, run payloads and file bytes are outside
+their projections.
+
+## Workflow change feed
+
+Call `crank.events.list` on either MCP route. Pass the returned `cursor` as
+`after` for the next page. Replaying the same cursor returns the same retained
+event IDs in order while access stays current. `limit` accepts 1 to 200 and
+defaults to 100. An empty page keeps the previous cursor. If the event behind a
+cursor is absent from the event store, the tool returns
+`cursor_unavailable`. Start again without `after` and deduplicate by event ID.
+
+- `workflow.published` carries `workflow_id`, `version_id` and `version_number`.
+- `run.completed` carries `workflow_id`, `version_id`, `run_id` and the engine's terminal `status`.
+- `workflow.draft.saved` carries the `workflow_id` of an inert draft saved through the agent door.
+
+These events carry a stable `id`, record `uri`, `actor` and timestamp `at`.
+The feed excludes workflow graphs and run input/output. It requires
+`events:read` and filters each record by its corresponding `workflows:read` or
+`runs:read` scope and the sponsor's current native access. New preparation
+credentials include the feed scope by default. An existing credential retains
+its original scope ceiling. Business credentials must carry the scope, and any explicit native scope grant
+must also allow it. The shared store can also return policy
+and approval events to authorized readers.
+
+Draft events commit with the native write, so a retry after a lost response
+keeps the original event. Run erasure removes its completion events and fences
+older archives. Operator erasure anonymizes event attribution. Archives retain native event IDs, original record URIs and
+opaque actor IDs with generic actor names. A restored installation serves
+native events whose resource URIs match its configured origin.
 
 ## Generated on-site reference
 
@@ -89,20 +133,20 @@ literal hostile labels through the production renderer, and captures the page
 at 1440 and 390. Existing client-server browser assertions remain in that journey.
 This extension adds no test registration or independently invoked script.
 
-The page supplies no resource, prompt, event or subscription capability. Full
-specialist jobs, native and provider parity, stranger-specialist completion and
-remaining conformance families stay unfinished.
+The page describes the workflow and run templates, the two specialist prompts and the workflow change feed. Full specialist jobs, native and provider parity, stranger-specialist
+completion and remaining conformance families stay unfinished.
 
 ## The declared tools
 
 Metadata and preparation tools declare `standard`, with server-computed item-count facts.
 The scope-removal tool declares `access` with direction computed from persisted grants.
-Eight tools are read-only, four prepare inert work and one removes tool scopes. Clauses below are the actual
+Nine tools are read-only, four prepare inert work and one removes tool scopes. Clauses below are the actual
 registry metadata, not a statement that each cited clause is fully implemented
 through this door.
 
 | Exact tool name | Scope | Native behavior and returned projection | Clauses |
 | --- | --- | --- | --- |
+| `crank.events.list` | `events:read` | Page through retained, access-filtered workflow changes. | BASE-AGENT-010 |
 | `crank.workflows.list` | `workflows:read` | Find workflow metadata by name or folder. | WORK-001 |
 | `crank.workflows.get` | `workflows:read` | Read status, draft digest, revision and step count; withhold graph values and settings. | WORK-001, WORK-008 |
 | `crank.workflows.create` | `workflows:prepare` | Create a natively validated inert draft. | WORK-001, WORK-002, WORK-003, WORK-004, WORK-013 |
@@ -163,7 +207,7 @@ refusals without changing workflows.
 
 This slice keeps BASE-AGENT-001 partial. The publication-bound client connector
 MCP remains separate; resources belong to BASE-AGENT-003. Broader specialist and
-provider jobs, optional events and subscriptions, full hosted and self-hosted
+provider jobs, broader event coverage and subscriptions, full hosted and self-hosted
 compatibility and complete specialist acceptance remain owed. Existing owner,
 account, ct, enforcing-egress and device holds remain unchanged. No provider,
 Business, IdP or queued-clause prerequisite is released.
@@ -343,9 +387,9 @@ through SURFACE-013. It is a target, not evidence of implemented behavior.
 | --- | --- | --- |
 | Tools | 224 exact tool names | 12 exact-name overlaps; 212 draft names absent. |
 | Proposal mapping | `crank.custom.propose`, citing CONN-020 | Same name; native OpenAPI preparation cites CONN-011 and CONN-020. |
-| Record resources | 34 URI templates | 0; no record-resource links. |
-| Classes | All 11 fleet classes, including computed combinations | Only `standard`; ten class families and the draft's computed-class pairs remain outside this declaration. |
-| Specialist guidance | Six specialist prompts, typed events and handoffs | Two bounded native prompts; events and subscriptions remain undeclared. |
+| Record resources | 34 URI templates | Two URI templates for workflow and run metadata. |
+| Classes | All 11 fleet classes, including computed combinations | `standard` for metadata and preparation, `access` for scope removal, and `sensitive` for source identifiers on run resources. |
+| Specialist guidance | Six specialist prompts, typed events and handoffs | Two bounded native prompts and a cursor-based workflow change feed. |
 | Journey | SURFACE-013's seeded business week under All-autonomous and Held policies | 13 declared steps covering these 12 tools, with a second workflow read; preparation and metadata only. |
 
 The current journey creates, lists, reads, updates, rereads, duplicates and
@@ -377,7 +421,7 @@ native/provider classification parity through every wrapper.
 This document records the implemented boundary. The historical integrated CORE receipt records 1,021/1,021 points on rer 0.2.91. Native
 Agents and pending/executed approval pages have browser proof at 1440 and 390.
 The complete ct registry, native UI parity for its omitted jobs and the seeded
-specialist week remain acceptance work. Only the bounded prompt capability is promoted.
+specialist week remain acceptance work.
 
 Ordinary health, setup and application requests do not construct Business or
 agent adapters. On door paths, native classification refusals use the shared

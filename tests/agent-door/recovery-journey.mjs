@@ -46,6 +46,7 @@ export async function recoveryJourney(){
    const before=operation==='update'?value(await call('crank.workflows.get',{workflow_id:source.id})):null;
    const args={...(operation==='create'?{name:'Synthetic recovered draft',graph}:operation==='duplicate'?{workflow_id:source.id}:{workflow_id:source.id,draft_digest:before.draft_digest,expected_revision:before.revision,description:'Synthetic original edit'}),idempotency_key:key};
    const baseline=await h.get('workflows');
+   const feedArgs={after:value(await call('crank.events.list',{})).cursor??undefined};
    (transient?once:faults).add(key);
    // Interrupt one or every attempt to save the door outcome after the real
    // native commit. A later successful save must not record a fabricated failure.
@@ -55,6 +56,11 @@ export async function recoveryJourney(){
    assert.equal(retained.outcome,null);
    assert.ok(retained.agent_receipt_json);
    const frozen=JSON.parse(retained.agent_receipt_json).outcome.result;
+   const draftEvents=()=>call('crank.events.list',feedArgs).then(value).then(page=>page.events.filter(event=>event.type==='workflow.draft.saved'));
+   const recorded=await draftEvents();
+   assert.equal(recorded.length,1,'the native draft commit retains its event despite the interrupted response');
+   assert.equal(recorded[0].workflow_id,frozen.id);
+   assert.equal(recorded[0].actor.agent.id,credential.agent_access.agent_id);
    assert.equal(frozen.status,'draft');assert.equal(frozen.published_version_id,null);
    const native=await h.get('workflows/'+frozen.id);
    assert.equal(native.id,frozen.id);assert.equal(native.draft_digest,frozen.draft_digest);
@@ -88,7 +94,11 @@ export async function recoveryJourney(){
    const changed=operation==='duplicate'?{workflow_id:frozen.id===source.id?'synthetic-crank-foreign':frozen.id}:operation==='update'?{description:'Changed arguments'}:{name:'Changed arguments'};
    assert.equal(code(await call('crank.workflows.'+operation,{...args,...changed})),'idempotency_conflict');
    const resumed=await Promise.all(Array.from({length:4},()=>retry(call,'crank.workflows.'+operation,args)));
-   for(const answer of resumed)assert.deepEqual(value(answer),frozen);
+   for(const answer of resumed){
+    assert.deepEqual(value(answer),frozen);
+    assert.deepEqual(answer.value.result.content.filter(item=>item.type==='resource_link').map(item=>item.uri),['crank://workflows/'+frozen.id]);
+   }
+   assert.deepEqual(await draftEvents(),recorded,'recovery returns the original outcome without emitting another event');
    assert.equal(new Set(resumed.map(r=>r.value.id)).size,4,'retries use distinct JSON-RPC IDs');
    assert.deepEqual(await h.get('workflows'),witness);
    assert.deepEqual(await h.get('workflows/'+frozen.id),edited,'recovery never overwrites subsequent edits');
@@ -203,6 +213,23 @@ async function scopedRecovery(h,owner,adopt,person,faults,probes){
  const unrelated=await h.post('workflows',{name:'Synthetic unrelated source',graph},h.owner,201);
  const grant=(role,workflow_ids)=>({role,workflow_ids,connection_ids:[]});
  const assign=grants=>h.post('team/'+native.id,{grants});
+ // The Business token and tool scopes stay fixed while native record access changes.
+ const feedToken=await accessToken({...context,agentId:crypto.randomUUID(),now:Date.now()},{scope:'events:read workflows:read runs:read'});
+ const feed=rpc(h,()=>feedToken);
+ await h.post('workflows/'+source.id+'/publish',{},h.owner,201);
+ await h.post('workflows/'+unrelated.id+'/publish',{},h.owner,201);
+ const run=await h.post('workflows/'+source.id+'/run',{},h.owner,201);
+ assert.equal(run.status,'succeeded');
+ await assign([grant('viewer',[source.id])]);
+ const first=value(await feed('crank.events.list',{limit:1}));
+ assert.deepEqual(first.events.map(event=>[event.type,event.workflow_id]),[['workflow.published',source.id]]);
+ const after={after:first.cursor};
+ assert.deepEqual(value(await feed('crank.events.list',after)).events.map(event=>event.run_id),[run.id]);
+ const foreign=rpc(h,()=>accessToken({...context,now:Date.now()},{scope:'events:read workflows:read runs:read',business:'synthetic-other-company'}));
+ assert.equal((await foreign('crank.events.list',after)).status,401,'a signed token for another company cannot replay this feed');
+ await assign([grant('viewer',[unrelated.id])]);
+ const replay=value(await feed('crank.events.list',after));
+ assert.deepEqual(replay.events.map(event=>[event.type,event.workflow_id]),[['workflow.published',unrelated.id]]);
  let completed;
  for(const operation of ['create','update']){
   const target=operation==='create'?'workspace:production':source.id;
@@ -234,12 +261,16 @@ async function scopedRecovery(h,owner,adopt,person,faults,probes){
  await assign([grant('builder',['workspace:production',source.id])]);
  const pending={name:'Synthetic departing preparer draft',graph,idempotency_key:'synthetic-crank-departing'};
  faults.add(pending.idempotency_key);assert.equal((await call('crank.workflows.create',pending)).status,500);faults.clear();
- assert.ok((await receipt(h,pending.idempotency_key)).agent_receipt_json);
+ const draftId=JSON.parse((await receipt(h,pending.idempotency_key)).agent_receipt_json).outcome.result.id;
  const count=(await h.get('workflows')).length;
  assert.equal((await h.send('/auth/operator/status',{operatorId:native.id,status:'inactive'},h.owner)).status,200);
  assert.equal((await call('crank.workflows.create',pending)).status,401);
  assert.equal((await receipt(h,pending.idempotency_key)).outcome,null);
- await h.post('data/erase',{operator_id:native.id,confirm:'ERASE'});
+ const {label}=await h.post('data/erase',{operator_id:native.id,confirm:'ERASE'});
+ const stored=await h.db.prepare("SELECT event FROM agent_door_events WHERE json_extract(event,'$.type')='workflow.draft.saved' AND json_extract(event,'$.workflow_id')=?").bind(draftId).first();
+ const actor=JSON.parse(stored.event).actor;
+ assert.deepEqual(actor.for,{id:label,name:'Removed person'});
+ assert.equal(actor.label,actor.agent.name+' for Removed person');
  assert.equal((await receipt(h,pending.idempotency_key)).agent_receipt_json,null,'person erasure removes native recovery evidence');
  await h.restart();await adopt(autonomousPolicy());
  for(const [operation,args] of [['create',pending],[completed.operation,completed.args]]){

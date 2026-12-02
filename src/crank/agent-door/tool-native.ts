@@ -1,8 +1,8 @@
 import { ToolRefusal } from '../../modules/agent-door/errors.ts'
-import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext } from '../../modules/agent-door/types.ts'
+import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ResourceContext, ToolContext } from '../../modules/agent-door/types.ts'
 import { CrankError, type CrankEnv } from '../model.ts'
 import { productApi } from '../ui/handler.ts'
-import { attributionEnv, bindNativeRequest, resolveActor } from './native.ts'
+import { attributionEnv, bindNativeRequest, resolveActor, type NativeContext } from './native.ts'
 
 export const textSchema = { type: 'string', minLength: 1, maxLength: 200 }
 export const nullableText = { type: ['string', 'null'] }
@@ -20,14 +20,23 @@ export const query = (args: Record<string, unknown>, keys: string[]) => {
 
 /** No token or browser session is fabricated: native authorization rechecks the bound actor. */
 export async function nativeCall(env: CrankEnv, ctx: ToolContext, path: string, input?: Record<string, unknown>) {
+  return nativeRequest(attributionEnv(env, ctx), ctx, ctx.origin, path, ctx.idempotencyKey, input)
+}
+
+export async function nativeRead(env: CrankEnv, ctx: ResourceContext, path: string) {
+  if (!ctx.operationId) throw new ToolRefusal('native_authority_refused')
+  return nativeRequest(env, { ...ctx, operationId: ctx.operationId }, env.AUTH_ORIGIN, path, null)
+}
+
+async function nativeRequest(env: CrankEnv, ctx: NativeContext, origin: string, path: string, key: string | null, input?: Record<string, unknown>) {
   const actor = await resolveActor(env, ctx)
-  const headers = new Headers({ origin: ctx.origin, 'content-type': 'application/json' })
-  if (input !== undefined && ctx.idempotencyKey) headers.set('Idempotency-Key', ctx.idempotencyKey)
-  const request = bindNativeRequest(new Request(ctx.origin + '/api/crank' + path, {
+  const headers = new Headers({ origin, 'content-type': 'application/json' })
+  if (input !== undefined && key) headers.set('Idempotency-Key', key)
+  const request = bindNativeRequest(new Request(origin + '/api/crank' + path, {
     method: input === undefined ? 'GET' : 'POST', headers,
     ...(input === undefined ? {} : { body: JSON.stringify(input) }),
   }), actor)
-  const response = await productApi(request, attributionEnv(env, ctx))
+  const response = await productApi(request, env)
   if (!response) throw new ToolRefusal('native_operation_unavailable')
   if (!response.ok) {
     await response.body?.cancel()

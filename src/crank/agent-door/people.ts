@@ -21,15 +21,15 @@ export function peopleAdapter(original: CrankEnv): PeopleAdapter {
   }
   // Person-page policy roles follow signed Business membership too. Native roles
   // remain on Person for the seed's own tools and are re-read at native execution.
-  const roles = new WeakMap<Person, 'owner' | 'editor' | null>()
+  const roles = new Map<string, 'owner' | 'editor' | null>()
   const read = async (id: string) => {
     const person = await native.person(id)
-    if (person) roles.set(person, (await member(person))?.role ?? null)
+    if (person) roles.set(person.id, (await member(person))?.role ?? null)
     return person
   }
   return {
     person: read, businessMember: member, businessStopped: () => native.businessStopped(),
-    businessRole: person => env.RER_OWNER_CLAIM_PUBLIC_KEYS ? roles.get(person) ?? null
+    businessRole: person => env.RER_OWNER_CLAIM_PUBLIC_KEYS ? roles.get(person.id) ?? null
       : person.role === 'owner' ? 'owner' : person.role === 'admin' ? 'editor' : null,
     async session(request) {
       const person = await native.session(request)

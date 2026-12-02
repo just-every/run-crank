@@ -13,7 +13,12 @@ const graph = step => ({ trigger: { type: 'manual' }, steps: [step, { id: 'consu
 const row = (key, left, right) => ({ key, left, right });
 const loopStep = (id, steps, extra = {}) => ({ id, type: 'loop', input: { items: '{{trigger.input.items}}' }, max_items: 10, concurrency: 2, order: 'input', empty: 'allow', item_errors: 'stop', steps, result: '{{item}}', ...extra });
 
-test('WORK-003: published keyed joins retain source order, unmatched records, typed keys and declared empty behavior', async () => {
+test('WORK-003: published keyed joins preserve typed, ordered results and refuse ambiguous or invalid records', async () => {
+  await checkJoinResults();
+  await checkJoinRefusals();
+});
+
+async function checkJoinResults() {
   const left = [{ order: { id: 'b' }, total: 20 }, { order: { id: 'a' }, total: 10 }, { order: { id: 1 }, total: 30 }];
   const right = [{ order_id: 'a', invoice: 'inv-a' }, { order_id: '1', invoice: 'inv-string' }, { order_id: 'b', invoice: 'inv-b' }, { order_id: 'z', invoice: 'inv-z' }];
   const matched = [row('b', left[0], right[2]), row('a', left[1], right[0])];
@@ -34,9 +39,9 @@ test('WORK-003: published keyed joins retain source order, unmatched records, ty
       });
     }
   }
-});
+}
 
-test('WORK-003: ambiguous or invalid joins fail before downstream steps, and publish requires explicit policies', async () => {
+async function checkJoinRefusals() {
   const step = joinStep('full'), workflow = await publish(h, 'Join exceptions', graph(step));
   const validLeft = [{ order: { id: 'a' } }], validRight = [{ order_id: 'a' }];
   const cases = [
@@ -65,7 +70,7 @@ test('WORK-003: ambiguous or invalid joins fail before downstream steps, and pub
     await h.post('workflows', { name: 'Incomplete join', graph: graph(incomplete) }, h.owner, 422);
   }
   await h.post('workflows', { name: 'Many-to-many join refused', graph: graph({ ...step, duplicate_keys: 'all' }) }, h.owner, 422);
-});
+}
 
 test('WORK-003: a paginated order batch branches, checkpoints invoices through restarts and joins unmatched orders by ID', async () => {
   const orders = [{ id: 'o-1', total: 25 }, { id: 'o-2', total: 50 }, { id: 'o-3', total: 75 }], invoices = new Map(), writes = [];

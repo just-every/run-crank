@@ -12,6 +12,9 @@ export interface AgentDoorAttribution {
 }
 export type CrankEnv = Bindings & {
   CRANK_TARGET_ORIGIN?: string; CRANK_TARGET_TOKEN?: string
+  CRANK_LOCAL_MODEL_ENABLED?: string
+  CRANK_SMTP_URL?: string; CRANK_SMTP_FROM?: string
+  CRANK_SMTP_USERNAME?: string; CRANK_SMTP_PASSWORD?: string
   /** Present only on a cloned tool-invocation environment, never a Worker binding. */
   CRANK_AGENT_ATTRIBUTION?: Readonly<AgentDoorAttribution>
 }
@@ -63,10 +66,10 @@ export async function digest(value: string): Promise<string> {
 /** Stable bytes bind event deduplication, human approval and every delivery. */
 export function canonical(value: unknown, depth = 0): string {
   requireValue(depth <= 64, 'JSON nesting exceeds 64 levels')
-  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
   if (Array.isArray(value)) return '[' + value.map(item => canonical(item, depth + 1)).join(',') + ']'
   const object = value as Record<string, unknown>
-  return '{' + Object.keys(object).sort().map(key => JSON.stringify(key) + ':' + canonical(object[key], depth + 1)).join(',') + '}'
+  return '{' + Object.keys(object).filter(key => object[key] !== undefined).sort().map(key => JSON.stringify(key) + ':' + canonical(object[key], depth + 1)).join(',') + '}'
 }
 export function publicActor(actor: Actor) { return { id: actor.id, name: actor.name, role: actor.role, product_role: actor.team?.role ?? actor.role, kind: actor.kind } }
 export function presentRun(run: Run) {

@@ -1,9 +1,10 @@
 import { watchedFields, saveWatchedFields } from '../triggers/watched-fields'
 import { createEmailAlias, emailState, revokeEmailAlias } from '../triggers/email'
 import { digestApi } from '../engine/steps/digest'
-import { readSamples, saveSample, sampleAction, listenForSample, sampleWarnings } from './samples'
+import { readSamples, saveSample, sampleAction, listenForSample, refreshFeedSamples, sampleWarnings } from './samples'
 import { consentRegulatedOperation, readRegulatedOperations } from '../providers/regulated-authority'
 import { tableApi } from '../tables/api'
+import { intakeFormApi } from '../tables/intake-api'
 import { previewReconciliation, reconcileEffect } from './reconciliation'
 import { subflowApi } from './subflows'
 import { reviseProposal } from '../grants/proposals'
@@ -40,10 +41,10 @@ import { readDraft } from './drafts'
 import { compareWorkflow } from './comparison'
 import { testWorkflow } from './testing'
 import { previewReplay, replaySteps } from './replay'
-import { cancelRun, decideApproval, previewWorkflow, resumeRun, runDetail, runsToday, searchRuns, startRun } from './runs'
+import { cancelRun, decideApproval, previewWorkflow, resumeRun, runDetail, runsToday, searchRuns, sideBySideReplay, startRun } from './runs'
 import { createWorkflow, duplicateWorkflow, getWorkflow, listWorkflows, presentWorkflow, publishWorkflow, rollbackWorkflow, setWorkflowState, unpublishWorkflow, updateDraft, versionGraph } from './store'
 
-const PREFIXES = ['/api/crank/digests', '/api/crank/authoring', '/api/crank/regulated-operations', '/api/crank/tables', '/api/crank/subflows', '/api/crank/grants', '/api/crank/agent-tasks', '/api/crank/skills', '/api/crank/usage', '/api/crank/historical', '/api/crank/workflows', '/api/crank/workflow-runs', '/api/crank/connections', '/api/crank/oauth', '/api/crank/hooks', '/api/crank/holds', '/api/crank/queues', '/api/crank/catalog', '/api/crank/coverage', '/api/crank/settings', '/api/crank/audit', '/api/crank/notices', '/api/crank/reports']
+const PREFIXES = ['/api/crank/digests', '/api/crank/authoring', '/api/crank/regulated-operations', '/api/crank/tables', '/api/crank/intake-forms', '/api/crank/subflows', '/api/crank/grants', '/api/crank/agent-tasks', '/api/crank/skills', '/api/crank/usage', '/api/crank/historical', '/api/crank/workflows', '/api/crank/workflow-runs', '/api/crank/connections', '/api/crank/oauth', '/api/crank/hooks', '/api/crank/holds', '/api/crank/queues', '/api/crank/catalog', '/api/crank/coverage', '/api/crank/settings', '/api/crank/audit', '/api/crank/notices', '/api/crank/reports']
 const match = (path: string, pattern: RegExp) => pattern.exec(path)?.slice(1).map(value => value === undefined ? '' : decodeURIComponent(value)) ?? null
 
 async function testConnection(env: CrankEnv, actor: Actor, connectionId: string, input: Record<string, unknown>) {
@@ -116,6 +117,10 @@ export async function workflowApi(request: Request, env: CrankEnv): Promise<Resp
     if (path === '/api/crank/tables' || path.startsWith('/api/crank/tables/')) {
       if (request.method !== 'GET') requireWriteOrigin(request, env, actor)
       return await tableApi(request, env, actor)
+    }
+    if (path === '/api/crank/intake-forms' || path.startsWith('/api/crank/intake-forms/')) {
+      if (request.method !== 'GET') requireWriteOrigin(request, env, actor)
+      return await intakeFormApi(request, env, actor)
     }
     if (path === '/api/crank/subflows' || path.startsWith('/api/crank/subflows/')) {
       if (request.method !== 'GET') requireWriteOrigin(request, env, actor)
@@ -206,11 +211,13 @@ export async function workflowApi(request: Request, env: CrankEnv): Promise<Resp
     if (path === '/api/crank/reports/obligations') return json(await createObligation(env, actor, input), 201)
     if ((m = match(path, /^\/api\/crank\/reports\/obligations\/([^/]+)\/verify$/))) return json(await verifyObligation(env, actor, m[0], input))
     if ((m = match(path, /^\/api\/crank\/workflows\/([^/]+)\/trigger\/fields$/))) return json(await saveWatchedFields(env, actor, m[0], input))
-    if ((m = match(path, /^\/api\/crank\/workflows\/([^/]+)\/samples(?:\/(listen|select|delete|fields))?$/))) {
+    if ((m = match(path, /^\/api\/crank\/workflows\/([^/]+)\/samples(?:\/(listen|select|delete|fields|refresh-feed))?$/))) {
       if (m[1] === 'listen') return json(await listenForSample(env, actor, m[0]), 201)
+      if (m[1] === 'refresh-feed') return json(await refreshFeedSamples(env, actor, m[0]))
       return json(m[1] ? await sampleAction(env, actor, m[0], m[1], input) : await saveSample(env, actor, m[0], input), m[1] ? 200 : 201)
     }
     if (path === '/api/crank/workflows') return json(await createWorkflow(env, actor, input, request.headers.get('Idempotency-Key')), 201)
+    if ((m = match(path, /^\/api\/crank\/workflows\/([^/]+)\/side-by-side$/))) return json(await sideBySideReplay(env, actor, m[0], input))
     if ((m = match(path, /^\/api\/crank\/workflows\/([^/]+)\/(draft|validate|publish|rollback|unpublish|pause|resume|duplicate|run|test|preview|hooks)$/))) {
       const [workflowId, action] = m
       if (action === 'draft') return json(await updateDraft(env, actor, workflowId, input, request.headers.get('Idempotency-Key')))

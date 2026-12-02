@@ -2,6 +2,7 @@ import { retire } from './retired-refs.ts'
 import type { AgentEvent, EventActor, Principal, Runtime, ToolDefinition } from './types.ts'
 import { templateMatches } from './registry.ts'
 import { businessRole, matchingRefs } from './people.ts'
+import { ToolRefusal } from './errors.ts'
 
 export async function appendEvents(rt: Runtime, drafts: Array<{ type: string; uri: string; actor: EventActor; data?: Record<string, unknown> }>, decisionId?: string) {
   const events: AgentEvent[] = drafts.map(event => ({ ...event.data, id: crypto.randomUUID(), type: event.type, uri: event.uri, actor: event.actor, at: new Date(rt.now()).toISOString() }))
@@ -12,8 +13,10 @@ export async function appendEvents(rt: Runtime, drafts: Array<{ type: string; ur
   })))
   for (const [index, event] of events.entries()) if (rows[index]?.meta.changes) await rt.options.onEvent?.(event)
 }
-export async function eventVisible(rt: Runtime, principal: Principal, event: AgentEvent): Promise<boolean> {
+export async function eventVisible(rt: Runtime, principal: Principal, event: AgentEvent, visibility?: ReadonlyMap<string, boolean>): Promise<boolean> {
   if (event.tombstone) return false
+  const native = (visibility ?? await rt.options.eventVisibility?.([event], principal))?.get(event.id)
+  if (native !== undefined) return native
   const { person } = principal
   const resource = rt.options.resources?.find(resource => templateMatches(resource.uriTemplate, event.uri))
   if (resource) {
@@ -37,17 +40,19 @@ export async function eventVisible(rt: Runtime, principal: Principal, event: Age
 }
 export async function listEvents(rt: Runtime, principal: Principal, after: string | undefined, limit: number) {
   const position = after ? await rt.options.db.prepare('SELECT sequence FROM agent_door_events WHERE id=?').bind(after).first<{ sequence: number }>() : null
-  if (after && !position) return { events: [], cursor: after }
+  if (after && !position) throw new ToolRefusal('cursor_unavailable')
   const events: AgentEvent[] = []
   let sequence = position?.sequence ?? 0, cursor = after ?? null
   // Scan bounded pages, advancing over invisible records without exposing them.
   while (events.length < limit) {
     const rows = (await rt.options.db.prepare('SELECT sequence,id,event FROM agent_door_events WHERE sequence>? ORDER BY sequence LIMIT 200').bind(sequence).all<{ sequence: number; id: string; event: string }>()).results
     if (!rows.length) break
-    for (const row of rows) {
+    const page: AgentEvent[] = rows.map(row => JSON.parse(row.event))
+    const visibility = await rt.options.eventVisibility?.(page, principal)
+    for (const [index, row] of rows.entries()) {
       sequence = row.sequence
-      const event: AgentEvent = JSON.parse(row.event)
-      if (await eventVisible(rt, principal, event)) { events.push(event); cursor = row.id }
+      const event = page[index]
+      if (await eventVisible(rt, principal, event, visibility)) { events.push(event); cursor = row.id }
       if (events.length === limit) break
     }
     if (rows.length < 200) break
@@ -55,7 +60,7 @@ export async function listEvents(rt: Runtime, principal: Principal, after: strin
   return { events, cursor }
 }
 export const eventsTool = (rt: Runtime): ToolDefinition => ({
-  name: `${rt.options.seed}.events.list`, title: 'List events', description: 'Read retained changes visible to the sponsoring person.', scope: 'events:read', readOnly: true,
+  name: `${rt.options.seed}.events.list`, title: 'List events', description: 'Read retained changes visible to the sponsoring person.', scope: 'events:read', readOnly: true, untrusted: true,
   inputSchema: { type: 'object', properties: { after: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false },
   outputSchema: { type: 'object', properties: { events: { type: 'array', items: { type: 'object' } }, cursor: { type: ['string', 'null'] } }, required: ['events', 'cursor'], additionalProperties: false },
   classes: ['standard'], clauses: ['BASE-AGENT-010'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],

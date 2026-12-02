@@ -76,6 +76,9 @@ export async function admitTeamRequest(request: Request, env: CrankEnv, actor: A
   if (!path.startsWith('/api/')) return
   if(path.startsWith('/api/crank/audit') && !read)return
   if (path === '/api/crank/state') return
+  // The intake door admits only a live, individually named workspace session.
+  if ((read || request.method === 'POST') && /^\/api\/crank\/intake-forms\/[a-z0-9-]+\/submit$/.test(path)) return
+  if (/^\/api\/crank\/inbox\/data-requests\/[^/]+$/.test(path)) return
   if(read && (path==='/api/crank/inbox'||path==='/api/crank/followups'||path.startsWith('/api/crank/followups/'))) return
   if (read && ['/api/crank/workflows','/api/crank/workflow-runs','/api/crank/connections','/api/crank/catalog'].includes(path)) return
   let reviewGrantId: string | undefined
@@ -92,7 +95,7 @@ export async function admitTeamRequest(request: Request, env: CrankEnv, actor: A
   if (wf) {
     workflowId=decodeURIComponent(wf[1]); const door=wf[2] ?? ''
     if (read && door === 'samples') action='read'
-    if (!read && /^samples(?:\/(?:select|delete|fields))?$/.test(door)) action='prepare'
+    if (!read && /^samples(?:\/(?:select|delete|fields|refresh-feed))?$/.test(door)) action='prepare'
     if (read && (!door || /^(drafts\/[^/]+|compare|versions\/\d+|today|trigger)$/.test(door))) action='read'
     if (!read && ['draft','validate','preview'].includes(door)) action='prepare'
     if (!read && door==='test') action='test'

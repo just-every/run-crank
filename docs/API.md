@@ -64,20 +64,46 @@ URLs, admits schedules and runs queued work, so restarts resume from durable sta
 A graph's `settings` set its `timezone`, `burst_threshold` (1 to 10,000, default
 100) and `waiting_runs` policy: `continue`, `cancel_on_pause` or `cancel_on_new_version`.
 
+Set an approval deadline in the editor or declare
+`"timeout": {"amount": 2, "unit": "business_days"}` on an approval step. Crank
+keeps the local time of day when it skips weekends and holidays. The step
+inherits the workflow or workspace time zone unless it sets `timezone`. Set
+`calendar` to `"us_federal"` (the default), `"weekends"` or a custom object
+with `holidays` as YYYY-MM-DD dates, `weekend` as day numbers (0 is Sunday)
+and optional `federal: true`.
+
+Expiry stops the run by default. To route expiry, set `timeout_branch` to a
+named branch in the immediately following Paths step. On expiry Crank takes
+only that branch and ends the run when it finishes. The run detail records
+the deadline and timeout outcome. A decision submitted on or after the
+deadline returns HTTP 409.
+
+A manual trigger can declare `input_choices` with up to 12 required fields.
+Each field has a `label` and `options` with 1 to 30 unique `{value,label}`
+entries. Field names are lowercase letters, digits or underscores, start with
+a letter and have at most 40 characters. Option values are lowercase slugs of
+up to 60 characters with letters, digits, hyphens or underscores, starting with
+a letter or digit. Labels must be nonblank and have at most 80 characters. `POST /workflows/:id/run`
+checks the published choices and returns 422 for missing or unknown values.
+Callers may include `version_id` from the workflow's `published_version_id` to
+require that exact version. A stale version returns 409.
+See [Adapt Crank](ADAPTING.md#add-a-category-to-manual-runs) for the form,
+run columns, search and restore behavior.
+
 | Method and path | Role | Meaning |
 | --- | --- | --- |
 | GET/POST `/workflows` | Person or agent / owner, admin, agent | List (`q`, `folder`) or create a draft `{name,graph,description?,folder?}` |
 | GET `/workflows/:id` | Person or agent | Draft, versions with their recorded authority, webhook URLs (no secrets) |
 | POST `/workflows/:id/draft`, `/validate`, `/duplicate` | Owner, admin, agent | Edit or check a draft; validation names the step |
 | POST `/workflows/:id/publish`, `/pause`, `/resume` | Native/dev owner | Publish a new immutable version; pausing holds new events |
-| POST `/workflows/:id/run` | Owner, admin, agent | On-demand run `{input}` of the published version |
+| POST `/workflows/:id/run` | Owner or scoped admin/operator session | On-demand run `{input,business_key?,version_id?}` of the published version |
 | GET `/workflow-runs/:id/replay` | Native/dev owner | Digest-bound failed-step preview, retained input and prior effects; `linked_repair` mode for succeeded continue-on-error items |
 | POST `/workflow-runs/:id/replay` | Native/dev owner | Selected `paths` (1–100), preview `digest`, optional input `corrections` keyed by path; returns resumed run or linked repair |
 | GET `/workflows/:id/compare` | Signed-in reader | Exact graphs and JSON Pointer changes; `from`/`to` select `published`, `draft`, or a retained version number |
 | GET `/workflows/:id/drafts/:draftId` | Signed-in reader | Immutable saved draft graph, metadata, author, time and base publication |
 | POST `/workflows/:id/test` | Native/dev owner or scoped admin/builder | Freeze draft and sample as a test run; explicitly map every connection with `bindings`; production writes wait for exact live confirmation |
 | POST `/connections/:id/purpose` | Native/dev owner | Audited owner declaration of `purpose: test` or `production`; not provider verification |
-| POST `/workflows/:id/preview` | Owner, admin, agent | Run filters, paths and transforms on a manual sample; no effects |
+| POST `/workflows/:id/preview` | Owner, admin, agent | Evaluate filters, paths, transforms and payment reconciliation on a manual sample |
 | POST `/workflows/:id/hooks` | Native/dev owner | New secret webhook URL, shown once; `{rotate:HOOK_ID,overlap_minutes}` rotates |
 | GET `/workflows/:id/trigger` | Person or agent | Poll state and log, schedule plan (`from`, `count`) and occurrences |
 | GET `/workflow-runs` | Person or agent | Search `workflow,status,business_key,q,from,to,error`; page with `before=next` |
@@ -103,6 +129,74 @@ for callback waits, and `/hooks/slack/CONNECTION_ID` for signed Slack events.
 URL polling commits a successful watermark only after a complete page set. Cursor and Link-header sources must stop advertising a next page; page-number sources must return an empty terminal page, included in `pagination.max_pages` (1 to 10). Page numbers begin at `pagination.start` (default 1). Repeated pages, invalid cursors, exhausted page bounds and provider failures admit no items from that attempt, retain the previous successful watermark and produce a visible poll error with an owner notice. Narrow the query or increase the bound before retrying an oversized source. Overlapping source IDs are admitted once. These URL-source guarantees do not supply native email or CRM polling or renewable subscriptions.
 
 Signed Slack events commit their source identity together with a queued run or held item. A failed transaction leaves no deduplication claim, so the provider can retry after an outage. Concurrent deliveries and older distinct source events retain one run per event identity; new receipts bind the source identity to canonical contents and refuse conflicting retries. Pre-upgrade event identities remain duplicate fences without claiming a historical contents comparison. Admission rechecks the published version, both managed connections and the signing credential revision. Paused events remain held with their source times. Existing run history and inactive archive rules apply.
+
+### Month-end reconciliation preview
+
+Use `reconcile.payments` to compare payment and invoice records for one company
+and one closing period. Export the records from your source apps and map the
+same business identifier on both sides. Supply amounts in USD as decimal text
+with up to two fractional digits, for example `"480.00"`. If the source gives
+integer cents, convert them to decimal text before supplying the records. Keys
+match exactly, including case and whitespace. The step accepts up to 5,000
+combined records and 512 KiB of mapped input. Manual run and preview requests
+have a 256 KiB JSON body limit, and browser forms have a 512 KiB encoded limit.
+
+In Crank, create a manual workflow. Open **Add step** and choose **Reconcile
+payments and invoices**. Before publishing a workflow for live financial
+records, set its data class to **Financial** on the **Data** screen and record
+the financial-data attestation so run payloads are sealed. Save all four
+per-run cost estimates using **Save owner estimate**, then publish.
+Open **Run now** and paste the contents of the
+`input` object from the sample below into **Run input**.
+
+To configure the same step through the API, create a workflow with
+`POST /api/crank/workflows` using this body.
+
+```json
+{
+  "name": "Month-end close preview",
+  "graph": {
+    "trigger": { "type": "manual" },
+    "steps": [{
+      "id": "review",
+      "type": "reconcile.payments",
+      "input": {
+        "payments": "{{trigger.input.payments}}",
+        "invoices": "{{trigger.input.invoices}}"
+      }
+    }]
+  }
+}
+```
+
+Save the [owner cost estimate](#owner-usage-and-budgets-ops-002) through
+`POST /api/crank/workflows/:id/estimate`, publish through
+`POST /api/crank/workflows/:id/publish`, then POST this sample
+to `/api/crank/workflows/:id/run`. To preview the draft, POST the sample as
+`{ "sample": { "input": … } }` to `/api/crank/workflows/:id/preview`.
+
+```json
+{
+  "input": {
+    "payments": [
+      { "business_key": "SALE-1042", "amount_usd": "480.00" },
+      { "business_key": "SALE-1043", "amount_usd": "86.00" }
+    ],
+    "invoices": [
+      { "business_key": "SALE-1042", "amount_usd": "480.00" }
+    ]
+  }
+}
+```
+
+Open `/app/workflow-runs/:runId` to review the totals and exceptions. The two
+source totals include every supplied row. The matched total counts each exact
+one-to-one pair once. Duplicate keys on either side are ambiguous, and the
+exception lists every candidate with its one-based source row and amount. A
+unique pair with different amounts shows the signed payment-minus-invoice
+difference. The report displays keys in quotes so leading and trailing spaces
+are visible. The API returns cent values as decimal strings to preserve precision.
+The step uses no connections and sends no outbound requests.
 
 ## Historical runs (TRIG-002)
 
@@ -385,6 +479,56 @@ can also report `ok:false` and an engine `category`. Never infer success from
 an unavailable response: inspect retained progress before repeating a write.
 Archive, import and authentication doors keep their existing URLs.
 
+### Signed run-completion webhooks
+
+Open **Completion webhooks** in the workflow editor, or use the versioned
+routes below. Each route requires a native owner session. Use the installation's
+exact Origin for POSTs. Paths are relative to
+`/api/crank/v1/workflows/:workflowId/completion-webhooks`.
+
+| Method and path | Behavior |
+| --- | --- |
+| GET the collection | List subscriptions. Use the returned `next` as `after` for the next page. |
+| POST the collection | Approve the exact receiver with `{"endpoint":"https://receiver.example/events","approved":true}`. Returns 201 with the subscription and its one-time `signing_secret`. |
+| GET `/:subscriptionId` | Read subscription metadata. |
+| POST `/:subscriptionId/rotate` | Send `{}` to replace the signing secret. The response shows the new secret once and increments `secret_version`. |
+| POST `/:subscriptionId/revoke` | Send `{}` to revoke approval, remove the signing secret and cancel queued deliveries. In-flight requests can complete. |
+| GET `/:subscriptionId/attempts` | Read attempt number, key version, timing, safe result, HTTP status, current delivery state and any retry time. Use `next` as `before` for older attempts. |
+
+Receivers must use public HTTPS on the standard port. Credentials, queries,
+fragments and redirects are refused. Receiver approval covers the exact URL.
+Crank validates URL and address literals with its Worker egress policy and
+relies on the hosting network for DNS and connection-time controls (SEC-002).
+Create a fresh subscription to change the URL. Creation starts with the next
+terminal transition. Draft tests and earlier events do not send. The terminal
+statuses are `succeeded`, `failed`, `cancelled`, `rejected`,
+`stopped_by_filter` and `stopped_by_search`. A resumed run can produce another
+terminal transition with a different event ID.
+
+The receiver gets a JSON POST with `event_id`, `type` (`run.completed`),
+`occurred_at` (ISO UTC), `workflow_id`, `run_id` and `status`. Validate the
+`Webhook-Tenant` (workflow ID), `Webhook-Destination` (subscription ID),
+`Webhook-Event` (`run.completed`) and `Webhook-Timestamp` (Unix seconds).
+Read the body as original UTF-8 bytes. Recompute the hex HMAC-SHA256 using the
+literal signing secret as a UTF-8 key and the UTF-8 serialization of
+`JSON.stringify(["integrations.webhook.v1", tenant, destination, event, id, timestamp, rawBody])`.
+Here `id` is `Webhook-Id` and `timestamp` is the original header string.
+Use a constant-time comparison against the hex value after `v1=` in
+`Webhook-Signature`. Allow at most five minutes of clock skew. Deduplicate
+successfully processed events by event ID within the subscription and safely
+acknowledge repeats.
+
+The per-minute scheduler accepts a small 2xx response, including an empty 204.
+HTTP 408, 429, 5xx and unconfirmed requests retry after 1, 5, 15 and 60 minutes,
+for at most five attempts. Other HTTP responses end delivery. A retry retains
+the same body and event ID and signs with the current key. An attempt claimed
+before rotation may still use the old key. Crank stores safe attempt metadata
+through the workflow run's local history retention or erasure. Archives retain
+delivery states and attempt metadata as a snapshot. Receiver URLs, signing secrets
+and delivery leases stay on the originating installation. A restored subscription
+has `endpoint: null` and its history is read-only. Approve a new subscription for
+future events after adopting the workflow.
+
 The dependency-free [JavaScript SDK](../sdk/README.md) supports native session
 cookies (Node), same-origin browser sessions, preparation bearer credentials
 and separate execution bearer credentials. It creates, saves, reads, validates
@@ -551,9 +695,19 @@ See [the Linux executor](../executors/linux/README.md) for installation and the
 public task protocol. Code source belongs to the immutable published graph;
 execution inputs and outputs use the run's existing sealing, retention and erasure.
 
-This slice supports standard libraries and exact installed `runtime_version`
-declarations. Nonempty dependencies and egress declarations are refused before
-publication. Wall time is in milliseconds (100–60000); memory is MiB of virtual
+Code jobs support standard libraries and exact installed `runtime_version`
+declarations. Python steps can also declare
+`"dependencies": {"example-dist": "1.2.3"}` on the step. Use up to 16 distribution
+names with literal versions in normalized PEP 440 form. Ranges, wildcards, URLs,
+template expressions, duplicate normalized distribution names and nonempty
+dependencies on JavaScript or TypeScript steps are rejected during authoring.
+The pins are frozen at publication and shown in the step inspector. The Linux
+service mounts the requested versions from its owner-provisioned offline bundle.
+A missing, unreadable, incomplete or mismatched installation fails the task
+with `dependency_unavailable` before executing the source. Cron reads back that
+task under the same ID after restart.
+
+Wall time is in milliseconds (100–60000); memory is MiB of virtual
 address space **per process** (Python 64–2048; JavaScript/TypeScript 512–2048),
 not an aggregate RSS quota. This meaning is unchanged for existing declarations.
 Optional `aggregate_memory_mb` (integer 32–2048 MiB) adds a separate whole-task
@@ -570,8 +724,8 @@ cancellation and crash recovery kill remaining descendants and remove the task
 cgroup; restart returns the retained outcome without launching another task.
 The operator must provide the delegated cgroup described in the Linux executor
 README. Omitting the new field retains the previous per-process-only behavior.
-Network-enabled jobs, versioned third-party dependencies and heavier browser and
-ETL executors remain unfinished clause obligations.
+Network-enabled jobs and heavier browser and ETL executors remain unfinished
+clause obligations.
 
 An optional `output_schema` declares the returned JSON value, independently of the
 task envelope. It supports exactly one `type`: `object`, `array`, `string`,
@@ -610,7 +764,10 @@ contact the source executor. Local run erasure deletes these references. The sep
 owner-hosted executor retains output and value-free task identity after deleting its
 source/input workspace; its independent output retention is the owner's responsibility.
 Crank's Data inventory discloses the executor recipient and source/input field
-categories. This slice inherits HTTP-002's unresolved private-DNS transport boundary;
+categories, including dependency names and versions as a field category.
+Archives retain the declarations with their graphs. The receiving owner provisions
+packages separately and explicitly adopts the workflow before using them.
+This slice inherits HTTP-002's unresolved private-DNS transport boundary;
 it does not claim an enforcing Base egress service or hosted deployment qualification.
 
 ### Reviewed custom connectors and private gateways
@@ -715,6 +872,42 @@ These rules implement ct's 21 October gateway ruling. SQL Server and other real-
 Enterprise GET proposals use the same `POST /api/crank/custom-connectors/propose` door with the reviewed recipe request documented in `docs/enterprise-connectors.md`. SFTP/S3 gateway manifests and their source-bound cursor protocol are documented in `gateways/node/README.md`. Connector re-review rotates consent generation: existing published snapshots and sandbox receipts cannot confer authority on the new review.
 
 
+### Send Email (EXEC-007)
+
+An `email.send` step sends through the owner-configured installation relay
+using an installation sender. Example for a manual or webhook workflow:
+
+```json
+{
+  "id": "send_receipt",
+  "type": "email.send",
+  "input": {
+    "recipients": "{{trigger.input.recipients}}",
+    "subject": "Receipt {{trigger.input.reference}}",
+    "text": "{{trigger.input.message}}"
+  },
+  "cap": { "max_recipients": 2 }
+}
+```
+
+The recipients input is an array of 1 to 100 bare ASCII email addresses. For
+webhooks, use the relevant payload path, such as `trigger.body.recipients`.
+The subject is limited to 200 characters and the plain-text body to 65,536
+characters. If the workspace has a `mail` recipient cap, the stricter of that
+cap and the optional step cap applies. Counts include duplicates. Approval is
+digest-bound to the frozen input and effective cap and uses the existing
+workflow-run decision route. A draft live test also binds the approval to the
+sender and relay origin. Sandbox workflows have no SMTP relay.
+
+Run history records SMTP acceptance with `status: "accepted"`, `smtp_code`,
+`message_id` and `recipient_count`. A refusal records the SMTP reply code.
+SMTP acceptance means the relay took responsibility for the message. A missing
+reply after DATA is uncertain and remains ineligible for replay. Check the
+receiver with the recorded Message-ID. Each dispatch makes one bounded SMTP
+attempt. Relay bindings and credentials stay installation-local. A live test's
+review history retains the sender and credential-free relay origin.
+See [the relay setup](../RUN-LOCALLY.md#send-email-workflow-steps).
+
 ### Run failure and approval notices (EXEC-003)
 
 The native owner explicitly authorizes each workflow's Slack destination with
@@ -776,16 +969,30 @@ Available field types are `text` (trimmed, 2,000 characters), `number` (finite J
 number), `usd` (decimal string, at most two fractional digits, canonical cents),
 `date` (actual YYYY-MM-DD), `choice` (distinct `choices`) and `checkbox` (boolean).
 There are at most 30 fields. Unknown fields, extra USD precision and invalid dates
-are refused. File fields and non-owner assignments are not implemented.
+are refused. This form supports the six field types listed above and assignment
+to one named workspace member.
 
-The existing owner decision form says **Submit answers**. The same owner-only
-`POST /workflow-runs/:id/approve` with `{path,digest,edits}` validates and records
-one answer; output is `{answered,timed_out,answers,answered_by,answered_at}`.
-`steps.ask.answers.po` maps into later steps. Late/resolved duplicate answers are
-ignored with an audit. Native contacts can use the existing explicit follow-up
-calendar/cadence/escalation door; receiving a contact grants no read or answer
-right. Native owner-only answering is a conservative default pending ct approval,
-not completion of the role/external-assignee requirement.
+When a published production run waits for data, the owner can choose an active
+workspace member under **Assign data request to** on the run page. Choose
+**Owner only** to remove the assignment. The API is
+`POST /api/crank/followups/collect-assignment` with `{run_id,path,assignee_id}`.
+Set `assignee_id` to `null` to remove it. The owner can still submit answers or
+cancel from the run page.
+
+The assigned member sees the request in **Inbox**. `GET /api/crank/inbox` returns
+its `data_request` item. `GET /api/crank/inbox/data-requests/:id` returns the typed
+fields, proposed values and digest for that request. Submit `{digest,edits}` to
+the same path. Membership and the assignment are checked again when the answer
+is recorded. The member's access covers the question. A reassignment or
+deactivation retires the old link. Assignment history records the owner and
+recipient. Archives preserve that history and exclude live assignment authority.
+
+Owners can use `POST /api/crank/workflow-runs/:id/approve` with
+`{path,digest,edits}`. Either form validates and records one answer with output
+`{answered,timed_out,answers,answered_by,answered_at}`. Later steps can map fields
+such as `steps.ask.answers.po`. Resolved duplicates are audited and ignored.
+Working calendars, reminders and escalation use the existing follow-up door and
+its contact authority.
 
 Optional `timeout:{amount,unit}`, `calendar`, `timezone` and `on_timeout:"continue"`
 produce `{answered:false,timed_out:true,answers:null}` for a published timeout
@@ -860,7 +1067,7 @@ remain unproved and require Google OAuth and a QuickBooks Online sandbox.
 
 ### Operational workflow tables (partial WORK-007)
 
-Native owner session and same-origin mutation protection are required. These tables hold non-sensitive operational safe integers or lists of up to 1000 safe integers, with at most 100 keyed records per table. General records, customer/financial/health data, strings/objects, intake forms and record-trigger events are not implemented. Data remains until explicit owner erasure.
+Native owner session and same-origin mutation protection are required. These tables hold non-sensitive operational safe integers or lists of up to 1000 safe integers, with at most 100 keyed records per table. The operational state API accepts integers and integer lists. Data remains until explicit owner erasure.
 
 - `POST /api/crank/tables` with `name` and `confirm: "OPERATIONAL_NUMBERS_ONLY"`; `GET /api/crank/tables` lists tables; `GET /api/crank/tables/:id` returns records and a review digest.
 - `POST /api/crank/tables/:id/records` takes a fresh UUIDv4 `operation_id` retained for retries, a lower-case identifier `key`, and `operation`: `upsert` (`value`), `find_or_create` (`value`), `increment` or `decrement` (`by`, default 1), `append` (`value`), `pop_first` or `pop_last`. A matching retry returns the original receipt; changed reuse is refused. Counters return the new number; pops return the removed number or `list empty`. Find-or-create returns `created` or `found` and the exact record snapshot; finding never overwrites the existing value or advances its revision.
@@ -869,6 +1076,15 @@ Native owner session and same-origin mutation protection are required. These tab
 - On a paused table, `POST /records/:key/erase` with `confirm: "ERASE"` removes its state and receipts through the erasure journal. Opaque operation/key tombstones remain to prevent recreation and replay. Existing calling-run histories have their separate run erasure controls.
 
 Operational state erasure retains append-only actor/time/opaque record and operation references, with no state values; existing operator erasure governs actor attribution.
+
+### Named-member intake forms (partial WORK-007)
+
+In a workflow’s Trigger settings, add intake fields and map their answers from Named source field. Publish the workflow, then use **Intake forms** to publish a form for that exact version, choose the members who can submit, and copy the submission link. This intake path is for non-sensitive requests.
+
+- Declare the workflow trigger as `{"type":"intake_form","fields":[{"name":"quantity","label":"Quantity","type":"number","required":true}]}`. Declare 1 to 20 distinct field names and use `text`, `number` or `boolean`. The workflow sees answers at `trigger.input.<name>`; omitted optional answers are `null`.
+- A native owner uses `POST /api/crank/intake-forms` with `name`, `workflow_id`, the reviewed `version_id`, 1 to 50 active `member_ids`, and `confirm: "PUBLISH_NON_SENSITIVE"`. `POST /:id/pause` clears receiving access. `POST /:id/publish` uses the same confirmation, version and a freshly chosen audience for that form.
+- A named, signed-in member uses `GET /api/crank/intake-forms/:id/submit` for the published field schema, then posts `version_id`, `business_key` and a `fields` object to the same door. The first valid submission returns 201. Repeating a trimmed, case-sensitive business key returns 200 without changing the stored values. The browser page is at `/app/intake-forms/:id/submit`. Cookie writes require the exact installation origin.
+- The owner can list submissions at `GET /:id/records`, filter by exact `business_key`, and read one at `GET /:id/records/:run_id`. Values follow the workflow’s retention policy and are included in the standard workspace archive. Pause the workflow and finish or cancel the run before using `POST /:id/records/:run_id/erase` with `confirm: "ERASE"`. Erasure removes the record with its run history and permanently fences that key. Restore keeps records available to the owner and leaves forms inactive until the owner publishes the workflow and reviews the form’s receiving access again.
 
 ### Native financial effect recovery
 

@@ -65,9 +65,14 @@ export async function driftFixture() {
       const run = await startRun(h, workflow, { key: 'synthetic-crank-' + i });
       assert.equal(run.status, 'paused'); held.push(run);
     }
-    const incident = (await h.get('drift')).incidents.find(row => row.kind === 'schema');
+    const drift = await h.get('drift?workflow_id=' + workflow.id);
+    const incident = drift.incidents.find(row => row.kind === 'schema');
     assert.ok(incident);
-    const proposal = await h.post('drift', { incident_id: incident.id, source_after: 'amount_total' }, h.owner, 201);
+    const mapping = drift.proposals.filter(row => row.kind === 'mapping');
+    assert.equal(mapping.length, 1);
+    assert.equal(mapping[0].incident_id, incident.id);
+    assert.equal(mapping[0].drafted_from_changelog, true);
+    const proposal = await h.get('drift/' + mapping[0].id);
     const bindings = { [production.http.id]: sandbox.http.id, [production.qbo.id]: sandbox.qbo.id };
     return { h, fake, counts, workflow, held, incident, permissionIncident, proposal, bindings, production, sandbox,
       deny(value) { denied = value; }, rename(value) { renamed = value; } };

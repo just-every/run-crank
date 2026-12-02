@@ -4,7 +4,11 @@ import narrowingJourney from './narrowing-journey.mjs';
 import attribution from './attribution-journey.mjs';
 import namedApprovalsJourney from './named-approvals-journey.mjs';
 import {readFile} from 'node:fs/promises';
+import {webcrypto} from 'node:crypto';
 import {checkClasses} from '../../src/modules/agent-door/conformance/journey.mjs';
+import {accessToken, autonomousPolicy, policyEnvelope, signJws} from '../../src/modules/agent-door/conformance/crypto.mjs';
+import {doorImport} from '../kit.mjs';
+import {graphExport} from '../n8n-graph-fixture.mjs';
 import promptsJourney, {promptGuards} from './prompts-journey.mjs';
 
 export async function afterStep(context) {
@@ -19,6 +23,7 @@ const output = answer => { assert.equal(answer.status, 200); assert.ok(!answer.r
 export default async function journey({request, origin, cookie, tool}) {
  await recoveryJourney();
  await documentationJourney({request, origin, cookie});
+ await eventFeedJourney({request, origin, cookie});
  await promptGuards({request, origin, cookie});
  await namedApprovalsJourney();
  const person = async (path, body) => {
@@ -67,6 +72,73 @@ export default async function journey({request, origin, cookie, tool}) {
  await narrowingJourney({request,origin,cookie});
 }
 
+export async function eventFeedJourney({request, origin, cookie, restart}) {
+ const api = async (path, body, status, headers = {}) => {
+  const response = await request(origin + '/api/crank/' + path, {
+   method: 'POST', headers: {cookie, origin, 'content-type': 'application/json', ...headers}, body: JSON.stringify(body),
+  });
+  assert.equal(response.status, status, path);
+  return response.json();
+ };
+ const credential = await api('tokens', {label: 'Workflow change feed', scope: 'agent'}, 201);
+ const feed = async (args, path = '/mcp') => {
+  const response = await request(origin + path, {
+   method: 'POST',
+   headers: {authorization: 'Bearer ' + credential.token, 'content-type': 'application/json', 'mcp-protocol-version': '2025-11-25'},
+   body: JSON.stringify({jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: {name: 'crank.events.list', arguments: args}}),
+  });
+  const body = await response.json();
+  return {status: response.status, body, result: body.result};
+ };
+ const graph = {trigger: {type: 'manual'}, steps: [{id: 'shape', type: 'map', input: {value: 'synthetic event output'}}]};
+ const workflow = await api('workflows', {name: 'Workflow change feed fixture', graph}, 201);
+ const path = 'workflows/' + workflow.id;
+ await api(path + '/estimate', {cost: {components: ['orchestration', 'connectors', 'models', 'executors'].map(kind =>
+  ({kind, usd_per_run: '0', assumption: 'The local mapping fixture makes no provider calls'}))}}, 200);
+ const first = await api(path + '/publish', {}, 201);
+ const baseline = output(await feed({limit: 200}));
+ assert.ok(baseline.events.some(event => event.type === 'workflow.published' && event.version_id === first.version.id));
+ const publishHeaders = {'Idempotency-Key': crypto.randomUUID()};
+ const published = await api(path + '/publish', {}, 201, publishHeaders);
+ assert.equal((await api(path + '/publish', {}, 201, publishHeaders)).version.id, published.version.id);
+ const run = await api(path + '/run', {input: {private: 'synthetic event input'}}, 201);
+ assert.equal(run.status, 'succeeded');
+ const args = {after: baseline.cursor, limit: 2};
+ const page = output(await feed(args));
+ const [publication, completion] = page.events;
+ assert.deepEqual(page.events.map(event => event.type), ['workflow.published', 'run.completed']);
+ assert.deepEqual(publication, {id: publication.id, uri: origin + '/api/crank/' + path, actor: publication.actor,
+  at: publication.at, type: 'workflow.published', workflow_id: workflow.id, version_id: published.version.id, version_number: published.version.number});
+ assert.deepEqual(completion, {id: completion.id, uri: origin + '/api/crank/workflow-runs/' + run.id, actor: publication.actor,
+  at: run.finished_at, type: 'run.completed', workflow_id: workflow.id, version_id: published.version.id, run_id: run.id, status: run.status});
+ for (const event of page.events) {
+  assert.match(event.id, /^[0-9a-f-]{36}$/);
+  assert.equal(event.actor.kind, 'person');
+  assert.equal(typeof event.actor.person.id, 'string');
+  assert.equal(typeof event.actor.person.name, 'string');
+  assert.ok(Number.isFinite(Date.parse(event.at)));
+ }
+ assert.notEqual(publication.id, completion.id);
+ assert.equal(page.cursor, completion.id);
+ await restart?.();
+ assert.deepEqual(output(await feed(args, '/api/crank/v1/mcp')), page);
+ const single = output(await feed({...args, limit: 1}));
+ assert.deepEqual(single, {events: [publication], cursor: publication.id});
+ assert.deepEqual(output(await feed({after: single.cursor})), {events: [completion], cursor: completion.id});
+ assert.deepEqual(output(await feed({after: page.cursor})), {events: [], cursor: page.cursor});
+
+ const access = 'agent-access/' + encodeURIComponent(credential.agent_access.agent_id);
+ await api(access, {scopes: ['events:read', 'workflows:read'], revision: 0}, 200);
+ assert.deepEqual(output(await feed(args)), {events: [publication], cursor: publication.id});
+ await api(access, {scopes: ['events:read'], revision: 1}, 200);
+ assert.deepEqual(output(await feed(args)), {events: [], cursor: args.after});
+ await api('tokens/' + credential.id + '/revoke', {}, 200);
+ const revoked = await feed(args);
+ assert.equal(revoked.status, 401);
+ assert.equal(revoked.result?.structuredContent, undefined);
+ return {workflow, publication, completion};
+}
+
 
 const decode = value => value.replace(/&(?:amp|lt|gt|quot|#39);/g, entity => ({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'"})[entity]);
 
@@ -100,7 +172,9 @@ export async function documentationJourney({request, origin, cookie, token}) {
   const listed=(await rpc(['tools', 'list'].join('/'))).tools;assert.deepEqual(listed.map(item=>item.name),names);
   assert.deepEqual((await rpc(['resources', 'templates', 'list'].join('/'))).resourceTemplates,doc.resourceTemplates);
   assert.deepEqual((await rpc(['prompts', 'list'].join('/'))).prompts,doc.prompts);
-  assert.deepEqual(Object.keys(discovered.capabilities),['tools','prompts']);
+  assert.deepEqual(Object.keys(discovered.capabilities),['tools','resources','prompts']);
+  const resourceText=decode(html.split('data-resource-templates')[1].split('</div>')[0]);
+  for(const template of doc.resourceTemplates) assert.ok(resourceText.includes(template.uriTemplate));
   const promptText=decode(html.split('data-prompts')[1].split('</div>')[0]);
   for(const prompt of doc.prompts)for(const value of [prompt.name,prompt.title,prompt.description])assert.ok(promptText.includes(value),'the page shows each admitted prompt');
   const refused=await rpc(['tools','call'].join('/'),{name:'crank.runs.get',arguments:{run_id:7}});
@@ -131,8 +205,164 @@ export async function documentationJourney({request, origin, cookie, token}) {
    }
   }
  }
- assert.deepEqual(doc.resourceTemplates,[]);assert.deepEqual(doc.eventTypes,[]);assert.deepEqual(doc.subscriptions,[]);
+ assert.deepEqual(doc.resourceTemplates.map(template=>template.uriTemplate).sort(),[...surface.resources].sort());
+ assert.deepEqual(doc.eventTypes,['workflow.published','run.completed','workflow.draft.saved']);assert.deepEqual(doc.subscriptions,[]);
  return {doc,html};
+}
+
+export async function resourceJourney() {
+ const {harness} = await import('../harness.mjs');
+ const {privateKey, publicKey: key} = await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+ const publicKey = await webcrypto.subtle.exportKey('jwk', key);
+ const signer = {privateKey,kid:'crank-resource-test',issuer:'https://crank-resource-test.invalid',installationId:'crank-resource-installation'};
+ const keys = {[signer.kid]:publicKey};
+ const target = 'https://resource-import.example';
+ const h = await harness(target,{bindings:origin=>({
+  RER_OWNER_CLAIM_ISSUER:signer.issuer,RER_OWNER_CLAIM_INSTALLATION_ID:signer.installationId,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),
+  RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer:signer.issuer,audience:origin,subject:signer.installationId,keys}),
+ })});
+ try {
+  const {origin} = h, surface = JSON.parse(await readFile(new URL('../../agent-surface.json',import.meta.url),'utf8'));
+  const {email} = (await h.send('/auth/operators',undefined,h.owner)).value.find(person=>person.role==='owner');
+  const member = {id:'resource-viewer',email:['crank-resource-viewer','example.test'].join('@'),name:'Crank resource viewer',role:'member',invite:1};
+  const owner = {origin,signer,surface,business:'crank-resource-company',person:{sub:'resource-owner',email},agentId:'resource-owner-agent',consent:'resource-owner-consent',seq:0,revision:0};
+  const viewer = {...owner,person:{sub:member.id,email:member.email},agentId:'resource-viewer-agent',consent:'resource-viewer-consent'};
+  const iat = Math.floor(Date.now()/1000);
+  const settings = await signJws(privateKey,signer.kid,'rer-business-settings+jwt',{v:1,iss:signer.issuer,aud:origin,sub:signer.installationId,
+   business:owner.business,email,jti:crypto.randomUUID(),iat,exp:iat+3600,rev:1,values:{display_name:'Crank resource company'},logo:null,team:[member],owner_id:owner.person.sub});
+  assert.equal((await h.send('/api/rer/business-settings',{settings})).status,200);
+  const link = h.mail.at(-1).html.match(/href="([^"]*\/auth\/confirm\?token=[^"]+)"/)[1].replaceAll('&amp;','&');
+  const signed = await h.send('/auth/confirm',{token:new URL(link,origin).searchParams.get('token')});
+  assert.equal(signed.status,303);
+  const person = (await h.send('/auth/operators',undefined,h.owner)).value.find(person=>person.displayName===member.name);
+  assert.ok(person?.id);
+  const setPolicy = async document => {
+   const envelope = await policyEnvelope(owner,document);
+   assert.equal((await h.send('/api/rer/agent-policy',{policy:envelope.policy})).status,200);
+   owner.seq=envelope.payload.seq; owner.revision=envelope.payload.revision;
+  };
+  await setPolicy(autonomousPolicy());
+  const rpc = async (context,method,params={},id=crypto.randomUUID()) => h.send('/mcp',{jsonrpc:'2.0',id,method,
+   params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}},'',{
+   authorization:'Bearer '+await accessToken(context),'mcp-protocol-version':'2026-07-28','mcp-method':method,
+   ...(params.uri || params.name ? {'mcp-name':params.uri ?? params.name} : {}),
+  });
+  const result = reply => {
+   assert.equal(reply.status,200,reply.text);
+   assert.ok(reply.value.result,reply.text);
+   assert.ok(!reply.value.result.isError,reply.text);
+   return reply.value.result;
+  };
+  const tool = async (context,name,arguments_) => result(await rpc(context,'tools/call',{name,arguments:arguments_}));
+  const links = answer => answer.content.filter(item=>item.type==='resource_link').map(item=>item.uri);
+  const read = (context,uri,id) => rpc(context,'resources/read',{uri},id);
+  const contents = (reply,uri) => {
+   const value=result(reply);
+   assert.equal(value.cacheScope,'private');
+   assert.equal(value.contents.length,1);
+   const [item]=value.contents;
+   assert.equal(item.uri,uri);
+   assert.equal(item.mimeType,'application/json');
+   assert.equal(item._meta['com.runeditrun/untrusted'],true);
+   return JSON.parse(item.text);
+  };
+  const templates = result(await rpc(owner,'resources/templates/list'));
+  assert.deepEqual(templates.resourceTemplates.map(item=>item.uriTemplate).sort(),[...surface.resources].sort());
+  assert.equal(templates.cacheScope,'private');
+
+  const graph={trigger:{type:'manual'},steps:[{id:'shape',type:'map',input:{fixture:'Private run value'}}]};
+  const created=await tool(owner,'crank.workflows.create',{name:'Resource journey draft',graph,idempotency_key:crypto.randomUUID()});
+  const draft=created.structuredContent;
+  const [workflowUri]=links(created);
+  const update={workflow_id:draft.id,draft_digest:draft.draft_digest,expected_revision:draft.revision,
+   description:'Saved through a linkable MCP write',idempotency_key:crypto.randomUUID()};
+  const updated=await tool(owner,'crank.workflows.update',update);
+  assert.deepEqual(links(updated),[workflowUri]);
+  assert.deepEqual(links(await tool(owner,'crank.workflows.update',update)),[workflowUri]);
+  assert.deepEqual(contents(await read(owner,workflowUri),workflowUri),updated.structuredContent);
+  const nativeDraft=await h.get('workflows/'+draft.id);
+  assert.equal(nativeDraft.description,update.description);
+  assert.equal(nativeDraft.draft_digest,updated.structuredContent.draft_digest);
+  assert.deepEqual(links(await tool(owner,'crank.workflows.list',{q:'Resource journey draft'})),[workflowUri]);
+  assert.deepEqual(links(await tool(owner,'crank.workflows.validate',{workflow_id:draft.id})),[workflowUri]);
+  const duplicate=await tool(owner,'crank.workflows.duplicate',{workflow_id:draft.id,idempotency_key:crypto.randomUUID()});
+  assert.deepEqual(links(duplicate),['crank://workflows/'+duplicate.structuredContent.id]);
+
+  const source=graphExport(target);
+  await doorImport(h,JSON.stringify(source));
+  const imported=await tool(owner,'crank.workflows.list',{q:source.name});
+  assert.equal(imported.structuredContent.workflows.length,1);
+  const [importedWorkflow]=imported.structuredContent.workflows;
+  assert.match(importedWorkflow.id,/^import-graph-/);
+  const [importedUri]=links(imported);
+  assert.equal(importedUri,'crank://workflows/'+importedWorkflow.id);
+  const importedResource=contents(await read(owner,importedUri),importedUri);
+  assert.equal(importedResource.id,importedWorkflow.id);
+  assert.equal(importedResource.name,source.name);
+  assert.equal(importedResource.status,'draft');
+  assert.equal(importedResource.draft_digest,(await h.get('workflows/'+importedWorkflow.id)).draft_digest);
+
+  await h.post('workflows/'+draft.id+'/publish',{},h.owner,201);
+  const businessKey='Supplier receipt 42';
+  const run=await h.post('workflows/'+draft.id+'/run',{input:{customer:'Private trigger value'},business_key:businessKey},h.owner,201);
+  const outside=await h.post('workflows/'+duplicate.structuredContent.id+'/test',{bindings:{}},h.owner,201);
+  await h.post('team/'+person.id,{role:'viewer',workflow_ids:[draft.id],connection_ids:[]});
+  const runs=await tool(owner,'crank.runs.list',{workflow:draft.id});
+  const [runUri]=links(runs);
+  assert.equal(runUri,'crank://runs/'+run.id);
+  const detail=await tool(owner,'crank.runs.get',{run_id:run.id});
+  assert.deepEqual(links(detail),[runUri]);
+  const nativeRun=await h.get('workflow-runs/'+run.id);
+  const nativeViewer=await h.get('workflow-runs/'+run.id,signed.cookie);
+  assert.equal(nativeViewer.payload,'restricted');
+  const setup=await h.mf.dispatchFetch(origin+'/setup',{method:'POST',redirect:'manual',
+   headers:{origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'});
+  assert.equal(setup.status,303);
+  await setup.body?.cancel();
+  const ownerPage=await h.send('/app/workflow-runs/'+run.id,undefined,h.owner);
+  const viewerPage=await h.send('/app/workflow-runs/'+run.id,undefined,signed.cookie);
+  assert.equal(ownerPage.status,200);
+  assert.equal(viewerPage.status,200);
+  assert.ok(ownerPage.text.includes(businessKey));
+  assert.ok(!viewerPage.text.includes(businessKey));
+  const ownerRead=await read(owner,runUri), viewerRead=await read(viewer,runUri);
+  assert.deepEqual(links(await tool(viewer,'crank.runs.list',{})),[runUri]);
+  assert.deepEqual(links(await tool(viewer,'crank.workflows.list',{})),[workflowUri]);
+  assert.equal(ownerRead.value.result._meta['com.runeditrun/decision'].classes[0].class,'sensitive');
+  assert.equal(viewerRead.value.result._meta['com.runeditrun/decision'].classes[0].class,'standard');
+  assert.ok(nativeRun.source_id);
+  assert.equal(nativeRun.business_key,businessKey);
+  assert.deepEqual(contents(ownerRead,runUri),{...detail.structuredContent,source_id:nativeRun.source_id,business_key:nativeRun.business_key});
+  assert.deepEqual(contents(viewerRead,runUri),detail.structuredContent);
+  const latest=await tool(viewer,'crank.workflows.get',{workflow_id:draft.id});
+  assert.deepEqual(links(latest),[workflowUri]);
+  assert.equal(latest.structuredContent.status,'published');
+  assert.deepEqual(contents(await read(viewer,workflowUri),workflowUri),latest.structuredContent);
+
+  for (const [uri,missing] of [[links(duplicate)[0],'crank://workflows/'],[importedUri,'crank://workflows/'],['crank://runs/'+outside.id,'crank://runs/']]) {
+   const id='resource-indistinguishability';
+   const forbidden=await read(viewer,uri,id), absent=await read(viewer,missing+crypto.randomUUID(),id);
+   assert.equal(forbidden.status,200);
+   assert.equal(forbidden.value.error?.data?.code,'resource_unavailable');
+   assert.equal(forbidden.status,absent.status);
+   assert.deepEqual(forbidden.value,absent.value);
+  }
+  for (const uri of [workflowUri,importedUri,runUri]) {
+   const foreign=await read({...owner,business:'another-company'},uri);
+   assert.equal(foreign.status,401);
+   assert.equal(foreign.value.result,undefined);
+  }
+  const blocked=autonomousPolicy();
+  blocked.rules.push({id:'private-source',class:'sensitive',do:'blocked'});
+  await setPolicy(blocked);
+  const refused=await read(owner,runUri);
+  assert.equal(refused.value.error?.data?.code,'policy_blocked');
+  assert.equal(refused.value.result,undefined);
+  assert.deepEqual(contents(await read(viewer,runUri),runUri),detail.structuredContent);
+  await h.post('team/'+person.id,{role:'viewer',workflow_ids:[],connection_ids:[]});
+  assert.equal((await read(viewer,runUri)).value.error?.data?.code,'resource_unavailable');
+  assert.equal((await read(viewer,workflowUri)).value.error?.data?.code,'resource_unavailable');
+ } finally { await h.close(); }
 }
 
 // Real MCP contention against the existing inert tools, with native fixture
@@ -277,18 +507,17 @@ export async function contentionJourney({h: existing, observe = async () => {}} 
   assert.deepEqual(await person('/api/crank/workflows'), nativeWorkflows);
   assert.deepEqual(await person('/api/crank/workflow-runs'), baselineRuns);
   assert.deepEqual(await person('/api/crank/reports/usage'), nativeUsage);
-  const witness = await person('/api/crank/workflows');
-  await h.post('tokens/' + token.id + '/revoke', {});
-  assert.equal((await call('crank.workflows.list', {}, 'synthetic-crank-revoked')).status, 401);
-  assert.deepEqual(await person('/api/crank/workflows'), witness);
   await observe({status: results.every(row => JSON.stringify(row.classes) === JSON.stringify(row.expected)) ? 'pass' : 'fail',
    results, refused: refusedRows.length, admitted: admittedCount, controls: ['success', 'invalid', 'inaccessible', 'unknown', 'classification-refused', 'revoked'],
    restart: 'identical audit and usage readback', nativeEffects: 'only admitted inert drafts', usage: 'only admitted calls'});
   for (const row of results) assert.deepEqual(row.classes, row.expected, 'Contention audit retains exact completed native classification');
   const answers = new Map([...controls, ...batches.flatMap(batch => batch.answers)].map(answer => [answer.trace, answer]));
   const points = [];
+  const surface = JSON.parse(await readFile(new URL('../../agent-surface.json', import.meta.url), 'utf8'));
   await (await import('../../src/modules/agent-door/conformance/audit.mjs')).auditPhase({
-   agentId: rows[0].agent.id, surface: JSON.parse(await readFile(new URL('../../agent-surface.json', import.meta.url), 'utf8')),
+   // This local policy fixture checks the captured contention audit. Hosted
+   // conformance exercises policy adoption and the complete shared event phase.
+   agentId: rows[0].agent.id, surface: {...surface, capabilities: surface.capabilities.filter(capability => capability !== 'events')},
    calls: rows.map(row => { const answer = answers.get(row.trace); assert.ok(answer); return {
     kind: 'tools/call', name: row.tool, decision: answer.decision, code: code(answer), result: answer.result,
     principal: {agent: row.agent, consent: row.consent, sponsor: row.sponsor.id, clientId: row.client_id},
@@ -296,6 +525,14 @@ export async function contentionJourney({h: existing, observe = async () => {}} 
    personJson: person, add: (id, ok, detail) => points.push({id, ok, detail}),
   });
   assert.deepEqual(points.filter(point => !point.ok), [], 'Shared conformance accepts completed classification only for undecided contention');
+  const drafts = batches.find(batch => batch.kind === 'inert').answers.filter(answer => !answer.result?.isError);
+  const feed = output(await call('crank.events.list', {}, 'synthetic-crank-audit-events'));
+  assert.deepEqual(feed.events.filter(event => event.type === 'workflow.draft.saved').map(event => event.workflow_id).sort(),
+   drafts.map(answer => output(answer).id).sort(), 'Only committed preparations emit draft events');
+  const witness = await person('/api/crank/workflows');
+  await h.post('tokens/' + token.id + '/revoke', {});
+  assert.equal((await call('crank.workflows.list', {}, 'synthetic-crank-revoked')).status, 401);
+  assert.deepEqual(await person('/api/crank/workflows'), witness);
 
   console.log('PROBE BASE-AGENT-006 6: concurrent metadata and inert MCP calls -> computed standard facts, decision_busy, no decision, rule, approval, claim or usage reservation; durable restart readback');
   return {refused: refusedRows.length, admitted: admittedCount};

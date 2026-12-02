@@ -1,5 +1,6 @@
 // What the Flow editor shows, read from a workflow's real graph, versions, connections and runs.
 import { branchesOf, type Graph } from '../../engine/graph'
+import { PAYMENT_RECONCILIATION } from '../../engine/steps/reconcile-payments'
 import type { Step } from '../../engine/types'
 import { canonical } from '../../model'
 
@@ -29,8 +30,8 @@ export function flatten(list: Node[]): Node[] {
 export const findNode = (graph: Graph, path: string) => flatten(nodes(graph)).find(node => node.path === path) ?? null
 
 const titleCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
-const TRIGGERS: Record<string, string> = { email: 'Inbound email', webhook: 'Webhooks', schedule: 'Schedule', feed: 'RSS, Atom and JSON Feed', url_poll: 'URL poll', app_poll: 'App records', slack_event: 'Slack', manual: 'Manual start' }
-const STEPS: Record<string, string> = { 'ai.classify':'AI classification', 'custom.request':'Custom connector', code: 'Code executor', filter: 'Filter', paths: 'Paths', transform: 'Formatter', map: 'Formatter', delay: 'Delay', wait_for_callback: 'Delay', approval: 'Approval', 'file.fetch': 'Files', respond: 'Webhooks', http: 'Webhooks' }
+const TRIGGERS: Record<string, string> = { intake_form: 'Intake form', email: 'Inbound email', webhook: 'Webhooks', schedule: 'Schedule', feed: 'RSS, Atom and JSON Feed', url_poll: 'URL poll', app_poll: 'App records', slack_event: 'Slack', manual: 'Manual start' }
+const STEPS: Record<string, string> = { 'ai.classify':'AI classification', 'ai.summarize':'Summarize', 'custom.request':'Custom connector', 'email.send':'Send Email', code: 'Code executor', filter: 'Filter', paths: 'Paths', transform: 'Formatter', map: 'Formatter', delay: 'Delay', wait_for_callback: 'Delay', approval: 'Approval', 'file.fetch': 'Files', respond: 'Webhooks', http: 'Webhooks' }
 
 /** The app or tool a card names: the connection's label for API requests, Slack for Slack steps,
  * the signing preset for a signed webhook, otherwise the built-in tool. */
@@ -42,6 +43,7 @@ export function appOf(node: Node, connections: Connection[]): { title: string; t
     return { title: TRIGGERS[t.type] ?? titleCase(String(t.type)), tile: t.type === 'slack_event' ? 'slack' : 'tool', glyph: ({ schedule: 'schedule', feed: 'feed', url_poll: 'http', manual: 'play' } as Record<string, string>)[t.type] ?? 'hook' }
   }
   const step = node.step!, c = connection(step.connection_id)
+  if (step.type === PAYMENT_RECONCILIATION) return { title: 'Reconciliation', tile: 'tool', glyph: 'invoice' }
   if (step.type === 'gmail.search_threads') return { title: 'Gmail', tile: 'google', glyph: 'search' }
   if (step.type.startsWith('quickbooks.')) return { title: 'QuickBooks sandbox', tile: 'quickbooks', glyph: 'invoice' }
   if (step.type.startsWith('gusto.')) return { title: 'Gusto', tile: 'tool', glyph: 'account' }
@@ -52,13 +54,13 @@ export function appOf(node: Node, connections: Connection[]): { title: string; t
     const tile = /sheets\.googleapis\.com/.test(url) ? 'sheets' : domains.some(d => /intuit\.com$/.test(d)) ? 'quickbooks' : c.app === 'hubspot' ? 'hubspot' : c.app === 'google' ? 'google' : 'tool'
     return { title: c.label, tile, glyph: tile === 'sheets' ? 'sheet' : tile === 'quickbooks' ? 'invoice' : 'http' }
   }
-  const glyph = ({ filter: 'filter', paths: 'paths', approval: 'approval', delay: 'delay', wait_for_callback: 'delay', transform: 'transform', map: 'transform', 'file.fetch': 'file', respond: 'respond', http: 'http' } as Record<string, string>)[step.type] ?? 'http'
+  const glyph = ({ 'ai.summarize': 'spark', filter: 'filter', paths: 'paths', approval: 'approval', delay: 'delay', wait_for_callback: 'delay', transform: 'transform', map: 'transform', 'file.fetch': 'file', respond: 'respond', http: 'http' } as Record<string, string>)[step.type] ?? 'http'
   return { title: STEPS[step.type] ?? titleCase(step.type), tile: 'tool', glyph }
 }
 
 /** How a run started, in words: "Stripe webhook", "Run now", "Schedule". */
 export function triggerWords(kind: string, graph: Graph | undefined, connections: Connection[]) {
-  const words: Record<string, string> = { webhook: 'Webhook', manual: 'Run now', test: 'Draft test', historical: 'Historical run', schedule: 'Schedule', feed: 'New feed item', url_poll: 'URL poll', app_poll: 'App records', slack_event: 'Slack event' }
+  const words: Record<string, string> = { intake_form: 'Intake form', webhook: 'Webhook', manual: 'Run now', test: 'Draft test', historical: 'Historical run', schedule: 'Schedule', feed: 'New feed item', url_poll: 'URL poll', app_poll: 'App records', slack_event: 'Slack event' }
   const app = graph ? appOf({ path: 'trigger', step: null, trigger: graph.trigger }, connections).title : ''
   if (kind === 'webhook' && app && app !== TRIGGERS.webhook) return `${app} webhook`
   return words[kind] ?? titleCase(kind.replace(/_/g, ' '))
@@ -66,10 +68,12 @@ export function triggerWords(kind: string, graph: Graph | undefined, connections
 
 /** The card's second line: the step's own name, or what its type does. */
 export function summaryOf(node: Node): string {
-  if (node.trigger) return String((node.trigger as any).name ?? ({ webhook: 'Catch hook', schedule: 'On a schedule', feed: 'New feed item', url_poll: 'New record', slack_event: 'New Slack event', manual: 'Started by hand' } as Record<string, string>)[String(node.trigger.type)] ?? '')
+  if (node.trigger) return String((node.trigger as any).name ?? ({ intake_form: 'When an intake form is submitted', webhook: 'Catch hook', schedule: 'On a schedule', feed: 'New feed item', url_poll: 'New record', slack_event: 'New Slack event', manual: 'Started by hand' } as Record<string, string>)[String(node.trigger.type)] ?? '')
   const step = node.step!
   if (step.type === 'gmail.search_threads') return 'Search thread metadata'
   if (typeof step.name === 'string') return step.name
+  if (step.type === 'ai.summarize') return 'Summarize mapped text'
+  if (step.type === PAYMENT_RECONCILIATION) return 'Compare payments and invoices'
   if (step.type.startsWith('slack.')) return titleCase(step.type.slice(6).replace(/_/g, ' '))
   const native: Record<string,string> = { 'ai.classify':'Classify text into a category', 'nook.send_message':'Post message to the connected conversation', 'quickbooks.invoice_outcome':'Verify invoice outcome', 'quickbooks.create_invoice':'Create invoice', 'quickbooks.create_refund_receipt':'Record refund receipt', 'quickbooks.void_invoice':'Void invoice after approval', 'gusto.contractor_1099_handoff':'Send contractor data for 1099 preparation', 'gusto.employee_w2_handoff':'Send employee data for W-2 preparation', 'gusto.contractor_payment':'Pay contractor by ACH', 'gusto.contractor_forms':'Read contractor tax forms', 'gusto.employee_forms':'Read employee tax forms', 'gusto.payment_readback':'Read contractor payment' }
   if (native[step.type]) return native[step.type]

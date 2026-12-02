@@ -8,10 +8,13 @@ the other connection registrations stay in `connections`.
 
 | Entry | Coverage |
 | --- | --- |
-| Branch push, pull request, Verify dispatch | Push shards, unless qualified reuse or light coverage applies |
+| Branch push, Verify dispatch | Push shards, unless qualified reuse or light coverage applies |
 | Monday and Thursday at 03:47 UTC | Nightly shards only |
 | Release tag beginning with `v` | Every push and nightly shard, always |
 | Nightly journeys dispatch | Every push and nightly shard |
+
+Automatic checks for open pull requests come from pushes to branches in this
+repository.
 
 The 03:47 schedule is Base's SHA-256 seed-name schedule rendered for `crank`.
 Crank currently declares no nightly shards, so that scheduled selection is
@@ -56,12 +59,17 @@ Unknown or malformed selections fail. Without `SEED_VERIFY_SHARD`, local
 `rer verify` retains the build and every command in both arrays. Stop managed
 servers before local verification as described in `RUN-LOCALLY.md`.
 
+Run `pnpm exec playwright install chromium` after installing the pinned
+dependencies, before local verification or standalone browser tests. Playwright
+uses the browser revision that matches this checkout's dependency. A system
+Chromium or a browser cached for an earlier revision does not satisfy it.
+
 ## Full, light and reused coverage
 
 `node scripts/verify-ci.mjs --plan` emits the coverage, tier, selected readers
 and matrix. Full branch push coverage emits `full-push-proof` only after the
-shared build and every push shard succeed. Light runs, reused runs, tags, PRs
-and subset dispatches cannot produce that push proof.
+shared build and every push shard succeed. Light runs, reused runs, tags and
+subset dispatches cannot produce that push proof.
 
 Reuse checks the numeric workflow ID, workflow name, repository ID and name,
 exact commit SHA, newest eligible run and its latest attempt. Required jobs
@@ -71,10 +79,7 @@ Incomplete or unstable API listings and unavailable evidence select full work.
 
 Another branch's full push can prove the exact SHA. A commit with one direct
 parent can reuse that parent's full push proof only when their Git trees are
-identical; no earlier ancestors are searched. Same-repository PRs wait briefly
-for their head branch's push, and compare the head and tested merge-ref trees
-before accepting proof. Forks, different merge trees and ambiguous identities
-run fully.
+identical; no earlier ancestors are searched.
 
 Light coverage requires a verified direct parent and a complete local Git diff,
 including both rename sides, limited to these inputs:
@@ -135,7 +140,7 @@ explicitly without apt repair. Disk reclaim for native browser journeys stops
 once 20 GiB is free and checks before each deletion.
 
 Main concurrency groups contain their run IDs. Superseded runs on other refs
-are cancelled; distinct event types keep push, PR and dispatch producers apart.
+are cancelled within their event type.
 
 ## Maintain the adopted files
 

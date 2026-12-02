@@ -5,6 +5,16 @@ the exact pnpm version declared in `package.json` when it is missing, using
 `$HOME/.rer/pnpm`; no global pnpm installation or sudo is needed.
 Package-mode seeds pin an exact `@runeditrun/rer` devDependency. The checkout's `OPERATIONS.json` argv and `package.json` aliases select the version that `rer VERB` runs.
 
+If the automatic pnpm download fails and npm is available, install the pin
+from `package.json` into your own tool directory and add it to `PATH`. Retry
+`rer dev` from the checkout in the same shell.
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$PATH"
+rer dev
+```
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs
@@ -28,6 +38,10 @@ with exit 3 and a message naming the field.
   If the calling command is killed the launch carries on; run `rer dev` again to
   reattach or to finish an install or setup that stopped. A second `rer dev`
   reprints the ready lines.
+- **Linux containers.** If setup reports a failure after claiming the owner
+  and `ps` shows a defunct `workerd`, retry from the same checkout under an init
+  that reaps child processes, such as `tini -s -- rer dev` with Tini installed.
+  The retry uses the saved owner and local data.
 - **Server limit.** Up to 10 dev or preview servers run on one computer. Set
   `RER_SERVER_LIMIT=N` to change it.
 - **Idle timeout.** A server stops after 12 hours (43200 seconds) without
@@ -42,6 +56,29 @@ with exit 3 and a message naming the field.
   `rer build --site` writes the same site to its declared folder and names it;
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
+
+### Recover a first launch
+
+When the runner cannot download its pinned Node or pnpm release, npm can fetch
+the same versions. From the checkout, run the commands in one terminal so the
+runtime stays on PATH for the launch and later commands.
+
+```sh
+npm install --prefix "$HOME/.rer/crank-runtime" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$HOME/.rer/crank-runtime/node_modules/.bin:$PATH"
+rer dev
+```
+
+On a Linux container that leaves completed child processes unreaped, setup
+can claim the owner and then fail while stopping its temporary Worker. Start
+the same checkout with a process reaper installed by your environment:
+
+```sh
+tini -s -- rer dev --foreground
+```
+
+Run `rer dev --stop` in a second terminal when finished. Keep the checkout's
+data and settings so the next launch can reuse the claimed owner.
 
 ## Install for a real owner
 
@@ -62,7 +99,10 @@ supported platforms, the runner retrieves the official Node release and checks
 its SHA-256 against `SHASUMS256.txt`. It does not change global Node installations.
 Set `RER_NODE_AUTO=0` to disable automatic selection. If selection is disabled
 or acquisition fails, the command reports the required runtime and repair
-action. Resolve that runtime requirement, then repeat the same `rer` verb.
+command. Run the printed command with the verb you intended to use. If you
+used the npm fallback for `setup` and `dev` still needs the same Node runtime,
+run the printed repair command for `dev` too, or place the exact Node version
+on `PATH` for both commands.
 Help, check, describe, doctor and stop do not select or acquire Node.
 A runtime that has just verified also drops its stale `.quarantine-` copies and
 Node's unused `include/` headers, which saves about 250 MB per Node release;
@@ -257,6 +297,54 @@ The first-party command profile is optional for independently authored
 projects. They may keep their own runtime, tools, installer, commands and
 provider choices. RER executes only their declared operations and does not
 impose Base pins, aliases, outbox or state layout.
+
+## Summarize workflow text
+
+Run Ollama on the same host as Crank, listening on `127.0.0.1:11434`.
+Set `OLLAMA_NO_CLOUD=1` in Ollama's environment and install a local text
+model, for example with `ollama pull qwen2.5:3b`. In this checkout's private
+`.dev.vars`, set `CRANK_LOCAL_MODEL_ENABLED=true` and restart Crank.
+
+In a manual workflow, choose **Add step** → **Summarize**. Set the installed
+model tag and map a text field, such as `trigger.input.text`. Later steps can
+select **Summarize · summary** in the named field picker or reference
+`{{steps.<step_id>.summary}}` in the graph. Save the owner estimate, including
+your local model cost assumption, and publish the workflow. Use **Run now**
+with input such as `{"text":"Please reorder 40 cases of mailers."}`.
+The run shows the summary, model tag and Ollama's input and output token counts.
+
+The step accepts up to 4,096 UTF-8 bytes of text, requests up to 512 output
+tokens and gives inference up to 30 seconds. Keep the model ready if loading
+it takes longer. Invalid output fails the step before its downstream actions.
+Enclosing loops must run one item at a time and stop on item errors. The local
+service receives the mapped text without credentials. Your Ollama configuration
+controls service logging and retention. Ollama does not report a USD charge to
+Crank. The owner estimate accounts for local operating costs.
+
+## Send Email workflow steps
+
+Send Email uses a relay managed by the installation owner. Set
+`CRANK_SMTP_URL=smtps://smtp.example.com:465` and set `CRANK_SMTP_FROM` to the
+bare sender address authorized by the relay. Use a relay with a trusted TLS
+certificate that the Worker can reach. For SMTP AUTH PLAIN, supply both
+`CRANK_SMTP_USERNAME` and `CRANK_SMTP_PASSWORD` as private Worker bindings.
+Supply these optional settings through the private deployment `--env-file`.
+They are independent of sign-in and run-notice mail.
+
+For a local SMTP inbox, put `CRANK_SMTP_URL=smtp://127.0.0.1:1025` and a test
+sender in the private `.dev.vars` file after setup. Use the inbox's actual
+port and restart local development. Plain SMTP is available only on local
+loopback with authentication turned off.
+
+In a manual workflow, choose **Add step → Send Email**. Enter one address per
+line or map an array of addresses, then fill in the subject and plain-text body.
+The step and workspace `mail` recipient caps both apply. Excess sends wait for
+review of the exact input in Approvals. If the effective cap changes and the
+send still exceeds it, the reviewer gets a fresh proposal. A draft live test
+names the sender and relay and requires an independent owner's confirmation.
+Sandbox workflows cannot send through the production relay. Run history shows
+SMTP acceptance, refusal or uncertainty. Check the receiver using the recorded
+Message-ID if the relay did not confirm the send.
 
 ## The front door (opt-in)
 

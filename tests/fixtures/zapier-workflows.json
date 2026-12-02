@@ -1,0 +1,801 @@
+{
+  "metadata": {
+    "version": "gdpr_v1"
+  },
+  "zaps": [
+    {
+      "id": 728190010,
+      "title": "Montréal, \"priority\" returns",
+      "status": "on",
+      "nodes": {
+        "728190010": {
+          "id": 728190010,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Montréal, \"priority\" returns",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190011": {
+          "id": 728190011,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-1",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190010__case_id}}",
+              "source": "Returns desk, Montréal",
+              "opened_at": "2026-10-20T22:44:41+00:00",
+              "note": "Client said \"livrer mardi\", then café.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190010,
+          "root_id": 728190010,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190020,
+      "title": "Buchungen Zürich",
+      "status": "off",
+      "nodes": {
+        "728190020": {
+          "id": 728190020,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "read",
+          "params": {
+            "child_key": ""
+          },
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190021": {
+          "id": 728190021,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-2",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190020__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190020,
+          "root_id": 728190020,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190030,
+      "title": "Send warranty intake",
+      "status": "on",
+      "nodes": {
+        "728190030": {
+          "id": 728190030,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190031": {
+          "id": 728190031,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-3",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190030__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190030,
+          "root_id": 728190030,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190040,
+      "title": "Billing address change",
+      "status": "off",
+      "nodes": {
+        "728190040": {
+          "id": 728190040,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "read",
+          "params": {
+            "child_key": ""
+          },
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190041": {
+          "id": 728190041,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-4",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190040__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190040,
+          "root_id": 728190040,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190050,
+      "title": "Warehouse stock advisory",
+      "status": "on",
+      "nodes": {
+        "728190050": {
+          "id": 728190050,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190051": {
+          "id": 728190051,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-5",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190050__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190050,
+          "root_id": 728190050,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190060,
+      "title": "Report missing parcel",
+      "status": "off",
+      "nodes": {
+        "728190060": {
+          "id": 728190060,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "read",
+          "params": {
+            "child_key": ""
+          },
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190061": {
+          "id": 728190061,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-6",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190060__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190060,
+          "root_id": 728190060,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190070,
+      "title": "Supplier renewal",
+      "status": "on",
+      "nodes": {
+        "728190070": {
+          "id": 728190070,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190071": {
+          "id": 728190071,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-7",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190070__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190070,
+          "root_id": 728190070,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190080,
+      "title": "New wholesale lead",
+      "status": "off",
+      "nodes": {
+        "728190080": {
+          "id": 728190080,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "read",
+          "params": {
+            "child_key": ""
+          },
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190081": {
+          "id": 728190081,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-8",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190080__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190080,
+          "root_id": 728190080,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190090,
+      "title": "Enviar pedido, São Paulo",
+      "status": "on",
+      "nodes": {
+        "728190090": {
+          "id": 728190090,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190091": {
+          "id": 728190091,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-9",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190090__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190090,
+          "root_id": 728190090,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190100,
+      "title": " ",
+      "status": "off",
+      "nodes": {
+        "728190100": {
+          "id": 728190100,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "read",
+          "params": {
+            "child_key": ""
+          },
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190101": {
+          "id": 728190101,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-10",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190100__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190100,
+          "root_id": 728190100,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190110,
+      "title": "Stocktake, 台北",
+      "status": "on",
+      "nodes": {
+        "728190110": {
+          "id": 728190110,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190111": {
+          "id": 728190111,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-11",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190110__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190110,
+          "root_id": 728190110,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190120,
+      "title": "Dispatch confirmation",
+      "status": "off",
+      "nodes": {
+        "728190120": {
+          "id": 728190120,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "read",
+          "params": {
+            "child_key": ""
+          },
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190121": {
+          "id": 728190121,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-12",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190120__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190120,
+          "root_id": 728190120,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190130,
+      "title": "Escalations to Slack",
+      "status": "on",
+      "nodes": {
+        "728190130": {
+          "id": 728190130,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190131": {
+          "id": 728190131,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "channel": "C01800RETURNS",
+            "text": "Nouvelle demande, à vérifier"
+          },
+          "parent_id": 728190130,
+          "root_id": 728190130,
+          "action": "channel_message",
+          "selected_api": "SlackCLIAPI@1.19.0",
+          "title": "Send to Operations",
+          "authentication_id": 700120,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": 728190140,
+      "title": "Regional pickup digest",
+      "status": "off",
+      "nodes": {
+        "728190140": {
+          "id": 728190140,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "read",
+          "params": {
+            "child_key": ""
+          },
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": null,
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190141": {
+          "id": 728190141,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-14",
+            "payload_type": "json",
+            "wrap_in_array": "yes",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190140__case_id}}",
+              "source": "Commerce operations",
+              "opened_at": "2026-10-20T22:44:41+00:00"
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190140,
+          "root_id": 728190140,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    },
+    {
+      "id": null,
+      "title": "Unfinished draft",
+      "status": "off",
+      "nodes": {}
+    },
+    {
+      "id": 728190010,
+      "title": "Montréal, \"priority\" returns",
+      "status": "on",
+      "nodes": {
+        "728190010": {
+          "id": 728190010,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "read",
+          "params": {},
+          "parent_id": null,
+          "root_id": null,
+          "action": "hook_v2",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Montréal, \"priority\" returns",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        },
+        "728190011": {
+          "id": 728190011,
+          "account_id": 84506,
+          "customuser_id": 12075,
+          "paused": false,
+          "type_of": "write",
+          "params": {
+            "url": "https://receiving.example.test/events/team-1",
+            "payload_type": "json",
+            "wrap_in_array": "no",
+            "unflatten": "yes",
+            "data": {
+              "case_id": "{{728190010__case_id}}",
+              "source": "Returns desk, Montréal",
+              "opened_at": "2026-10-20T22:44:41+00:00",
+              "note": "Client said \"livrer mardi\", then café.",
+              "optional": ""
+            },
+            "headers": {},
+            "basic_auth": "",
+            "file": ""
+          },
+          "parent_id": 728190010,
+          "root_id": 728190010,
+          "action": "post",
+          "selected_api": "WebHookCLIAPI@1.1.1",
+          "title": "Send to Operations",
+          "authentication_id": null,
+          "created_at": "2026-10-20T22:44:41+00:00",
+          "last_changed": "2026-11-27T18:07:53+00:00"
+        }
+      }
+    }
+  ]
+}

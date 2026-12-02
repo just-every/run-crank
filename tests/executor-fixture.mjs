@@ -26,7 +26,7 @@ export function executorProtocolEdge() {
 
 /** Deploy the real Linux service outside root's private home, as its own user.
  * Only DNS/socket routing is replaced in the Worker test's network edge. */
-export async function linuxExecutor({quota=true}={}) {
+export async function linuxExecutor({quota=true,provisionPythonBundle}={}) {
  const root=await mkdtemp(join(tmpdir(),'crank-linux-')),uid=process.getuid()===0?65534:process.getuid(),gid=process.getuid()===0?65534:process.getgid();
  await chmod(root,0o755);
  let cgroup;
@@ -41,15 +41,26 @@ export async function linuxExecutor({quota=true}={}) {
   }catch(error){await rm(root,{recursive:true,force:true});throw Error('CGROUP_V2_DELEGATION_REQUIRED: real Linux quota proof needs delegated memory, swap and pids controls ('+error.code+')')}
  }
 
- const app=join(root,'linux'),data=join(root,'data'),modules=join(root,'node_modules'),binary=join(root,'node');
+ const app=join(root,'executors','linux'),data=join(root,'data'),modules=join(root,'node_modules'),binary=join(root,'node');
+ const bundle=provisionPythonBundle?join(root,'python-bundle'):null;
+ if(bundle){await mkdir(bundle);await provisionPythonBundle(bundle)}
  await cp(resolve('executors/linux'),app,{recursive:true});await mkdir(data,{mode:0o700});await chown(data,uid,gid);await copyFile(process.execPath,binary);await chmod(binary,0o755);
+ const shared='src/crank/executors/python-dependencies.mjs';
+ await mkdir(dirname(join(root,shared)),{recursive:true});
+ await copyFile(resolve(shared),join(root,shared));
  const esbuild=fileURLToPath(import.meta.resolve('esbuild')),req=createRequire(esbuild),native=dirname(req.resolve('@esbuild/linux-x64/package.json'));
  await mkdir(join(modules,'@esbuild'),{recursive:true});await cp(dirname(dirname(esbuild)),join(modules,'esbuild'),{recursive:true,dereference:true});await cp(native,join(modules,'@esbuild/linux-x64'),{recursive:true,dereference:true});
- await writeFile(join(root,'start.mjs'),`import {startExecutor} from './linux/server.mjs';\ntry {const e=await startExecutor();console.log('Crank Linux executor listening on 127.0.0.1:'+e.address.port);for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>e.close().then(()=>process.exit(0),()=>process.exit(1)));}catch(error){console.error(error.message);process.exitCode=1}`);
+ await writeFile(join(root,'start.mjs'),`import {startExecutor} from './executors/linux/server.mjs';\ntry {const e=await startExecutor();console.log('Crank Linux executor listening on 127.0.0.1:'+e.address.port);for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>e.close().then(()=>process.exit(0),()=>process.exit(1)));}catch(error){console.error(error.message);process.exitCode=1}`);
+ // A private checkout may have mode 0700 directories and mode 0600 files.
+ // Make the staged distribution readable to the dropped service user. Leave
+ // its writable task data under its separate mode 0700 directory.
+ const distribution=[join(root,'executors'),modules,join(root,'src'),join(root,'start.mjs')];
+ if(bundle)distribution.push(bundle);
+ execFileSync('chmod',['-R','a+rX',...distribution]);
  const token=fakeSecret('isolated-executor');let child,log='';
  const start=async()=>{
   log='';
-  const env={PATH:'/usr/bin:/bin',CRANK_EXECUTOR_TOKEN:token,CRANK_EXECUTOR_DATA:data,CRANK_EXECUTOR_PORT:'0',...(cgroup?{CRANK_EXECUTOR_CGROUP:cgroup}:{})};
+  const env={PATH:'/usr/bin:/bin',CRANK_EXECUTOR_TOKEN:token,CRANK_EXECUTOR_DATA:data,CRANK_EXECUTOR_PORT:'0',...(cgroup?{CRANK_EXECUTOR_CGROUP:cgroup}:{}),...(bundle?{CRANK_EXECUTOR_PYTHON_BUNDLE:bundle}:{})};
   const enter='import os,sys; open(sys.argv[1],"w").write(str(os.getpid())); os.setgroups([]); os.setgid(int(sys.argv[3])); os.setuid(int(sys.argv[2])); os.execve(sys.argv[4],[sys.argv[4],sys.argv[5]],os.environ)';
   child=cgroup?spawn('/usr/bin/python3',['-I','-S','-c',enter,join(cgroup,'service','cgroup.procs'),String(uid),String(gid),binary,join(root,'start.mjs')],{cwd:root,env,stdio:['ignore','pipe','pipe']}):spawn(binary,[join(root,'start.mjs')],{cwd:root,uid,gid,env,stdio:['ignore','pipe','pipe']});
   child.stdout.on('data',b=>log+=b);child.stderr.on('data',b=>log+=b);

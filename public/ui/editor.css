@@ -114,6 +114,7 @@
 .folded[open] .folded-gist { visibility: hidden; }
 .folded[open] .folded-mark { transform: rotate(180deg); }
 .inspector-note { color: var(--body); font-size: 13px; margin-bottom: 8px; }
+.feed-samples li { padding-block: 8px; overflow-wrap: anywhere; }
 .field { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: 13px; color: #3d527d; }
 .field-label { overflow-wrap: anywhere; }
 /* Read-only values: set as text on a hairline row, not as input boxes (the editor edits through the draft API). */
@@ -236,6 +237,13 @@
 .native-form :is(input, select) { width: 100%; min-width: 0; max-width: 100%; font-size: 14px; }
 .native-form label { font-size: 13px; font-weight: 600; }
 .native-form .btn { justify-self: start; white-space: normal; text-align: left; }
+.native-map-value, .native-map-value div { display: grid; gap: 6px; min-width: 0; }
+.native-map-value:not(:has(> select option:is([value="text"], [value="number"], [value="boolean"]):checked)) > .native-value-literal,
+.native-map-value:not(:has(> select option:is([value="field"], [value="arithmetic"], [value="default"]):checked)) > .native-value-source,
+.native-map-value:not(:has(> select option[value="arithmetic"]:checked)) > .native-value-arithmetic,
+.native-map-value:not(:has(> select option[value="default"]:checked)) > .native-value-default,
+.native-value-arithmetic:has(> select option[value="number.negate"]:checked) > .native-value-operand,
+.native-value-operand:not(:has(> select option[value=""]:checked)) > .native-value-decimal { display: none; }
 .native-settings :is(p, summary, legend), .native-add p { font-size: 13px; overflow-wrap: anywhere; }
 .native-settings details { margin: 10px 0; }
 .native-settings summary { cursor: pointer; font-weight: 600; }

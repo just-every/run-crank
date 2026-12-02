@@ -5,11 +5,11 @@ import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { unstable_splitSqlQuery } from 'wrangler';
 import { migrationReplay } from '@runeditrun/rer/internal/modules/portability/migration-history.mjs';
 import { migrationStatements } from '@runeditrun/rer/internal/modules/portability/migration-sql.mjs';
+import { policy as archivePolicy, schemaIdentity } from '@runeditrun/rer/modules/portability/catalogue';
 import { createRequire } from 'node:module';
 import policy from '../src/crank/archive-policy.mjs';
 
 export const archiveMigrationModule = fileURLToPath(new URL('../src/crank/archive-migration-history.ts', import.meta.url));
-const historicalSchemas = new Map();
 const directory = new URL('../migrations/core/', import.meta.url);
 const cache = new URL('../.cache/archive-migrations/', import.meta.url);
 const require = createRequire(import.meta.url);
@@ -44,28 +44,32 @@ export async function archiveMigrationSource(extraMigrations = [], watch = () =>
     .update(await readFile(new URL(import.meta.url))).digest('hex');
   const cached = new URL(key + '.mjs', cache);
   try { return await readFile(cached, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const replay = migrationReplay(files, policy), schemas = {};
-  for (let length = 0; length <= files.length; length++) {
-    const names = replay.names.slice(0, length);
-    const key = JSON.stringify(files.slice(0, length).map(({ name, sha256 }) => [name, sha256]));
-    if (!historicalSchemas.has(key)) historicalSchemas.set(key, Promise.all([
-      replay.schemaAfter(names),
-      replay.schemaAfter(names, { tablesOnly: true }),
-      replay.schemaAfter(names, { legacyExcludedObjects: true }),
-    ]));
-    schemas[JSON.stringify(names)] = await historicalSchemas.get(key);
-  }
-  // Discover column requests from the destination's own SQL, then let the
-  // shared replayer produce the exact row images used for empty-target checks.
-  const scratch = new DatabaseSync(':memory:');
+  const config = archivePolicy(policy), schemas = {};
+  const scratch = new DatabaseSync(':memory:'), names = [];
+  const db = { prepare(sql) {
+    const query = scratch.prepare(sql);
+    return { all: async () => ({ results: query.all() }) };
+  } };
   let requests;
   const quote = name => '"' + name.replaceAll('"', '""') + '"';
   try {
-    for (const file of files) for (const sql of file.statements) scratch.exec(sql);
+    // Prefixes share their migration history. Advance one real SQLite database
+    // after recording each prefix with the same projections used during restore.
+    for (const file of [null, ...files]) {
+      if (file) {
+        for (const sql of file.statements) scratch.exec(sql);
+        names.push(file.name);
+      }
+      schemas[JSON.stringify(names)] = await Promise.all([
+        schemaIdentity(db, config),
+        schemaIdentity(db, config, { tablesOnly: true }),
+        schemaIdentity(db, config, { legacyExcludedObjects: true }),
+      ]);
+    }
     requests = scratch.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()
       .map(({ name }) => ({ name, columns: scratch.prepare(`PRAGMA table_info(${quote(name)})`).all().map(column => column.name) }));
   } finally { scratch.close(); }
-  const images = await replay.rowImages(requests, 10000);
+  const images = await migrationReplay(files, policy).rowImages(requests, 10000);
   const seeds = requests.filter(request => images.has(request.name))
     .map(request => ({ ...request, images: images.get(request.name) }));
   const source = `export default ${JSON.stringify({ files, schemas, seeds })};`;

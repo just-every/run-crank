@@ -1,7 +1,8 @@
 import { mappingTables } from '../tables/mapping'
 import { previewSample, previewStepSamples } from './samples'
 import { collectAnswers, collectFields } from '../engine/steps/collect'
-import { collectDeadlines } from '../ops/collect-deadlines'
+import { collectAssignmentFence, currentCollectAssignmentMembers, getCollectAssignment } from '../agents/followups/collect-assignments'
+import { resolveDecisionDeadlines } from '../ops/collect-deadlines'
 import { guardedBatch } from '../access'
 import { cancelExecutorTasks } from '../executors/scheduler'
 import { workflowScope, versionConnectionScope, mayReadPayload, payloadWorkflowIds } from '../team/policy'
@@ -20,15 +21,20 @@ import { branchesOf, type Graph } from '../engine/graph'
 import { resolve, type Scope } from '../engine/mapping'
 import { resolveWait } from '../engine/records'
 import { checkCaps } from '../engine/steps/flow'
+import { comparePayments, PAYMENT_RECONCILIATION } from '../engine/steps/reconcile-payments'
 import { runTransform } from '../engine/transforms'
 import type { RunRow, Step } from '../engine/types'
 import { isObject } from '../engine/values'
 import { canonical, CrankError, digest, now, requireValue, stmt, type Actor, type CrankEnv } from '../model'
 import { auditStatement, auditStatementWhen } from '../ops/audit'
+import { clearRetryOutages } from '../ops/retry-outages'
 import { openRow, openText, plain } from '../ops/payload-seal'
 import { workspaceSettings } from '../ops/settings'
 import { createRun } from '../triggers/admission'
+import { requireManualChoices } from '../triggers/manual'
 import { getWorkflow } from './store'
+import { intendedJsonWrite } from '../connectors/http-step'
+import { pendingRestore } from './restore'
 
 /** DATA-003: free text search reads only plaintext payloads. */
 export const TEXT_SEARCH = 'Text search does not reach encrypted payloads of customer, financial or health workflows; find those runs by business key, or by a declared identifier on the Data screen.'
@@ -68,13 +74,19 @@ export async function runDetail(env: CrankEnv, actor: Actor, runId: string) {
   const payload = mayReadPayload(actor, run.workflow_id)
   const [steps, waits, version, attempts, revisions] = await Promise.all([
     stmt(env, 'SELECT * FROM crank_wf_steps WHERE run_id=? ORDER BY started_at,path', runId).all<Record<string, string | null>>(),
-    stmt(env, 'SELECT path,kind,due_at,expires_at,proposal_json,proposal_digest,reason,created_at,resolved_at,resolution_json,decided_by FROM crank_waits WHERE run_id=? ORDER BY created_at', runId).all<Record<string, string | null>>(),
+    stmt(env, `SELECT w.path,w.kind,w.due_at,w.expires_at,w.proposal_json,w.proposal_digest,w.reason,w.created_at,w.resolved_at,w.resolution_json,w.decided_by,
+      CASE WHEN ? AND w.resolved_at IS NULL THEN
+        (SELECT a.assignee_id FROM crank_collect_assignments a ${currentCollectAssignmentMembers} WHERE a.wait_id=w.id)
+      END AS assignee_id FROM crank_waits w
+      WHERE w.run_id=? ORDER BY w.created_at`, actor.role === 'owner' ? 1 : 0, runId).all<Record<string, string | null>>(),
     stmt(env, 'SELECT number,mode,published_by,published_at,declared_json,graph_json,retry_policy_json FROM crank_workflow_versions WHERE id=?', run.version_id).first<{ number: number; mode: string; published_by: string; published_at: string; declared_json: string; graph_json: string; retry_policy_json: string }>(),
     stmt(env, 'SELECT * FROM crank_wf_attempts WHERE run_id=? ORDER BY path,number', runId).all<any>(),
     stmt(env, 'SELECT * FROM crank_wf_step_revisions WHERE run_id=? ORDER BY path,revision', runId).all<any>(),
   ])
+  const graph: Graph | null = version ? JSON.parse(version.graph_json) : null
   const reviewable = new Set<string>()
   for (const wait of waits.results) if (wait.kind === 'approval' && !wait.resolved_at) {
+    if (wait.due_at && wait.due_at <= now()) continue
     try { await assertReviewer(env,actor,runId,wait.path!); reviewable.add(wait.path!) }
     catch (error) { if (!(error instanceof CrankError) && !(error instanceof StepError)) throw error }
   }
@@ -98,13 +110,22 @@ export async function runDetail(env: CrankEnv, actor: Actor, runId: string) {
     revisions: openRevisions.map(r => ({ path: r.path, revision: r.revision, corrected: !!r.corrected, created_by: r.created_by, created_at: r.created_at, prior_operation_key: r.prior_operation_key, operation_key: r.operation_key,
       ...(payload ? { prior_input: parse(r.prior_input_json), prior_error: parse(r.prior_error_json), input: parse(r.input_json) } : {}) })),
     attempts: attempts.results.map(a => ({ id: a.id, path: a.path, number: a.number, method: a.method, started_at: a.started_at, finished_at: a.finished_at, http_status: a.http_status, error_category: a.error_category, retry_number: a.retry_number, budget_started_at: a.budget_started_at, slice_started_at: a.slice_started_at, retry_at: a.retry_at, retry_reason: a.retry_reason, retry_parked_at: a.retry_parked_at, retry_released_at: a.retry_released_at, retry_resumed_at: a.retry_resumed_at, ...(payload ? { destination_origin: a.destination_origin, response_identity: a.response_identity } : {}) })),
-    waits: openWaits.map(w => ({ ...w, editable: payload || reviewable.has(w.path!) ? (()=>{const step=version ? stepAt(JSON.parse(version.graph_json),w.path!) : null;return step?.type === 'collect' ? Object.keys(collectFields(step)) : step?.type==='approval' && Array.isArray(step.editable) ? step.editable : []})() : [], question: version ? stepAt(JSON.parse(version.graph_json),w.path!)?.type === 'collect' : false, can_review: reviewable.has(w.path!), reason: payload || reviewable.has(w.path!) ? w.reason : null, proposal: payload || reviewable.has(w.path!) ? parse(w.proposal_json) : 'restricted', resolution: payload ? parse(w.resolution_json) : w.resolution_json ? { approved: parse(w.resolution_json).approved, cancelled: parse(w.resolution_json).cancelled } : null, proposal_json: undefined, resolution_json: undefined })),
+    waits: openWaits.map(w => {
+      const step = graph ? stepAt(graph, w.path!) : null, question = step?.type === 'collect'
+      const canReview = reviewable.has(w.path!), canSeeProposal = payload || canReview
+      const resolution = parse(w.resolution_json), approvalDeadline = w.kind === 'approval' && step?.type === 'approval' ? w.due_at : null
+      return { ...w, editable: canSeeProposal ? question ? Object.keys(collectFields(step)) : step?.type === 'approval' && Array.isArray(step.editable) ? step.editable : [] : [],
+        question, can_review: canReview, reason: canSeeProposal ? w.reason : null, proposal: canSeeProposal ? parse(w.proposal_json) : 'restricted',
+        approval_deadline: approvalDeadline, timeout_branch: approvalDeadline ? step?.timeout_branch ?? null : null,
+        resolution: payload || !resolution ? resolution : { approved: resolution.approved, cancelled: resolution.cancelled, timed_out: resolution.timed_out },
+        proposal_json: undefined, resolution_json: undefined }
+    }),
   }
 }
 
 /** Runs received since the start of today in the workflow's timezone, with failed and waiting counts. */
 export async function runsToday(env: CrankEnv, workflowId: string) {
-  const workflow = await getWorkflow(env, workflowId), graph = JSON.parse(workflow.draft_json) as Graph
+  const graph = JSON.parse((await getWorkflow(env, workflowId)).draft_json) as Graph
   const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone), since = new Date(startOfDay(Date.now(), zone)).toISOString()
   const row = await stmt(env, `SELECT COUNT(*) AS runs, SUM(status='failed' AND COALESCE(json_extract(error_json,'$.category'),'')!='uncertain') AS failed, SUM(status='awaiting_approval') AS awaiting_approval FROM crank_wf_runs WHERE workflow_id=? AND mode='production' AND received_at>=?`, workflowId, since).first<{ runs: number; failed: number | null; awaiting_approval: number | null }>()
   return { since, timezone: zone, runs: row?.runs ?? 0, failed: row?.failed ?? 0, awaiting_approval: row?.awaiting_approval ?? 0 }
@@ -133,21 +154,53 @@ export function stepAt(graph: Graph, path: string): Step | null {
 export async function decideApproval(env: CrankEnv, actor: Actor, runId: string, decision: 'approve' | 'reject', input: Record<string, unknown>) {
   const path = String(input.path ?? '')
   await assertReviewer(env, actor, runId, path, decision==='reject')
-  await collectDeadlines(env, Date.now(), runId)
-  const wait = await stmt(env, "SELECT w.*,(SELECT type FROM crank_wf_steps s WHERE s.run_id=w.run_id AND s.path=w.path) AS step_type FROM crank_waits w WHERE run_id=? AND path=? AND kind='approval'", runId, path).first<{ proposal_json: string; proposal_digest: string; resolved_at: string | null; step_type: string }>()
+  const result = await resolveDecision(env, actor, runId, path, decision, input)
+  return { ...await runDetail(env, actor, runId), ...result }
+}
+
+export async function collectRequestDetail(env: CrankEnv, actor: Actor, assignmentId: string) {
+  const request = await getCollectAssignment(env, actor, assignmentId)
+  if (!request.pending) return { status: request.decided_by === actor.id ? 'answered' : 'closed' }
+  const version = await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE id=?', request.version_id).first<{ graph_json: string }>()
+  const step = version && stepAt(JSON.parse(version.graph_json), request.path)
+  requireValue(step?.type === 'collect', 'Assigned data request not found', 404)
+  return { status: 'waiting', reason: request.reason, expires_at: request.expires_at, proposal_digest: request.proposal_digest,
+    proposal: JSON.parse((await openText(env, request.workflow_id, request.proposal_json))!), fields: collectFields(step) }
+}
+
+export async function answerCollectRequest(env: CrankEnv, actor: Actor, assignmentId: string, input: Record<string, unknown>) {
+  const request = await getCollectAssignment(env, actor, assignmentId)
+  const result = await resolveDecision(env, actor, request.run_id, request.path, 'approve', { digest: input.digest, edits: input.edits }, assignmentId)
+  return { status: result.answer_ignored ? 'closed' : 'answered', ...result }
+}
+
+async function resolveDecision(env: CrankEnv, actor: Actor, runId: string, path: string, decision: 'approve' | 'reject', input: Record<string, unknown>, assignmentId?: string): Promise<{ answer_ignored?: true }> {
+  await resolveDecisionDeadlines(env, Date.now(), runId, path)
+  const wait = await stmt(env, "SELECT w.*,(SELECT type FROM crank_wf_steps s WHERE s.run_id=w.run_id AND s.path=w.path) AS step_type FROM crank_waits w WHERE run_id=? AND path=? AND kind='approval'", runId, path).first<{ proposal_json: string; proposal_digest: string; resolved_at: string | null; due_at: string | null; step_type: string }>()
   requireValue(wait, 'No approval is waiting at that step', 404)
-  if (wait.resolved_at && wait.step_type === 'collect') {
-    requireOwner(actor)
-    await guardedBatch(env, actor, 'owner', [auditStatement(env, actor.id, 'collect.answer_ignored', 'run', runId, { path })])
-    return { ...await runDetail(env, actor, runId), answer_ignored: true }
+  const ignoredAnswer = async () => {
+    if (assignmentId) {
+      const fence = collectAssignmentFence(actor, assignmentId, runId, path, 'resolved')
+      const [audit] = await guardedBatch(env, actor, 'read', [
+        auditStatementWhen(env, fence.sql, fence.args, actor.id, 'collect.answer_ignored', 'run', runId, { path }),
+      ])
+      requireValue(audit.meta.changes > 0, 'Assigned data request not found', 404)
+    } else {
+      requireOwner(actor)
+      await guardedBatch(env, actor, 'owner', [auditStatement(env, actor.id, 'collect.answer_ignored', 'run', runId, { path })])
+    }
+    return { answer_ignored: true as const }
   }
+  if (wait.resolved_at && wait.step_type === 'collect') return ignoredAnswer()
+  requireValue(wait.step_type !== 'approval' || !wait.due_at || wait.due_at > now(), 'The approval deadline passed', 409)
   requireValue(!wait.resolved_at, 'This approval was already decided', 409)
   requireValue(input.digest === wait.proposal_digest, 'The proposal changed; review it again', 409)
   const run = await stmt(env, 'SELECT version_id,workflow_id,grant_id FROM crank_wf_runs WHERE id=?', runId).first<{ version_id: string; workflow_id: string; grant_id: string | null }>()
   const graph = JSON.parse((await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE id=?', run!.version_id).first<{ graph_json: string }>())!.graph_json) as Graph
   const step = stepAt(graph, path)
   requireValue(step, 'That step is not in this run’s version', 404)
-  if (step.type === 'collect') requireOwner(actor)
+  if (assignmentId) requireValue(step.type === 'collect', 'Assigned data request not found', 404)
+  else if (step.type === 'collect') requireOwner(actor)
   if (input.defer === true) requireValue(await stmt(env,'SELECT 1 FROM crank_wf_runs WHERE id=? AND grant_id IS NOT NULL',runId).first(),'Deferred review applies only to granted tasks',422)
   const original = JSON.parse((await openText(env, run!.workflow_id, wait.proposal_json))!) as Record<string, unknown>, reason = typeof input.reason === 'string' ? input.reason.slice(0, 1000) : null
   let resolution: Record<string, unknown>
@@ -164,20 +217,22 @@ export async function decideApproval(env: CrankEnv, actor: Actor, runId: string,
   const sessionFence=authority(actor,run!.grant_id || actor.team ? 'read':'owner')
   const executionFence=run!.grant_id ? grantFence(env,run!.grant_id,run!.workflow_id,run!.version_id) : {sql:'1',args:[]}
   const selfFence = decision==='approve' && step.type !== 'collect' ? {sql:'EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=? AND created_by!=?)',args:[runId,actor.id]} : {sql:'1',args:[]}
-  const guard={sql:`(${sessionFence.sql}) AND (${executionFence.sql}) AND (${selfFence.sql})`,args:[...sessionFence.args,...executionFence.args,...selfFence.args]}
-  const resolved = await resolveWait(env, runId, path, resolution, actor.id, { digest: wait.proposal_digest,guard,
+  const fences = [sessionFence, executionFence, selfFence]
+  if (assignmentId) fences.push(collectAssignmentFence(actor, assignmentId, runId, path))
+  const guard = { sql: fences.map(fence => `(${fence.sql})`).join(' AND '), args: fences.flatMap(fence => fence.args) }
+  const resolved = await resolveWait(env, runId, path, resolution, actor.id, { digest: wait.proposal_digest, beforeApprovalDeadline: step.type === 'approval', guard,
     audit: auditStatementWhen(env,"changes()=1",[],actor.id,step.type === 'collect' ? 'collect.answer' : decision==='approve'?'run.approve':'run.reject','run',runId,{path,edited:resolution.edited??false,reason},run!.version_id)
   })
   if (!resolved && step.type === 'collect' && await stmt(env, 'SELECT 1 FROM crank_waits WHERE run_id=? AND path=? AND resolved_at IS NOT NULL', runId, path).first()) {
-    await guardedBatch(env, actor, 'owner', [auditStatement(env, actor.id, 'collect.answer_ignored', 'run', runId, { path })])
-    return { ...await runDetail(env, actor, runId), answer_ignored: true }
+    return ignoredAnswer()
   }
   requireValue(resolved, 'The proposal or reviewer authority changed; read the current decision again',409)
   if (input.defer === true) {
     requireValue(run && await stmt(env,'SELECT 1 FROM crank_wf_runs WHERE id=? AND grant_id IS NOT NULL',runId).first(),'Deferred review applies only to granted tasks',422)
-    return runDetail(env,actor,runId)
+    return {}
   }
-  return runDetail(env, actor, (await executeRun(env, runId))!.id)
+  await executeRun(env, runId)
+  return {}
 }
 
 /** A paused run (for example after a connection was revoked) resumes from its checkpoint. */
@@ -201,6 +256,7 @@ export async function cancelRun(env: CrankEnv, actor: Actor, runId: string) {
     stmt(env, 'DELETE FROM crank_queue_items WHERE run_id=? AND released_at IS NULL AND EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=? AND status=\'cancelled\')', runId, runId),
     stmt(env,"UPDATE crank_subflow_calls SET status='cancelled',lease_id=NULL,lease_expires_at=NULL,finished_at=? WHERE run_id=? AND status IN ('queued','running','paused','interrupted') AND EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=? AND status='cancelled')",at,runId,runId),
     auditStatement(env, actor.id, 'run.cancel', 'run', runId),
+    clearRetryOutages(env, at),
   ])
   requireValue(result[0].results.length > 0, 'This run cannot be cancelled now', 409)
   await cancelExecutorTasks(env,runId)
@@ -213,7 +269,13 @@ export async function startRun(env: CrankEnv, actor: Actor, workflowId: string, 
   workflowScope(actor, workflowId)
   const workflow = await getWorkflow(env, workflowId)
   requireValue(workflow.status === 'published' && workflow.published_version_id, 'Publish (and resume) the workflow before starting a run', 409)
+  requireValue(input.version_id === undefined || input.version_id === workflow.published_version_id, 'The published workflow changed. Reopen Run now and review the current version.', 409)
   await versionConnectionScope(env, actor, workflow.published_version_id)
+  const version = await stmt(env, 'SELECT graph_json FROM crank_workflow_versions WHERE id=?', workflow.published_version_id).first<{ graph_json: string }>()
+  requireValue(version, 'Version not found', 404)
+  const { trigger } = JSON.parse(version.graph_json) as Graph
+  requireValue(trigger.type !== 'intake_form', 'Submit the published intake form to start this workflow', 409)
+  requireManualChoices(trigger, input.input)
   const event = { key: 'manual:' + crypto.randomUUID(), payload: { input: input.input ?? {} }, businessKey: typeof input.business_key === 'string' ? input.business_key.slice(0, 200) : null }
   try {
     const run = await createRun(env, workflow, 'manual', event, actor.id, now(), actor)
@@ -226,33 +288,33 @@ export async function startRun(env: CrankEnv, actor: Actor, workflowId: string, 
   }
 }
 
-/** Pure previews carry retained source provenance. An app step can supply a saved
- * output, but preview never calls the app or starts a run. */
-export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>, stopBefore?: string) {
-  const workflow = await getWorkflow(env, workflowId), graph = JSON.parse(workflow.draft_json) as Graph
-  const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone)
-  const selected = await previewSample(env, actor, workflowId, input)
-  const saved = await previewStepSamples(env, actor, workflowId)
+type PreviewSource = { label: string; source: string; tested: boolean; id?: string }
+type PreviewSample = { payload: unknown; source: PreviewSource }
+type StepSamples = Awaited<ReturnType<typeof previewStepSamples>>
+
+async function evaluateDraft(env: CrankEnv, actor: Actor, workflowId: string, graph: Graph, zone: string,
+  selected: PreviewSample, saved: StepSamples, options: {stopBefore?: string; editedStep?: {graph: Graph; path: string}} = {}, captureWrite = false) {
   const scope: Scope = { trigger: selected.payload, steps: {}, run: { id: 'preview', workflow_id: workflowId } }
+  if (captureWrite) Object.defineProperty(scope, 'run', { get() { throw new StepError('mapping', 'Live run fields are unavailable during replay') } })
   const results: Record<string, unknown>[] = [], time = Date.now()
   let reached = false
-  type Source = { label: string; source: string; tested: boolean; id?: string }
-  const sources: Source[] = [selected.source]
+  let write: ReturnType<typeof intendedJsonWrite> | undefined
+  const sources: PreviewSource[] = [selected.source]
   const record = (result: Record<string, unknown>) => results.push({ ...result, source: sources.at(-1), sources: [...sources] })
   type PreviewOutcome = 'completed' | 'stopped' | 'blocked' | 'failed'
   const walk = async (steps: Step[], prefix: string): Promise<PreviewOutcome> => {
     for (const step of steps) {
       const path = prefix + step.id
-      if (path === stopBefore) { reached = true; return 'blocked' }
+      if (path === options.stopBefore) { reached = true; return 'blocked' }
       try {
         const sample = saved.get(path)
-        if (sample && !['approval','collect','delay','wait_for_callback','join','loop','subflow','filter','paths'].includes(step.type)) {
+        if (sample && path !== options.editedStep?.path && !['approval','collect','delay','wait_for_callback','join','loop','subflow','filter','paths',PAYMENT_RECONCILIATION].includes(step.type)) {
           scope.steps[step.id] = sample.payload
           sources.push(sample.source)
           record({ path, type: step.type, output: sample.payload, outcome: 'saved sample; step not run' })
           continue
         }
-        scope.tables = await mappingTables(env, step, { actor, workflowId })
+        if (!captureWrite) scope.tables = await mappingTables(env, step, { actor, workflowId })
         if (step.type === 'paths') {
           const { matched, trace, error } = evaluatePaths(step, scope, zone, time)
           record({ path, type: 'paths', output: { matched }, matched, evaluations: trace.map(result => ({ branch: result.branch, ...result.trace })), trace, ...(error ? { error: error.toJSON() } : {}), outcome: error ? 'type mismatch' : matched.length ? 'routed' : 'stopped by filter' })
@@ -269,18 +331,32 @@ export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: s
           continue
         }
         if (step.type === 'filter') {
+          if (captureWrite) resolve(step.input ?? {}, scope)
           const evaluation = evaluate(step.when as Groups, scope, zone, time)
           record({ path, type: 'filter', pass: evaluation.pass, outcome: evaluation.mismatch ? 'type mismatch' : evaluation.pass ? 'passed' : 'stopped by filter', trace: evaluation })
           if (!evaluation.pass) return evaluation.mismatch ? 'failed' : 'stopped'
           scope.steps[step.id] = { passed: true }
           continue
         }
-        if (step.type === 'transform' || step.type === 'map') {
-          const resolved = resolve(step.input ?? {}, scope) as Record<string, unknown>
-          const output = step.type === 'map' ? resolved : runTransform(String(step.fn), resolved)
+        if (step.type === PAYMENT_RECONCILIATION) {
+          const resolved = resolve(step.input ?? {}, scope, 0, true)
+          const output = comparePayments(step.id, resolved)
           scope.steps[step.id] = output
           record({ path, type: step.type, output })
           continue
+        }
+        if (step.type === 'transform' || step.type === 'map') {
+          const mapped = resolve(step.input ?? {}, scope)
+          const resolved = (captureWrite ? mapped ?? {} : mapped) as Record<string, unknown>
+          const output = step.type === 'map' ? resolved : runTransform(String(step.fn), resolved)
+          scope.steps[step.id] = output
+          record({ path, type: step.type, output })
+          if (path === options.editedStep?.path) return 'blocked'
+          continue
+        }
+        if (captureWrite && step.type === 'http') {
+          write = intendedJsonWrite(step, (resolve(step.input ?? {}, scope) ?? {}) as Record<string, unknown>)
+          return 'completed'
         }
         record({ path, type: step.type, outcome: 'not run in preview', note: `${step.type} would act on an app or wait; test it from a run` })
         return 'blocked'
@@ -292,9 +368,126 @@ export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: s
     return 'completed'
   }
   await walk(graph.steps, '')
+  return { scope, reached, write, results, sources }
+}
+
+/** Pure previews carry retained source provenance. An app step can supply a saved
+ * output, but preview never calls the app or starts a run. */
+export async function evaluatePreview(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>, options: {stopBefore?: string; editedStep?: {graph: Graph; path: string}} = {}) {
+  const graph = options.editedStep?.graph ?? JSON.parse((await getWorkflow(env, workflowId)).draft_json) as Graph
+  const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone)
+  const selected = await previewSample(env, actor, workflowId, input)
+  const saved = await previewStepSamples(env, actor, workflowId)
+  const { scope, reached, results, sources } = await evaluateDraft(env, actor, workflowId, graph, zone, selected, saved, options)
   return { scope, reached, result: { sample_source: sources.map(source => source.label).join(' + '), source: selected.source, sources, digest: await digest(canonical([selected.payload, ...[...saved].map(([path, sample]) => [path, sample.payload])])), steps: results } }
 }
 
 export async function previewWorkflow(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>) {
   return (await evaluatePreview(env, actor, workflowId, input)).result
+}
+
+type ReplayDifference = { field: string; source?: unknown; draft?: unknown }
+type ReplayEvent = { event_id: string } & (
+  { status: 'matched' } | { status: 'mismatched'; differences: ReplayDifference[] } |
+  { status: 'unpaired'; reason: string })
+
+export const REPLAY_EVENT_LIMIT = 100
+export const DEFAULT_REPLAY_MATCHES = 20
+
+export function isReplayMatchTarget(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= REPLAY_EVENT_LIMIT
+}
+
+export function replayDraftProblem(graph: Graph) {
+  const write = graph.steps.at(-1), earlier = graph.steps.slice(0, -1)
+  if (write?.type !== 'http' || (write.body_kind ?? 'json') !== 'json' || write.pagination !== undefined ||
+      !earlier.every(step => ['map', 'transform', 'filter'].includes(step.type))) {
+    return 'Replay supports mappings, transforms or filters followed by one JSON HTTP write'
+  }
+  if (graph.steps.length > Number(graph.settings?.max_steps ?? 10000)) return 'The draft reaches its per-run step limit before the HTTP write'
+  if (earlier.some(step => step.on_error === 'continue')) return 'Replay requires earlier steps to stop on errors'
+}
+
+function compareWrite(source: unknown, draft: unknown, field: string, differences: ReplayDifference[]) {
+  if (source === draft) return
+  if (Array.isArray(source) && Array.isArray(draft)) {
+    for (let i = 0; i < Math.max(source.length, draft.length); i++) compareWrite(source[i], draft[i], `${field}/${i}`, differences)
+  } else if (isObject(source) && isObject(draft)) {
+    for (const key of [...new Set([...Object.keys(source), ...Object.keys(draft)])].sort()) {
+      const pointer = key.replaceAll('~', '~0').replaceAll('/', '~1')
+      compareWrite(Object.hasOwn(source, key) ? source[key] : undefined, Object.hasOwn(draft, key) ? draft[key] : undefined, `${field}/${pointer}`, differences)
+    }
+  } else differences.push({ field, source, draft })
+}
+
+function replayEntries(value: unknown, label: string) {
+  requireValue(Array.isArray(value) && value.length <= REPLAY_EVENT_LIMIT, `Supply up to ${REPLAY_EVENT_LIMIT} ${label}`, 422)
+  const entries = new Map<string, Record<string, unknown>>()
+  for (const entry of value) {
+    requireValue(isObject(entry) && typeof entry.event_id === 'string' && entry.event_id.trim() !== '' && entry.event_id.length <= 200,
+      `Each of the ${label} needs a nonempty event_id of up to 200 characters`, 422)
+    requireValue(!entries.has(entry.event_id), `Duplicate event_id in ${label}`, 422)
+    entries.set(entry.event_id, entry)
+  }
+  return entries
+}
+
+/** Compare a single reviewed draft with supplied captures. This creates no runs,
+ * stores no capture data and grants no activation or execution authority. */
+export async function sideBySideReplay(env: CrankEnv, actor: Actor, workflowId: string, input: Record<string, unknown>) {
+  requireOwner(actor)
+  workflowScope(actor, workflowId)
+  const workflow = await getWorkflow(env, workflowId), graph = JSON.parse(workflow.draft_json) as Graph
+  requireValue(workflow.status === 'draft' && !pendingRestore(workflow), 'Choose an inactive draft for replay', 409)
+  const draftDigest = await digest(canonical(graph))
+  requireValue(input.draft_digest === draftDigest, 'The draft needs review. Open its current version before replaying', 409)
+  const problem = replayDraftProblem(graph)
+  if (problem) throw new CrankError(422, problem)
+
+  const cutoverMatches = input.required_consecutive_matches === undefined ? DEFAULT_REPLAY_MATCHES : input.required_consecutive_matches
+  requireValue(isReplayMatchTarget(cutoverMatches), `Required consecutive matches must be a whole number from 1 to ${REPLAY_EVENT_LIMIT}`, 422)
+  const events = replayEntries(input.events, 'trigger events'), captures = replayEntries(input.source_results, 'source results')
+  requireValue(events.size + captures.size > 0, 'Supply at least one event or source result', 422)
+  for (const event of events.values()) {
+    requireValue(isObject(event.trigger), 'Each trigger must be a JSON object', 422)
+    canonical(event.trigger)
+  }
+  for (const { write } of captures.values()) {
+    requireValue(isObject(write) && typeof write.method === 'string' && typeof write.url === 'string' && Object.hasOwn(write, 'body'),
+      'Each source result needs a write with method, URL and JSON body', 422)
+    canonical(write.body)
+  }
+
+  const zone = requireZone(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone)
+  const report: ReplayEvent[] = [], counts = { matched: 0, mismatched: 0, unpaired: 0 }
+  const encoder = new TextEncoder()
+  let reportBytes = 0
+  const record = (event: ReplayEvent) => {
+    reportBytes += encoder.encode(JSON.stringify(event)).byteLength
+    requireValue(reportBytes <= 512 * 1024, 'The replay report is too large. Compare a smaller batch', 413)
+    report.push(event)
+    counts[event.status] += 1
+  }
+  for (const [event_id, event] of events) {
+    const source = captures.get(event_id)?.write as ReturnType<typeof intendedJsonWrite> | undefined
+    if (!source) { record({ event_id, status: 'unpaired', reason: 'No captured source result' }); continue }
+    const selected = { payload: event.trigger, source: { source: 'capture', label: 'captured trigger event', tested: false } }
+    const { write, results } = await evaluateDraft(env, actor, workflowId, graph, zone, selected, new Map(), undefined, true)
+    if (!write) {
+      const last = results.at(-1)
+      const note = isObject(last?.error) ? last.error.message : last?.outcome
+      record({ event_id, status: 'unpaired', reason: `Draft produced no comparable write${note ? ` (${note})` : ''}` })
+      continue
+    }
+    const differences: ReplayDifference[] = []
+    compareWrite({ method: source.method, url: source.url, body: source.body }, write, '', differences)
+    record(differences.length ? { event_id, status: 'mismatched', differences } : { event_id, status: 'matched' })
+  }
+  const consecutiveMatches = report.length - 1 - report.findLastIndex(event => event.status !== 'matched')
+  for (const event_id of captures.keys()) if (!events.has(event_id)) record({ event_id, status: 'unpaired', reason: 'No captured trigger event' })
+  const cutoverEligible = consecutiveMatches >= cutoverMatches && counts.mismatched === 0 && counts.unpaired === 0
+  const current = await getWorkflow(env, workflowId)
+  requireValue(current.draft_json === workflow.draft_json && current.status === workflow.status && !pendingRestore(current), 'The draft changed during replay. Review it again', 409)
+  return { workflow_id: workflowId, workflow_name: workflow.name, draft_digest: draftDigest, counts, consecutive_matches: consecutiveMatches,
+    required_consecutive_matches: cutoverMatches, cutover_eligible: cutoverEligible, events: report }
 }

@@ -1,5 +1,8 @@
+import { manualChoicesError } from './triggers/manual-definition.mjs';
 import { validatePureRecipe } from './workflows/recipe-definition.mjs';
 import { validateSubflowDefinition } from './workflows/subflow-definition.mjs';
+import { intakeFieldError } from './tables/intake-definition.mjs';
+import { parseDraftGraph } from './workflows/draft-graph.mjs';
 const sealedValue = value => value?.sealed === 'crank-payload-v1' && typeof value.k === 'string' && ['customer','financial','health'].includes(value.c) && typeof value.iv === 'string' && atob(value.iv).length === 12 && typeof value.ct === 'string' && atob(value.ct).length >= 16;
 const unfinished = ['queued', 'running', 'waiting', 'awaiting_approval', 'paused'];
 const distant = '9999-12-31T00:00:00.000Z';
@@ -14,10 +17,23 @@ const uncertainWrite = encode({ category: 'uncertain', message: 'Restore interru
 const deliveryFence = previous => encode({ status: 'failed', code: 'restore_fence', uncertain: true, previous });
 const fenced = (json, key, code) => json !== null && JSON.parse(json)[key] === code;
 const remoteWrite = row => row.status === 'running' &&
-  (row.type === 'ai.classify' || row.type === 'orbit.update_deal' || row.type.startsWith('nook.') || row.type.startsWith('slack.') || row.type === 'google_calendar.create_event' || (row.type.startsWith('quickbooks.') && row.type !== 'quickbooks.find_invoice') || row.type.startsWith('gusto.') || row.type === 'http' && !['GET', 'HEAD'].includes(String(JSON.parse(row.input_json ?? '{}').method ?? 'GET').toUpperCase()));
+  (['ai.classify', 'ai.summarize'].includes(row.type) || row.type === 'orbit.update_deal' || row.type.startsWith('nook.') || row.type.startsWith('slack.') || row.type === 'google_calendar.create_event' || (row.type.startsWith('quickbooks.') && row.type !== 'quickbooks.find_invoice') || row.type.startsWith('gusto.') || row.type === 'http' && !['GET', 'HEAD'].includes(String(JSON.parse(row.input_json ?? '{}').method ?? 'GET').toUpperCase()));
 
 /** Pure/idempotent export normalization: backups carry history, never execution authority. */
 export function fenceRow(table, row) {
+  if (table === 'agent_door_events') {
+    const event = JSON.parse(row.event);
+    if (['workflow.published', 'workflow.draft.saved', 'run.completed'].includes(event.type)) {
+      const actor = event.actor;
+      if (actor.kind === 'person') actor.person.name = 'Person';
+      if (actor.kind === 'agent') {
+        actor.agent.name = 'Agent';
+        actor.for.name = 'Person';
+        actor.label = 'Agent for Person';
+      }
+      return { ...row, event: encode(event) };
+    }
+  }
   if (table === 'crank_wf_runs' && unfinished.includes(row.status) && !fenced(row.error_json, 'category', 'restore_fence'))
     return { ...importRow(table, row), error_json: runFence(row.status, row.error_json ? JSON.parse(row.error_json) : null) };
   if (table === 'crank_runs' && ['running', 'failed'].includes(row.state) && !fenced(row.outcome_json, 'code', 'restore_fence'))
@@ -29,6 +45,7 @@ export function fenceRow(table, row) {
 export const importSafety = {
   crank_agent_scope_grants: {active:[0]},
   crank_email_aliases: { active: [0] },
+  crank_intake_forms: { active: [0], owner_id: [RESTORED_OWNER], owner_version: [0] },
   crank_digests: { active: [0] },
   crank_digest_operations: { active: [0] },
   crank_workflow_samples: { selected: [0] },
@@ -38,6 +55,8 @@ export const importSafety = {
   crank_subflow_versions: { active: [0] },
   crank_subflow_calls: {status:['interrupted'],lease_id:[null],lease_expires_at:[null]},
   crank_notice_deliveries: { active: [0], lease_id: [null], lease_expires_at: [null] },
+  crank_completion_subscriptions: { endpoint: [''], secret_iv: [null], secret_ciphertext: [null] },
+  crank_completion_deliveries: { lease_id: [null], lease_until: [null] },
   crank_gateways: {status:['revoked'],code_hash:[null],code_expires_at:[null],credential_hash:[null],public_key:[null],fingerprint:[null]},
   crank_gateway_grants: {status:['revoked']},
   crank_custom_versions: {status:['needs_review'],sandbox_json:[null]},
@@ -64,6 +83,7 @@ export const importSafety = {
 export function importRow(table, row) {
   if (table === 'crank_agent_scope_grants') return {...row,active:0};
   if (table === 'crank_email_aliases') return {...row,active:0};
+  if (table === 'crank_intake_forms') return {...row,active:0,owner_id:RESTORED_OWNER,owner_version:0};
   if (table === 'crank_digests' || table === 'crank_digest_operations') return {...row,active:0};
   if (table === 'crank_workflow_samples') return {...row,selected:0};
   if (table === 'crank_recurring_tasks') return {...row,status:'inactive'};
@@ -71,6 +91,8 @@ export function importRow(table, row) {
   if (table === 'crank_subflow_calls') return {...row,...(['queued','running','paused'].includes(row.status) ? {status:'interrupted'} : {}),lease_id:null,lease_expires_at:null};
   if (table === 'crank_subflow_versions') return {...row,active:0};
   if (table === 'crank_notice_deliveries') return {...row,active:0,lease_id:null,lease_expires_at:null};
+  if (table === 'crank_completion_subscriptions') return { ...row, endpoint: '', secret_iv: null, secret_ciphertext: null };
+  if (table === 'crank_completion_deliveries') return { ...row, lease_id: null, lease_until: null };
   if(table==='crank_gateways')return {...Object.fromEntries(Object.entries(row).map(([key,value])=>[key,['code_hash','code_expires_at','credential_hash','public_key','fingerprint'].includes(key)?null:value])),status:'revoked'};
   if(table==='crank_gateway_grants')return {...row,status:'revoked'};
   if (table === 'crank_custom_versions') return {...row,status:'needs_review',sandbox_json:null};
@@ -158,8 +180,18 @@ export async function validateRestore({ read }) {
     if (!subflows.has(row.subflow_version_id) || !(await rows('crank_wf_runs')).some(run=>run.id===row.run_id) || !(await rows('crank_wf_steps')).some(step=>step.run_id===row.run_id && step.path===row.path && step.type==='subflow' && step.operation_key===row.operation_key)) return false;
   }
   const workflows = new Map((await rows('crank_workflows')).map(row => [row.id, row]));
+  const subscriptions = new Map((await rows('crank_completion_subscriptions')).map(row => [row.id, row]));
+  if (subscriptions.size) {
+    const runWorkflows = new Map((await rows('crank_wf_runs')).map(run => [run.id, run.workflow_id]));
+    for (const subscription of subscriptions.values()) if (!workflows.has(subscription.workflow_id)) return false;
+    for (const delivery of await rows('crank_completion_deliveries')) {
+      const subscription = subscriptions.get(delivery.subscription_id);
+      if (!subscription || subscription.workflow_id !== runWorkflows.get(delivery.run_id)) return false;
+    }
+  }
   for (const sample of await rows('crank_workflow_samples')) {
-    if (!workflows.has(sample.workflow_id) || !['manual','webhook','history','schema'].includes(sample.source) || sample.source === 'history' && !(await rows('crank_wf_runs')).some(run => run.id === sample.source_id && run.workflow_id === sample.workflow_id)) return false;
+    if (!workflows.has(sample.workflow_id) || !['manual','webhook','history','schema','feed'].includes(sample.source) || sample.source === 'history' && !(await rows('crank_wf_runs')).some(run => run.id === sample.source_id && run.workflow_id === sample.workflow_id)) return false;
+    if (sample.source === 'feed' && (sample.step_path !== 'trigger' || !sample.source_id)) return false;
     try { JSON.parse(sample.payload_json); JSON.parse(sample.uploads_json); } catch { return false; }
   }
   for (const fields of await rows('crank_sample_fields')) if (!workflows.has(fields.workflow_id) || !Array.isArray(JSON.parse(fields.fields_json))) return false;
@@ -174,13 +206,42 @@ export async function validateRestore({ read }) {
   }
   for (const table of ['crank_app_field_values','crank_app_snapshots','crank_app_pending_rows','crank_app_subjects']) for (const row of await rows(table)) if (erasedAppRecords.has(JSON.stringify([row.workflow_id,row.record_id]))) return false;
   const versions = new Map((await rows('crank_workflow_versions')).map(row => [row.id, row]));
+  const intakeForms = new Map((await rows('crank_intake_forms')).map(row => [row.id, row]));
+  const workflowRuns = await rows('crank_wf_runs');
+  const intakeRuns = new Map(workflowRuns.filter(row => row.trigger_kind === 'intake_form').map(row => [row.id, row]));
+  const intakeVersion = (versionId, workflowId) => {
+    const version = versions.get(versionId);
+    return version?.workflow_id === workflowId && version.mode === 'production' && JSON.parse(version.graph_json).trigger?.type === 'intake_form';
+  };
+  for (const form of intakeForms.values()) {
+    if (!/^[a-f0-9-]{36}$/.test(form.id) || !workflows.has(form.workflow_id) || !intakeVersion(form.version_id, form.workflow_id) ||
+        typeof form.name !== 'string' || !form.name.trim() || form.name.length > 100) return false;
+  }
+  const retainedIntakes = new Set();
+  for (const record of await rows('crank_intake_submissions')) {
+    const form = intakeForms.get(record.form_id), run = intakeRuns.get(record.run_id);
+    if (!form || !run || run.repair_of || run.workflow_id !== form.workflow_id || !intakeVersion(run.version_id, run.workflow_id) ||
+        typeof run.business_key !== 'string' || !run.business_key || run.business_key !== run.business_key.trim() ||
+        run.business_key.length > 120 || /[\u0000-\u001f\u007f]/.test(run.business_key)) return false;
+    const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(form.id+'\0'+run.business_key));
+    const keyDigest = Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+    if (record.key_digest !== keyDigest || run.source_id !== 'intake:'+keyDigest) return false;
+    retainedIntakes.add(run.id);
+  }
+  for (const run of intakeRuns.values()) if (!retainedIntakes.has(run.id)) return false;
+  for (const run of workflowRuns) if (run.trigger_kind === 'repair' && intakeVersion(run.version_id, run.workflow_id)) {
+    const source = intakeRuns.get(run.repair_of);
+    if (!source || source.workflow_id !== run.workflow_id || source.source_id !== run.source_id || source.business_key !== run.business_key) return false;
+  }
   for (const row of await rows('crank_app_pending_rows')) if (versions.get(row.version_id)?.workflow_id !== row.workflow_id) return false;
   for (const workflow of workflows.values()) {
     const graph = JSON.parse(workflow.draft_json);
-    if (!graph.trigger || !Array.isArray(graph.steps) || workflow.published_version_id && versions.get(workflow.published_version_id)?.workflow_id !== workflow.id) return false;
+    if (!graph.trigger || manualChoicesError(graph.trigger) || !Array.isArray(graph.steps) || workflow.published_version_id && versions.get(workflow.published_version_id)?.workflow_id !== workflow.id) return false;
+    if (graph.trigger.type === 'intake_form' && intakeFieldError(graph.trigger.fields)) return false;
   }
   for (const version of versions.values()) {
-    if (!subflowRefs(JSON.parse(version.graph_json).steps)) return false;
+    const graph = JSON.parse(version.graph_json);
+    if (!graph.trigger || manualChoicesError(graph.trigger) || !subflowRefs(graph.steps) || graph.trigger?.type === 'intake_form' && intakeFieldError(graph.trigger.fields)) return false;
     if (!workflows.has(version.workflow_id) || version.grant_source_version_id && versions.get(version.grant_source_version_id)?.workflow_id !== version.workflow_id) return false;
     const policy = JSON.parse(version.retry_policy_json);
     if (!policy || typeof policy !== 'object' || Array.isArray(policy) || Object.keys(policy).some(key => !['read_attempts','base_delay_ms','write_base_delay_ms','idempotent_write_attempts','elapsed_ms','jitter_ms','max_wait_ms','run_parked_ms'].includes(key) || !Number.isSafeInteger(policy[key]) || policy[key] < 0)) return false;
@@ -189,7 +250,11 @@ export async function validateRestore({ read }) {
     if (Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('') !== version.graph_digest) return false;
   }
   for (const draft of await rows('crank_workflow_drafts')) {
+    const graph = parseDraftGraph(draft.graph_json);
+    if (!graph.trigger || manualChoicesError(graph.trigger)) return false;
     if (!workflows.has(draft.workflow_id) || draft.base_version_id && versions.get(draft.base_version_id)?.workflow_id !== draft.workflow_id) return false;
+    const trigger = graph.trigger;
+    if (trigger?.type === 'intake_form' && intakeFieldError(trigger.fields)) return false;
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(draft.graph_json));
     if (Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('') !== draft.graph_digest) return false;
   }

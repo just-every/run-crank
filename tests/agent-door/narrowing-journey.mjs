@@ -47,8 +47,13 @@ export default async function narrowingJourney({request,origin,cookie,restart,re
  assert.deepEqual(await grant(foreign),foreignBefore,'Forged targets cannot modify another agent');
  assert.deepEqual(await person('/agents/api/state'),policyBefore,'Forged policy and Pause arguments change no company control');
  assert.deepEqual(await person('/auth/operators'),peopleBefore,'Forged role and sponsor arguments change no person');
- const audit=await person('/agents/api/audit');
- const own=audit.rows.findLast(row=>row.tool==='crank.agents.narrow'&&row.agent.id===issued.agent_access.agent_id&&row.outcome==='done');
+ let auditCursor='', own;
+ do {
+  const audit=await person('/agents/api/audit'+(auditCursor?'?after='+encodeURIComponent(auditCursor):''));
+  own=audit.rows.find(row=>row.tool==='crank.agents.narrow'&&row.agent.id===issued.agent_access.agent_id&&row.outcome==='done');
+  if(own || !audit.cursor || audit.cursor===auditCursor) break;
+  auditCursor=audit.cursor;
+ } while(!own);
  assert.ok(own);assert.deepEqual(own.classes.map(item=>({class:item.class,direction:item.facts.direction})),[{class:'access',direction:'narrows'}]);
  const witness=await person('/api/crank/workflows');
  const denied=()=>call('crank.workflows.create',{name:'Removed preparation must never commit',graph,idempotency_key:crypto.randomUUID()});

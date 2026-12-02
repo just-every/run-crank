@@ -278,10 +278,14 @@ test('CONN-001: the catalog lists exact native operations and the coverage repor
   const catalog = await h.get('catalog');
   const slack = catalog.apps.find(a => a.app === 'slack');
   assert.ok(slack.actions.some(a => a.id === 'send_channel_message') && slack.searches.every(s => s.outcomes.includes('not found')));
+  assert.deepEqual(slack.actions.find(a => a.id === 'send_channel_message'), {
+    id: 'send_channel_message', name: 'send channel message', step: 'slack.send_channel_message',
+  }, 'Connections display metadata must not change the catalog shape stored in workflow schema digests');
   const report = await h.post('coverage', { items: [
     { app: 'Slack', operation: 'send_channel_message' }, { app: 'Slack', operation: 'archive_channel' }, { app: 'HubSpot', operation: 'create_contact' },
-    { app: 'Webhooks', operation: 'catch_hook' }, { app: 'Formatter', operation: 'text.split' }, { app: 'Acme Partner Portal', operation: 'sync', public_api: 'partner' }, { app: 'Docs Tool', operation: 'create', public_api: 'openapi' }] });
-  assert.deepEqual(report.items.map(i => i.status), ['native', 'agent-buildable', 'agent-buildable', 'native', 'native', 'blocked', 'agent-buildable']);
+    { app: 'Webhooks', operation: 'catch_hook' }, { app: 'Formatter', operation: 'text.split' }, { app: 'Acme Partner Portal', operation: 'sync', public_api: 'partner' }, { app: 'Docs Tool', operation: 'create', public_api: 'openapi' },
+    { app: 'Google Sheets', operation: 'updated_row' }, { app: 'Google Sheets', operation: 'append_row' }] });
+  assert.deepEqual(report.items.map(i => i.status), ['native', 'agent-buildable', 'agent-buildable', 'native', 'native', 'blocked', 'agent-buildable', 'native', 'agent-buildable']);
   const n8n = await h.post('coverage', { n8n: { name: 'Lead flow', nodes: [{ type: 'n8n-nodes-base.webhook' }, { type: 'n8n-nodes-base.if' }, { type: 'n8n-nodes-base.slack', parameters: { resource: 'message', operation: 'post' } }, { type: 'n8n-nodes-base.hubspot', parameters: { resource: 'contact', operation: 'upsert' } }] } });
   assert.deepEqual(n8n.items.map(i => i.status), ['native', 'native', 'native', 'agent-buildable']);
 });

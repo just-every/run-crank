@@ -5,11 +5,12 @@ import type { Scope } from './mapping'
 import type { Step } from './types'
 
 /** Preview and execution must choose the same branches, including mismatch routes. */
-export function evaluatePaths(step: Step, scope: Scope, zone: string, time: number) {
+export function evaluatePaths(step: Step, scope: Scope, zone: string, time: number, timeout?: { branch: string; expired: boolean }) {
   const branches = branchesOf(step)
   const trace: { branch: string; pass: boolean; trace: Evaluation }[] = []
+  if (timeout?.expired) return { matched: [timeout.branch], trace }
   let mismatch: string | undefined
-  for (const branch of branches.filter(branch => branch.kind === 'rule')) {
+  for (const branch of branches.filter(branch => branch.kind === 'rule' && branch.id !== timeout?.branch)) {
     const evaluation = evaluate(branch.when as Groups, scope, zone, time)
     trace.push({ branch: branch.id, pass: evaluation.pass, trace: evaluation })
     if (evaluation.mismatch && !mismatch) mismatch = `type mismatch in path ${step.id}/${branch.id}: ${evaluation.mismatch.field} (${evaluation.mismatch.message})`

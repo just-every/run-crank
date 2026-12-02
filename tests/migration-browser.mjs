@@ -1,4 +1,4 @@
-/** MIG-001: installed move-in and native graph pages through owner HTTP doors. */
+/** MIG-001 and MIG-002: installed move-in and native graph pages through owner HTTP doors. */
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {mkdir,readFile} from 'node:fs/promises';
@@ -10,6 +10,7 @@ import {looseObjectExport} from './n8n-conditions-journey.mjs';
 import {arithmeticExport,formattingExport} from './n8n-datetime-journey.mjs';
 import {fakeSecret} from './kit.mjs';
 import {embeddedWaitExport} from './n8n-conversion-journey.mjs';
+import {makeBlueprintBrowserJourney} from './make-blueprint-browser-journey.mjs';
 const canonical=value=>value===null||typeof value!=='object'?JSON.stringify(value):Array.isArray(value)?'['+value.map(canonical).join(',')+']':'{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonical(value[key])).join(',')+'}';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const evidence=process.env.CRANK_EVIDENCE;
@@ -37,6 +38,7 @@ try {
  const send=async(path,body,status=200)=>{const r=await context.request.fetch(origin+'/api/crank/'+path,{method:body===undefined?'GET':'POST',headers:{origin},...(body===undefined?{}:{data:body})});const v=await r.json();assert.equal(r.status(),status,path+': '+(v.error??'unexpected status'));return v};
  const importDoor=async(action,body)=>{const response=await context.request.post(origin+'/api/operator/import/'+action,{headers:{origin,'X-Import-Source':'n8n'},data:body});const value=await response.json();assert.equal(response.status(),200,action+': '+(value.error??'unexpected import status'));return value};
  const shot=async(width,state)=>{await page.screenshot({path:join(evidence,`${width}-${state}.png`),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${width} ${state} overflow`)};
+ await makeBlueprintBrowserJourney({page,origin,send,shot});
  const {loopExport,streamLoopEnvelope,switchExport,dateExport,conversionExport,isolatedCodeChoice,graphExport,originalCodeExport,originalCodeChoice,expressionSwitchExport}=await import('./n8n-graph-fixture.mjs');
  const {transformStreamExport,filterStreamExport,looseObjectFilterStreamExport}=await import('./n8n-stream-journey.mjs');
  const fresh=await send('connections',{app:'http',label:'Synthetic reviewed migration account',auth_kind:'bearer',domains:['receiver.example'],secret:{token:'synthetic-crank-600'}},201);
@@ -56,6 +58,50 @@ try {
  };
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:1000});await page.goto(origin+'/app/import');await shot(width,'move-in');
+  const zapierFile=await readFile('tests/fixtures/zapier-workflows.json');
+  await page.getByLabel('Zapier workflow export').setInputFiles({name:'zapier-workflows.json',mimeType:'application/json',buffer:zapierFile});
+  await page.getByRole('button',{name:'Plan Zapier import',exact:true}).click();
+  await page.getByText(/15 workflows in the upload: 12 new/).waitFor();
+  await page.getByText('Mapped Zaps (12)',{exact:true}).click();
+  assert.ok(await page.getByText(/Supported draft: Montréal/).isVisible());
+  await shot(width,'zapier-preview');
+  await page.getByRole('button',{name:'Approve this plan',exact:true}).click();
+  await page.getByText(/12 native drafts verified/).waitFor();
+  await page.getByRole('link',{name:'Back to move in'}).click();
+  const zapierHistory=page.getByRole('listitem').filter({has:page.getByText('zapier',{exact:true})}).filter({has:page.getByRole('button',{name:'Undo unused import'})});
+  await zapierHistory.getByRole('button',{name:'Undo unused import'}).click();
+  await page.getByRole('heading',{name:'Move from Zapier',exact:true}).waitFor();
+  assert.deepEqual(await send('workflows'),[]);
+  const example=await context.request.get(origin+await page.getByRole('link',{name:'Download a synthetic Zapier example'}).getAttribute('href'));
+  assert.equal(example.status(),200);
+  const zapierSource=(await example.text()).replace('http://127.0.0.1:9051',declared);
+  const previewZapier=async status=>{
+   await page.goto(origin+'/app/import');
+   await page.getByLabel('Zapier export JSON').fill(zapierSource);
+   await page.getByLabel('Catch Hook body JSON').fill(JSON.stringify({lead:{status}}));
+   await page.getByRole('button',{name:'Preview Zapier import',exact:true}).click();
+   await page.getByRole('heading',{name:'Zapier draft review',exact:true}).waitFor();
+  };
+  const beforeZapier=effects.length;
+  await previewZapier('pending');
+  assert.equal(await page.getByText('Stopped by filter.',{exact:true}).isVisible(),true);
+  assert.equal(await page.getByText('Sample JSON POST body',{exact:true}).count(),0);
+  await previewZapier('QUALIFIED');
+  assert.equal(await page.getByText('Filter passed. Reached JSON POST.',{exact:true}).isVisible(),true);
+  assert.match(await page.locator('.import-review pre').textContent(),/"status": "QUALIFIED"/);
+  await shot(width,'zapier-post-preview');
+  const zapierPlan=await reviewedPlan();
+  await page.getByRole('button',{name:'Approve this plan',exact:true}).click();
+  await page.getByRole('link',{name:'Open Flows',exact:true}).waitFor();
+  const zapierRow=(await send('workflows')).find(row=>row.name==='Forward qualified leads');
+  const zapierDraft=await send('workflows/'+zapierRow.id);
+  assert.equal(zapierDraft.status,'draft');assert.deepEqual(zapierDraft.hooks,[]);assert.deepEqual(zapierDraft.versions,[]);
+  await page.getByRole('link',{name:'Back to move in',exact:true}).click();
+  await page.locator('form[action="/app/import/undo"]').filter({has:page.locator('input[name="planId"][value="'+zapierPlan.planId+'"]')}).getByRole('button',{name:'Undo unused import'}).click();
+  await page.waitForURL('**/app/import');
+  assert.ok(!(await send('workflows')).some(row=>row.id===zapierRow.id));
+  assert.equal(effects.length,beforeZapier,'Zapier preview, approval, and undo send no requests');
+  console.log(`MIG-002 ${width}: sample POST, filter stop, inactive draft and unused undo passed`);
   const search=page.getByRole('link',{name:'Search runs',exact:true});await search.focus();assert.equal(await page.locator('#search-tooltip').isVisible(),true);await page.locator('h1').click();await search.hover();await page.waitForTimeout(350);assert.equal(await page.locator('#search-tooltip').isVisible(),true);await shot(width,'search-tooltip');
   const account=page.locator('.person.control-tooltip');await account.focus();assert.equal(await page.locator('#account-tooltip').isVisible(),true);await page.locator('h1').click();await account.hover();await page.waitForTimeout(350);assert.equal(await page.locator('#account-tooltip').isVisible(),true);await shot(width,'account-tooltip');
   const source=loopExport(declared,'synthetic-crank-'+width),bad=structuredClone(source);

@@ -6,16 +6,16 @@ import type { App } from './parts'
 
 export const business = { name: 'Fernhill Packaging', owner: 'Dana Reyes', initials: 'DR' }
 
-/** Monday morning: the Zapier export, rebuilt and checked against past runs (MIG-002). */
-export type Imported = { from: App; to: App; trigger: string; action: string; steps: number; note?: string; matched?: [number, number]; question?: string }
+/** Monday morning: an example comparison of captured results and draft JSON writes (MIG-006). */
+export type Imported = { from: App; to: App; trigger: string; action: string; steps: number; matched?: [number, number]; question?: string }
 export const imported: Imported[] = [
-  { from: 'stripe', to: 'quickbooks', trigger: 'Stripe payment', action: 'QuickBooks invoice', steps: 5, matched: [212, 212] },
-  { from: 'shopify', to: 'slack', trigger: 'New Shopify order', action: 'Slack #fulfillment', steps: 3, matched: [486, 486] },
-  { from: 'gmail', to: 'sheets', trigger: 'Gmail invoices', action: 'Google Sheets', steps: 4, matched: [97, 97] },
-  { from: 'typeform', to: 'hubspot', trigger: 'Typeform lead', action: 'HubSpot deal', steps: 6, note: 'Formatter → code step', matched: [41, 41] },
-  { from: 'zendesk', to: 'sheets', trigger: 'Refund request', action: 'Finance', steps: 4, question: 'Paths step has no default. Send other refunds to Finance or Support?' },
+  { from: 'stripe', to: 'quickbooks', trigger: 'Stripe payment', action: 'QuickBooks invoice', steps: 5, matched: [20, 20] },
+  { from: 'shopify', to: 'slack', trigger: 'New Shopify order', action: 'Slack #fulfillment', steps: 3, matched: [24, 24] },
+  { from: 'gmail', to: 'sheets', trigger: 'Gmail invoices', action: 'Google Sheets', steps: 4, matched: [20, 20] },
+  { from: 'typeform', to: 'hubspot', trigger: 'Typeform lead', action: 'HubSpot deal', steps: 6, matched: [21, 21] },
+  { from: 'zendesk', to: 'sheets', trigger: 'Refund request', action: 'Finance', steps: 4, question: 'Waiting for captured source results' },
 ]
-export const importTotals = { zaps: 38, running: 37, questions: 1 }
+export const importTotals = { drafts: imported.length, compared: imported.filter(row => row.matched).length, questions: imported.filter(row => row.question).length }
 
 /** Tuesday, 9:14 AM: the hero's payment through every step of its workflow. */
 export const run = {
@@ -79,14 +79,14 @@ export const agentLog: AgentRow[] = [
 ]
 export const answer = { text: 'On settlement.', time: '8:12 AM' }
 
-/** Friday, October 30: Stripe and QuickBooks agree for the month, after three fixes on their side. */
+/** Friday, October 30: an example reconciliation awaiting review. */
 export const close = {
   month: 'October',
-  payments: '1,912',
-  total: '$148,920.40',
-  fixes: [
-    { who: 'Northwind Café', amount: '$86.00', cause: 'invoice missing', fix: 'Created', ref: 'INV-4410' },
-    { who: 'Bay Street Deli', amount: '$1,175.00', cause: 'payment not applied', fix: 'Applied to', ref: 'INV-4398' },
-    { who: 'Oak & Ivy Florals', amount: '$64.00', cause: 'refunded in Stripe', fix: 'Credit memo', ref: 'CM-212' },
+  payments: { count: '1,912', total: '$148,920.40' },
+  invoices: { count: '1,911', total: '$148,834.41' },
+  exceptions: [
+    { who: 'Northwind Café', amount: '$86.00', cause: 'Missing invoice', key: 'NW-4410' },
+    { who: 'Bay Street Deli', amount: '$1,175.00', cause: 'Amount mismatch', key: 'BS-4398' },
+    { who: 'Oak & Ivy Florals', amount: '$64.00', cause: 'Ambiguous key', key: 'OI-212' },
   ],
 }

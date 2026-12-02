@@ -5,8 +5,9 @@ import { body, CrankError, json, now, requireValue, stmt, type Actor, type Crank
 
 export const LOCAL_AGENT_PREFIX = 'crank-token:'
 export const preparationScopes = ['workflows:read', 'workflows:prepare', 'runs:read', 'connections:read', 'catalog:read']
+export const defaultPreparationScopes = [...preparationScopes, 'events:read']
 export const narrowingScope = 'agents:narrow'
-export const toolScopes = [...preparationScopes, narrowingScope]
+export const toolScopes = [...defaultPreparationScopes, narrowingScope]
 interface Grant { agent_id: string; sponsor: string; original_scopes: string; scopes: string; revision: number; active: number }
 
 export function scopeList(value: unknown): string[] {
@@ -28,7 +29,8 @@ export async function scopeGrant(env: CrankEnv, agentId: string, sponsor: string
 export async function currentScopes(env: CrankEnv, principal: Pick<Principal, 'agent' | 'person' | 'scopes'>): Promise<string[]> {
   const row = await stmt(env, 'SELECT * FROM crank_agent_scope_grants WHERE agent_id=?', principal.agent.id).first<Grant>()
   if (row) return row.active && row.sponsor === principal.person.id ? principal.scopes.filter(scope => JSON.parse(row.original_scopes).includes(scope) && JSON.parse(row.scopes).includes(scope)) : []
-  return principal.scopes.filter(scope => preparationScopes.includes(scope))
+  const defaults = principal.agent.id.startsWith(LOCAL_AGENT_PREFIX) ? preparationScopes : defaultPreparationScopes
+  return principal.scopes.filter(scope => defaults.includes(scope))
 }
 
 /** Repeated in native transactions so a prior admission cannot retain removed scopes. */

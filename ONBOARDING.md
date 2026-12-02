@@ -1,35 +1,21 @@
-# Foundation setup adapter
+# Crank setup adapter
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
+Start an existing Crank checkout with `rer dev` from its root. For a fresh
+checkout, run `npx -y @runeditrun/rer dev just-every/run-crank`. For explicit
+owner setup, run `npx -y @runeditrun/rer setup just-every/run-crank` or
+`rer setup` from the checkout. See [Run it locally](RUN-LOCALLY.md) for
+launch recovery and the [seed command contract](SEED-COMMAND-CONTRACT.md) for
+command behavior.
 
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
-
-First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
-Inside the checkout, the bare `rer setup` does the same. The public
-command's flags, effects, state handling and exits are defined in
-`SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
-onboarding package supplies the shared lifecycle used by the command adapter.
-It is not a separate first-party setup command.
+For workflow move-in, sign in as the owner and open **Move in** at
+`/app/import`. Review the plan and approve it, then reconcile the resulting
+draft. See [Move workflows into Crank](docs/IMPORTING.md) for supported
+sources, limits and Undo. Use **Data** or `rer import` in an empty destination
+to restore a portable `.rer` archive. See [Backup, restore and erasure](docs/BACKUP-RESTORE.md).
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+Crank keeps its setup inputs in these files.
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -40,11 +26,14 @@ The foundation edition owns:
 - `src/branding.json`, which stores the app's actual name and color.
 
 The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
-may prompt for it or accept the documented owner-email flag. Managed secrets
+`SESSION_SECRET`, `INSTALLATION_KEY` and `SETUP_TOKEN`. The CLI may prompt
+for the required owner email or accept the documented owner-email flag. Managed secrets
 are kept private. The branding hook writes application values before the real
 build; the owner-claim step uses the declared owner and setup-token fields.
-Keep setup defaults factual and do not infer owner identity or credentials.
+Keep setup defaults factual. Use the declared owner identity and credentials.
+The manifest also declares optional identity and mail configuration.
+See the [Harbour & Vine](examples/harbour-and-vine/README.md) and
+[Saltmarsh](examples/saltmarsh/README.md) examples for workspace adaptations.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points
 to the same root manifest and declares the real internal targets: build,
@@ -73,11 +62,10 @@ fallbacks.
 Canonical local durable data is `.wrangler/state`; private settings and
 installer records remain outside source control. State selection rejects
 symlinks, unsafe overlap and ambiguous prior state. Preserve unclear bytes and
-require explicit recovery. To back up and restore this installation, use the declared portability
-policy, verifies archives and restores atomically into an empty destination.
-Every first-party seed verifies a complete local export/import/export round
-trip across supported resources. Remote transfer requires complete resource
-coverage; unsupported targets fail visibly.
+require explicit recovery. The portability policy verifies archives and
+restores them atomically into an empty destination. Crank exercises a local
+export/import/export round trip across supported resources. Remote transfer
+requires complete resource coverage. Unsupported targets fail visibly.
 
 Preserve applied migration history. Make schema changes with forward
 migrations and verify transition and recovery for existing data. The edition

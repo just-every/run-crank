@@ -18,7 +18,10 @@ Git is required; rer brings Node and pnpm. Already have Node 22 or later? This d
 npx -y @runeditrun/rer dev just-every/run-crank
 ```
 
-The line installs `rer` and gets Crank into a `run-crank` folder. To start it again later, run the same line from the same folder. Adding `rer` to your PATH is optional for future terminals.
+The line installs `rer` and gets Crank into a `run-crank` folder. If you already
+have a checkout, switch to your company branch and run `rer dev` at the checkout
+root. The [Saltmarsh example](../examples/saltmarsh/README.md) shows how to adapt
+that checkout for a warehouse.
 
 The first start can take several minutes. Keep the terminal open, open the
 private **RER_OPEN** link it prints, and complete **Finish setup**. Treat that
@@ -45,16 +48,24 @@ Open `http://127.0.0.1:9051`. Messages are stored locally in
    for **Flow name**, **Support desk** for **Source app**, **Operations inbox**
    for **Destination app**, and `http://127.0.0.1:9051/events` for
    **Destination URL**. Select **Create draft flow**.
-2. On the new flow, select **Activate flow**. Expand **Prepare a run** and enter
-   `ticket-1042` as the **Event ID**. For **Event input (JSON object)**, enter:
+2. On the new flow, follow **Review estimate and budget**. Under **Owner
+   estimates**, open **Review four per-run estimates for Support follow-up**.
+   Enter USD 0 for each component and record why it has no cost in this local
+   exercise. Select **Save owner estimate**, return to **Flows**, and choose
+   **Activate flow**.
+3. [Invite a separate preparer](ACCESS.md#invite-people). Grant **Builder** on
+   **Approval flow: Support follow-up** with no connections selected. In the
+   preparer's browser profile, expand **Prepare a run** and enter `ticket-1042`
+   as the **Event ID**. Paste this JSON into **Event input (JSON object)**.
 
    ```json
    {"customer":"Harbor Workshop","task":"Book a callback"}
    ```
 
-3. Select **Prepare for approval**. On **Run details**, check the source,
-   destination URL and **Exact input sent on approval**. Nothing has been sent yet.
-4. Select **Approve and deliver**, then inspect **Approval history** and
+4. Select **Prepare for approval**. In the owner profile, open the pending run
+   from **Runs** and check the source, destination URL and **Exact input sent on
+   approval**. Nothing has been sent yet.
+5. Select **Approve and deliver**, then inspect **Approval history** and
    **Delivery attempts**. Refresh the Operations inbox to see the message.
 
 Manual preparation lets you try the approval step before connecting a source.

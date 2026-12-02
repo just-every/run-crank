@@ -13,6 +13,7 @@ export interface InputSchema {
   properties?: Record<string, InputSchema>
   items?: InputSchema
   minItems?: number
+  maxItems?: number
   discriminator?: { field: string; variants: Record<string, Record<string, InputSchema>> }
 }
 
@@ -73,6 +74,7 @@ export function validateInput(schema: InputSchema, input: unknown, step: string,
       if (!Array.isArray(value)) fail('must be an array')
       const list = value as unknown[]
       if (list.length < (rule.minItems ?? 0)) fail('is empty; add at least one line')
+      if (rule.maxItems !== undefined && list.length > rule.maxItems) fail(`must have at most ${rule.maxItems} items`)
       if (rule.items) list.forEach((item, index) => visit(rule.items!, item, `${field}[${index}]`, mappings, depth + 1))
     } else if (rule.type === 'string') {
       if (typeof value !== 'string') fail('must be text')

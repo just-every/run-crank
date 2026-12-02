@@ -1,4 +1,67 @@
-# Move n8n workflows into Crank
+# Move workflows into Crank
+
+## Zapier Team and Enterprise
+
+In Zapier, open **Settings → Security and data → Download my Zap workflows**
+and save the JSON. Account owners and super admins can also choose **Download
+private and shared Zap workflows**. Remove credentials and private webhook URLs
+before uploading. [Zapier workflow export instructions](https://help.zapier.com/hc/en-us/articles/8496308481933-Import-and-export-Zap-workflows-in-your-Team-or-Enterprise-account).
+Other members can export their own Zaps. For a separate account-data ZIP,
+extract `Zapfile.json` and check that it has the classic shape described below.
+[Zapier account-data export instructions](https://help.zapier.com/hc/en-us/articles/8496289406349-Export-or-delete-your-Zapier-account-data).
+
+As a Crank owner, open **Move in → Move from Zapier**, select the downloaded
+JSON, and choose **Plan Zapier import**. Review mapped Zaps and manual conversions,
+then approve the plan. The owner screen checks the complete file for credentials
+and private webhook data before saving upload chunks. Crank reads the classic Zap export's `zaps` list and
+ID-keyed `nodes` (up to 20 Zaps and 128 KiB per upload). A supported Zap starts
+with **Catch Hook** and sends a JSON **POST** to a static public HTTP or HTTPS URL
+without credentials or query parameters. The body can contain literals and whole references to
+top-level fields in the incoming JSON. Crank gives blank titles a name based on
+the Zap ID, collapses identical repeats, and reports conflicting IDs. Other
+graphs, app account bindings and advanced request settings need manual
+conversion and are identified in the review. The original export is your
+reference for file metadata, folders, descriptions, source ownership, timestamps
+and activation state. New drafts use Crank's owner, timestamps and inactive state.
+
+The imported trigger expects one JSON object per POST. Check each sender for
+GET, PUT, non-JSON and top-level array deliveries before switching it. Zapier
+can split a top-level array into multiple runs, which this migration does not
+reconstruct. [Zapier Catch Hook behavior](https://help.zapier.com/hc/en-us/articles/8496288690317-Trigger-Zap-workflows-from-webhooks).
+
+Open each inactive draft in **Workflows**, review and test it, then explicitly
+publish and use Crank's new webhook address when switching the sender. Reusing
+the same export creates zero new drafts. Zaps omitted from a later upload stay
+in Crank. **Import history → Undo unused import**
+removes drafts that still match the imported version and have no recorded use.
+
+The importer has been exercised with a synthetic classic-format export. Live
+Zapier exports and side-by-side source execution still need verification.
+
+## n8n
+## Make blueprints
+
+Export the scenario as JSON in Make. In Crank, sign in as an owner, open
+**Move in**, select **Make**, paste the blueprint, and select **Upload and plan**.
+The adapter accepts an instant custom webhook, one router with ordered routes
+and a fallback, and unauthenticated v3 or v4 HTTP actions using JSON text bodies.
+HTTP URLs must be on the installation's configured public HTTPS import origin
+(`CRANK_TARGET_ORIGIN`). Body mappings can reference fields on the incoming
+webhook directly. Crank validates the rendered JSON before sending it.
+
+The preview lists supported fields, source differences, and manual conversions.
+Make editor metadata stays with the import provenance. Crank applies its own
+execution and HTTP transport policies. A plan with an unsupported setting or
+module requires a new upload before approval. Blueprints without a source ID
+are identified by their content, so different exports with the same name create
+separate drafts.
+
+Approve the plan and open the draft in **Flows**. Preview the router with a
+matching sample and a fallback sample, then publish when ready. Create a new
+Crank webhook URL and configure the sender to use it. **Import history** lets
+you undo an unused import.
+
+## n8n workflows
 
 Crank supports a deliberately narrow n8n JSON export: a POST Webhook connected
 directly to one HTTP Request that forwards the complete incoming JSON body.
@@ -6,10 +69,48 @@ The import creates draft flows. Review the new Crank webhook address and activat
 each draft explicitly before sending events. Source workflow activation does not
 activate a Crank flow. Importing never executes a workflow or sends an HTTP request.
 
+## Compare a draft with captured source events
+
+In **Move in**, choose **Side-by-side replay** and select an inactive native
+workflow draft. Use a draft with optional mappings, transforms or filters
+followed by one JSON HTTP write. Earlier steps must stop on errors. For an
+imported draft, the HTTP destination must meet the installation’s import-origin
+and HTTP destination rules. The two-node example below creates an approval flow.
+
+To try this on a fresh installation, expand **Try an example replay** and
+choose **Create example draft**. Copy **Capture JSON example** into the capture
+field, set the match target to 1 and compare. Changing the captured source
+write’s `body.name` shows a field difference and blocks eligibility.
+
+Review the saved draft in the workflow editor, then paste the trigger events
+and source results into **Capture JSON**. Use the same `event_id` on both
+sides. List trigger events oldest first and include the full trigger object
+each draft mapping reads. A source result holds a `write` with the HTTP
+`method`, request `url` including application query parameters, and parsed
+JSON `body`. Remove credentials from the capture, including any added to the
+URL by the source connection. The form accepts up to 100 entries per list,
+a request envelope up to 256 KiB and mapped write bodies up to 64 KiB.
+
+**Compare captured events** shows both values for differing fields and flags
+unpaired events. Correct the draft and compare again using its new revision.
+For an unused n8n import, upload the corrected export with the same source
+workflow ID and approve the replacement plan in **Move in**.
+Set **Required consecutive matches** for the comparison. It defaults to 20
+and accepts a whole number from 1 to 100. The draft is eligible for cutover
+review when the match streak meets that target and the capture has zero
+mismatched or unpaired events. The comparison sends no requests, retains no
+captures and leaves the draft inactive. Publishing still requires its normal
+authorization and connection checks.
+
+The same owner-only JSON route is `POST /api/crank/workflows/{id}/side-by-side`.
+Supply `events`, `source_results` and the `draft_digest` from the reviewed
+workflow. Set `required_consecutive_matches` to override the default for
+that comparison. A stale digest returns HTTP 409.
+
 ## Review and move in
 
-1. Sign in as an owner and open **Move in** (`/app/import`). Select
-   **Download the documented-shape example** if you want to inspect the accepted
+1. Sign in as an owner, open **Move in** (`/app/import`), and select **n8n**.
+   Select **Download the n8n example** if you want to inspect the accepted
    format first. The example targets the local Operations inbox; it is not a
    customer export.
 2. Paste your export into **Workflow export JSON** and select **Upload and
@@ -481,6 +582,11 @@ reviewed fingerprint; any source, mapping or destination change makes a new
 plan. Base persists the reviewed plan, its approval (owner email and time),
 source identities, native provenance and batch progress in D1, and repeating
 apply resumes the same job. Uploaded chunks are deleted once a plan is saved.
+The native graph review lists omitted metadata such as source version IDs,
+timestamps, activation, webhook addresses and assignment IDs. The legacy
+two-node conversion retains the workflow identity in import provenance and
+uses the workflow name and destination URL for its draft. Its source node
+layout, webhook identity, timestamps and activation are omitted.
 
 Each door request authenticates the owner's current native session with an exact
 `Origin`; the same session predicate is rechecked inside every mutation. Admins,
@@ -528,3 +634,99 @@ schemas follow verbatim as `0032_import_custody_replace.sql`,
 `0033_import_erasure_progress.sql` and `0034_import_door.sql`.
 
 The copied file inventory is recorded in `base-copies.json`.
+
+## Move from Make
+
+In the Make scenario editor, open the three-dot menu and select **Export
+blueprint**. In Crank, sign in as the owner and open **Move in → Move from
+Make**. Upload one `.blueprint.json` file (up to 128 KiB), select **Upload
+and plan Make import**, then review the destinations and any conversion notes.
+**Approve this plan** creates an inactive workflow draft. Test the requests,
+publish when ready and configure a new Crank webhook before switching your
+sender. [Make's blueprint guide](https://help.make.com/blueprints)
+
+The importer handles a single route from **Webhooks → Custom webhook**
+to one or more unauthenticated **HTTP → Make a request** JSON POSTs
+(versions 3 and 4). Each request needs a literal public HTTPS destination and
+a literal JSON object or array. Crank preserves the request body text, including
+number precision, and uses its native HTTP execution policy. It reports
+differences in webhook setup, annotations and layout, response settings and
+redirect behavior. Source workflow layout and settings remain in the retained
+original. Remove any credentials and private Make webhook URLs before uploading.
+The preview lists flagged modules and items in nested routes. Filters, routers,
+error routes, other apps, authenticated requests and expressions such as
+`{{1.data}}` require manual conversion. Rebuild any flagged steps before
+cutover. [Make Webhooks](https://apps.make.com/gateway) · [Make HTTP](https://apps.make.com/http)
+
+Make editor exports omit the scenario ID. Uploading the same blueprint
+again keeps the existing draft. A changed blueprint is a new snapshot and
+creates a separate draft. **Make import history** records each approval and
+offers **Undo unused import**.
+
+## Move from Workato
+
+In Workato, open **Tools → Recipe lifecycle management → Export**. Build a
+package for your project and download the ZIP. In Crank, sign in as the owner
+and open **Move in → Move from Workato**. Choose the ZIP. If daily recipes use
+the Workato account’s default timezone, enter that IANA timezone before
+selecting **Plan Workato import**. A recipe’s explicit timezone takes precedence.
+Review the plan before approving it. The ZIP can contain up to 20 assets and be
+at most 128 KiB. Select a smaller set of assets in Workato for larger exports.
+[Workato’s package export guide](https://docs.workato.com/en/recipe-development-lifecycle/export.html)
+
+Crank creates inactive drafts for recipes with a daily, whole-minute Scheduler
+trigger and up to 24 supported actions. It keeps the recipe name, description,
+concurrency, local time and timezone. It maps literal string variable defaults
+and unauthenticated JSON POST actions with absolute public URLs on the
+installation’s declared receiver origin. Crank keeps the exact JSON request
+body, requires unique keys, and parses responses according to their content
+type. Crank skips missed schedule occurrences under its own schedule policy.
+Review those settings and explicitly publish the drafts to start their
+schedules.
+
+The preview lists recipes and package files that need manual conversion. It
+also lists the source metadata that stays in Workato, including project
+folders, tags, access policies, editor schemas and connection configuration.
+Use the original package as the reference for manual work. Callable recipes,
+account and gateway binding, API definitions, sandbox comparisons and
+production cutover still need their own migration work.
+
+Re-uploading the same package with the same timezone keeps existing drafts.
+Crank uses the recipe ID when present and the ZIP entry path otherwise, so
+keep those paths stable when re-exporting. An unused, unchanged import can be
+undone from Move in. The test package is synthetic and follows Workato’s
+documented recipe shape.
+[Workato recipe JSON reference](https://github.com/workato-devs/recipe-skills/blob/main/skills/workato-recipes/fundamentals/recipe-structure.md)
+## Zapier JSON
+
+Crank owners can open **Move in → Move from Zapier**, paste a version 2 Zapier
+JSON export and select **Preview Zapier import**. Zapier Team and Enterprise
+accounts can download the JSON. Account owners and super admins can export
+across users. Other members can export the Zaps they own.
+[Zapier export instructions](https://help.zapier.com/hc/en-us/articles/8496308481933-Import-and-export-Zaps-in-your-Team-or-Enterprise-account)
+
+The supported version 2 shape is **Catch Hook → Filter → JSON POST**. Catch Hook takes a
+JSON object. Filter supports case-insensitive exact match and contains on fields
+from that body, with AND inside a rule group and OR across groups. POST maps
+named scalar values and direct Catch Hook field references into JSON. The URL
+must match the installation's configured import destination origin. Encode
+integer literals outside JavaScript's safe integer range as strings.
+
+For a local preview, download the synthetic example from Move in. Paste its
+export JSON and try `{"lead":{"status":"qualified"}}` as the **Catch Hook body
+JSON**. It reaches JSON POST. Try `{"lead":{"status":"pending"}}` with the same
+export to see the filter stop the preview. Both previews leave the receiver
+untouched. When the filter passes, review shows the native destination and the
+resolved JSON body. Fields missing from the sample are listed separately.
+
+If review lists a rejected Zap, cancel the plan before uploading a revised
+export. Unmapped settings that can change behavior, including paused steps or
+source credentials, block approval of the whole plan. Source activation state
+and export timestamps are reported in review. **Approve this plan** saves the
+mapped workflow as an inactive draft.
+Open **Flows** to inspect the draft and review the destination before publishing.
+A live setup requires a new Crank webhook and a receiver allowed by Crank's
+native HTTP policy. **Undo unused import** in Move in removes an untouched draft.
+
+The example is synthetic. Live Zapier export compatibility, provider account
+rebinding, historical parity and cutover remain open under MIG-002.

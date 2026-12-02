@@ -113,6 +113,8 @@ export interface AgentDoorOptions {
   /** Read-only native rule evaluation; may only restrict the class policy. */
   companyPolicy?: { decide(input: CompanyPolicyInput, ctx: CompanyPolicyContext): CompanyPolicyDecision | Promise<CompanyPolicyDecision> }
   currentScopes?(principal: Principal): Promise<string[]>
+  /** Set visibility for native events by ID. Omitted IDs use shared rules. */
+  eventVisibility?(events: readonly AgentEvent[], principal: Principal): Promise<ReadonlyMap<string, boolean>>
   paths?: string[]; limits?: { requestsPerMinute?: number; maxBodyBytes?: number }
   onEvent?(event: AgentEvent): void | Promise<void>; now?(): number
 }

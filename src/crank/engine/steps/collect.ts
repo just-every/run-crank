@@ -5,7 +5,7 @@ import { StepError } from '../errors'
 import type { Step, StepType } from '../types'
 import { isObject } from '../values'
 
-type Field = { type: 'text' | 'number' | 'usd' | 'date' | 'choice' | 'checkbox'; required?: boolean; choices?: string[] }
+export type CollectField = { type: 'text' | 'number' | 'usd' | 'date' | 'choice' | 'checkbox'; required?: boolean; choices?: string[] }
 const types = ['text', 'number', 'usd', 'date', 'choice', 'checkbox']
 const timeoutLimits = { years: 1, months: 12, weeks: 53, days: 366, hours: 8784, minutes: 527040, seconds: 31622400, business_days: 366 }
 function validateTimeout(step: Step) {
@@ -16,7 +16,7 @@ function validateTimeout(step: Step) {
   if (Number(timeout.amount) > timeoutLimits[unit]) throw new StepError('validation', 'Collect timeout must fall within the next 366 days')
   if (unit === 'business_days' && new Set(businessCalendar(step.calendar).weekend).size === 7) throw new StepError('validation', 'Collect timeout calendar has no working day')
 }
-export function collectFields(step: Step): Record<string, Field> { return step.fields as Record<string, Field> }
+export function collectFields(step: Step): Record<string, CollectField> { return step.fields as Record<string, CollectField> }
 
 /** Pure typed answers: no coercion of currency or dates, and no unknown fields.
  * Values stay in the run's existing sealed, indexed, erasable wait/step records. */
@@ -54,9 +54,7 @@ export function collectAnswers(step: Step, input: Record<string, unknown>) {
   return result
 }
 
-/** Native owner question. It uses the existing decision wait, which already
- * supports durable contact references, one resolution, sealing and inactive restore.
- * Assigning a person/role or an external recipient is not silently approximated. */
+/** The owner can assign the durable question once the production run is waiting. */
 export const collect: StepType = {
   mutating: false,
   validate(step) {
@@ -66,7 +64,7 @@ export const collect: StepType = {
       if (value.required !== undefined && typeof value.required !== 'boolean') throw new StepError('validation', `${name}: required must be boolean`)
       if (value.type === 'choice' && (!Array.isArray(value.choices) || !value.choices.length || value.choices.length > 30 || value.choices.some(choice => typeof choice !== 'string' || !choice || choice.length > 200) || new Set(value.choices).size !== value.choices.length)) throw new StepError('validation', `${name}: name 1 to 30 distinct choices`)
     }
-    if (step.assignee !== undefined && step.assignee !== 'owner') throw new StepError('validation', 'Collect currently requires the native owner; person, role and external-link assignments are not implemented')
+    if (step.assignee !== undefined && step.assignee !== 'owner') throw new StepError('validation', 'Assign a workspace member from the waiting production run')
     if (step.on_timeout !== undefined && !['stop', 'continue'].includes(String(step.on_timeout))) throw new StepError('validation', 'Collect on_timeout must be stop or continue')
     validateTimeout(step)
   },
@@ -78,7 +76,7 @@ export const collect: StepType = {
     const timeout = isObject(step.timeout) ? step.timeout : null
     const expires = timeout ? addTime(ctx.now, Number(timeout.amount), requireUnit(timeout.unit), requireZone(step.timezone, ctx.zone), step.calendar) : null
     if (expires !== null && (expires <= ctx.now || expires - ctx.now > 366 * 86400000)) throw new StepError('validation', 'Collect timeout must fall within the next 366 days')
-    return { status: 'waiting', wait: { kind: 'approval', proposal: initial, reason: typeof step.instructions === 'string' ? step.instructions.slice(0, 500) : 'Information needed from the owner', expiresAt: expires === null ? null : new Date(expires).toISOString() } }
+    return { status: 'waiting', wait: { kind: 'approval', proposal: initial, reason: typeof step.instructions === 'string' ? step.instructions.slice(0, 500) : 'Information needed to continue', expiresAt: expires === null ? null : new Date(expires).toISOString() } }
   },
   async resume(step, ctx) {
     const resolution = JSON.parse(ctx.wait.resolution_json ?? '{}')

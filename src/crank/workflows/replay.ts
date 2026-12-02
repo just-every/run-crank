@@ -31,9 +31,9 @@ export async function previewReplay(env: CrankEnv, actor: Actor, runId: string) 
   const revisions = (await stmt(env, 'SELECT path,COUNT(*) AS count FROM crank_wf_step_revisions WHERE run_id=? GROUP BY path', runId).all<{ path: string; count: number }>()).results
   const count = new Map(revisions.map(r => [r.path, r.count]))
   // A local result-commit error can hide the model's completed response. Its
-  // physical attempt is still durable; never offer it as a fresh billed call.
+  // physical attempt is still durable; never silently send the text again.
   const modelAttempts = new Set((await stmt(env, 'SELECT DISTINCT path FROM crank_wf_attempts WHERE run_id=?', runId).all<{path:string}>()).results.map(row => row.path))
-  const nonReplayable = (row: Row) => parse(row.error_json)?.replay_forbidden || row.status === 'failed' && row.type === 'ai.classify' && modelAttempts.has(row.path)
+  const nonReplayable = (row: Row) => parse(row.error_json)?.replay_forbidden || row.status === 'failed' && ['ai.classify', 'ai.summarize'].includes(row.type) && modelAttempts.has(row.path)
   const failedBelow = (row: Row) => rows.some(other => other.status === 'failed' && other.path.startsWith(row.path + '/'))
   const linked = (await stmt(env, 'SELECT chosen.value AS path FROM crank_wf_runs repair,json_each(repair.repair_paths_json) chosen WHERE repair.repair_of=?', runId).all<{ path: string }>()).results
   const claimed: string[] = [...new Set([...JSON.parse(run.repaired_paths_json), ...linked.map(row => row.path)])]

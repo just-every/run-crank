@@ -127,3 +127,38 @@ test('TRIG-005: only native owners can quote or release and quote transaction re
     assert.equal((await runs(h, workflow)).length, 0, 'failed and unauthorized quotes cannot admit effects');
   } finally { await h.close(); }
 });
+
+test('a held manual request must satisfy the choices of the version that will run it', async () => {
+  const h = await harness('http://127.0.0.1:9');
+  try {
+    const graph = { trigger: { type: 'manual', input_choices: {
+      venue: { label: 'Sending venue', options: [{ value: 'carlton', label: 'Carlton' }, { value: 'fitzroy', label: 'Fitzroy' }] },
+    } }, steps: [] };
+    const workflow = await publish(h, 'Held stock transfer requests', graph);
+    const path = `workflows/${workflow.id}`;
+    await h.post(path + '/estimate', { cost });
+    await h.post(path + '/publish', {}, h.owner, 201);
+    await h.post('usage/budgets', { scope: 'workspace', monthly_usd: '0' });
+    const obsolete = await h.post(path + '/run', { input: { venue: 'fitzroy' } }, h.owner, 201);
+    const valid = await h.post(path + '/run', { input: { venue: 'carlton' } }, h.owner, 201);
+    assert.equal(obsolete.held, true);
+    assert.equal(valid.hold_id, obsolete.hold_id);
+    const holdPath = `holds/${obsolete.hold_id}`;
+    await h.post('usage/budgets', { scope: 'workspace', monthly_usd: '1' });
+    graph.trigger.input_choices.venue.options.pop();
+    await h.post(path + '/draft', { graph });
+    await h.post(path + '/estimate', { cost });
+    await h.post(path + '/publish', {}, h.owner, 201);
+    const quote = await h.post(holdPath + '/estimate', { cost });
+    const estimate_fingerprint = quote.estimate_fingerprint;
+    const refused = await h.post(holdPath + '/release', { all: true, estimate_fingerprint }, h.owner, 422);
+    assert.match(refused.error, /Sending venue .* must be one of: carlton/);
+    assert.equal((await runs(h, workflow)).length, 0);
+    const held = await h.get(holdPath);
+    assert.equal(held.counts.held, 2);
+    const key = held.items.find(item => item.payload.input.venue === 'carlton').item_key;
+    const released = await h.post(holdPath + '/release', { items: [key], estimate_fingerprint });
+    assert.equal(released.runs[0].status, 'succeeded');
+    assert.equal(released.hold.counts.held, 1);
+  } finally { await h.close(); }
+});

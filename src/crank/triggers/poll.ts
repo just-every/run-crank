@@ -9,7 +9,7 @@ import { resolve, type Scope } from '../engine/mapping'
 import { canonical, digest, id, stmt, type CrankEnv } from '../model'
 import { notify } from '../ops/notices'
 import { admit, hold, burstThreshold, type TriggerEvent, type WorkflowRow } from './admission'
-import { parseFeed } from './feeds'
+import { parseFeed, type FeedItem } from './feeds'
 import { URL_POLL_MAX_REDIRECTS } from './definition'
 import { appItems, renewSubscription } from './app-poll'
 import { workspaceSettings } from '../ops/settings'
@@ -25,7 +25,7 @@ export const nextBoundary = (time: number, minutes: number) => (Math.floor(time 
 const MAX_PAGES = 10
 const POLL_LEASE_MS = 5 * 60000
 
-class PollFailure extends Error { constructor(message: string, readonly cause: string, readonly status?: number) { super(message) } }
+export class PollFailure extends Error { constructor(message: string, readonly cause: string, readonly status?: number) { super(message) } }
 function classify(response: BoundedResponse, what: string) {
   if (response.status === 429) throw new PollFailure(`${what} returned 429 Too Many Requests`, 'provider rate limit', 429)
   if (response.status >= 500) throw new PollFailure(`${what} returned ${response.status}`, 'outage', response.status)
@@ -42,9 +42,9 @@ async function get(env: CrankEnv, url: URL, headers: Headers, connectionId: stri
   }
 }
 
-async function feedItems(env: CrankEnv, trigger: Record<string, any>): Promise<TriggerEvent[]> {
-  const events: TriggerEvent[] = []
-  for (const url of trigger.urls as string[]) {
+export async function readFeedItems(env: CrankEnv, urls: string[]) {
+  const events: (TriggerEvent & { payload: FeedItem; sourceTime: string | null })[] = []
+  for (const url of urls) {
     const response = await get(env, checkEgress(url), new Headers({ accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/json, application/xml;q=0.9, */*;q=0.5' }), undefined)
     classify(response, url)
     let items
@@ -145,7 +145,7 @@ export async function runPoll(env: CrankEnv, poll: PollRow, time: number) {
   if (!claimed[1].results.length) return { runs: 0 }
   try {
     const app = trigger.type === 'app_poll' ? await appItems(env, poll, trigger, started, String(graph.settings?.timezone ?? (await workspaceSettings(env)).timezone)) : null
-    const events = app ? app.events : trigger.type === 'feed' ? await feedItems(env, trigger) : await urlItems(env, trigger, { since, now: started, interval_minutes: poll.interval_minutes })
+    const events = app ? app.events : trigger.type === 'feed' ? await readFeedItems(env, trigger.urls) : await urlItems(env, trigger, { since, now: started, interval_minutes: poll.interval_minutes })
     const sourceAuthority = () => ({
       sql: `EXISTS(SELECT 1 FROM crank_poll_log WHERE id=? AND status='running' AND lease_expires_at>?) AND EXISTS(SELECT 1 FROM crank_workflows WHERE id=? AND published_version_id=?) ${trigger.provider === 'crank_table' ? '' : "AND EXISTS(SELECT 1 FROM crank_connections WHERE id=? AND status='active')"} ${app?.guard ? `AND (${app.guard.sql})` : ''}`,
       params: [logId, new Date().toISOString(), poll.workflow_id, poll.version_id, ...(trigger.provider === 'crank_table' ? [] : [trigger.connection_id]), ...(app?.guard?.params ?? [])],

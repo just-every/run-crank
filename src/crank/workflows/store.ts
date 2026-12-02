@@ -12,12 +12,14 @@ import { isTableSource, tableSourceGuard } from '../triggers/table-source'
 import { workflowScope, connectionScope } from '../team/policy'
 import { publishUsageStatements, readWorkflowEstimate } from '../ops/usage'
 import { guardedBatch, requireOwner, requirePrepare, requirePublish } from '../access'
+import { draftEventStatements, nativeEventStatement } from '../agent-door/events'
 import { getConnection } from '../connections/store'
 import { StepError } from '../engine/errors'
 import { validateGraph, type Graph } from '../engine/graph'
 import { isObject } from '../engine/values'
 import { CrankError, digest, canonical, id, now, requireValue, stmt, text, type Actor, type CrankEnv } from '../model'
 import { auditStatement, auditStatementWhen, preparationAttribution } from '../ops/audit'
+import { clearRetryOutages } from '../ops/retry-outages'
 import { attestedGuard, requireAttested } from '../ops/sensitive-data'
 import type { WorkflowRow } from '../triggers/admission'
 import { listHooks } from '../triggers/webhook'
@@ -101,6 +103,7 @@ async function createWorkflowDraft(env: CrankEnv, actor: Actor, input: Record<st
     stmt(env, `INSERT INTO crank_workflows(id,name,description,folder,owner_id,draft_json,draft_updated_at,status,settings_json,created_by,created_at,environment) SELECT ?,?,?,?,?,?,?,'draft',?,?,?,? WHERE ${condition.sql}`,
       workflowId, metadata.name, metadata.description, metadata.folder, actor.id, JSON.stringify(graph), at, JSON.stringify(metadata.settings), actor.id, at, metadata.environment, ...condition.args),
     await savedDraft(env, actor, workflowId, draftId, null, graph, metadata, at, command),
+    ...await draftEventStatements(env, actor, workflowId, at),
     auditStatementWhen(env, condition.sql, condition.args, actor.id, 'workflow.create', 'workflow', workflowId, actor.team ? {team_revision:actor.team.revision} : {}),
     ...freezeCommand(env, command, command?.recovery ? await workflowView({
       id: workflowId, ...metadata, owner: { id: actor.id }, draft: graph, draft_updated_at: at,
@@ -147,6 +150,7 @@ export async function updateDraft(env: CrankEnv, actor: Actor, workflowId: strin
     stmt(env, `UPDATE crank_workflows SET name=?,description=?,folder=?,draft_json=?,draft_updated_at=?,settings_json=? WHERE id=? AND ${condition.sql}`,
       metadata.name, metadata.description, metadata.folder, JSON.stringify(graph), at, JSON.stringify(metadata.settings), workflowId, ...condition.args),
     await savedDraft(env, actor, workflowId, draftId, current.published_version_id, graph, metadata, at, command),
+    ...await draftEventStatements(env, actor, workflowId, at),
     auditStatementWhen(env, condition.sql, condition.args, actor.id, 'workflow.draft', 'workflow', workflowId, { draft_digest: await digest(JSON.stringify(graph)), changed }, current.published_version_id),
     ...(extraAudit?[auditStatementWhen(env,condition.sql,condition.args,actor.id,extraAudit.action,'workflow',workflowId,extraAudit.detail)]:[]),
     ...(draftGuard ? [stmt(env,'DELETE FROM crank_authority_guards WHERE id=?',draftGuard)] : []),
@@ -235,11 +239,13 @@ async function publishVersion(env: CrankEnv, actor: Actor, workflowId: string, i
   requireValue(!actor.team || !pendingRestore(current), 'Only the native owner may adopt a restored workflow', 403)
   await requireAttested(env, workflowId)
   const { graph, declared, warnings } = checked(rollback ? rollback.graph : JSON.parse(current.draft_json))
+  if (declared.steps.some(step => step.type === 'ai.summarize'))
+    requireValue(env.CRANK_LOCAL_MODEL_ENABLED === 'true', 'The installation owner must enable local Ollama before publishing a Summarize step', 422)
   warnings.push(...await sampleWarnings(env, actor, workflowId, graph))
   const subflows = await subflowPublication(env, actor, graph)
   await checkCustomPublication(env,graph,actor)
   await checkCustomTriggerPublication(env,graph)
-  if (isTableSource(graph.trigger) || graph.trigger.type === 'email') requireOwner(actor)
+  if (isTableSource(graph.trigger) || ['email', 'intake_form'].includes(graph.trigger.type)) requireOwner(actor)
   const tableGuard = isTableSource(graph.trigger) ? await tableSourceGuard(env, graph.trigger, { workflowId, ...(pendingRestore(current) ? { adoptingOwnerId: actor.id } : {}) }) : null
   const gateways = customGatewayIds(graph)
   await validateConnectionScopes(env, gateways.map(gatewayId => 'gateway:' + gatewayId), (current as WorkflowRow & {environment:string}).environment)
@@ -266,6 +272,8 @@ async function publishVersion(env: CrankEnv, actor: Actor, workflowId: string, i
     stmt(env, 'UPDATE crank_workflow_versions SET retired_at=? WHERE workflow_id=? AND retired_at IS NULL', at, workflowId),
     stmt(env, 'INSERT INTO crank_workflow_versions(id,workflow_id,number,graph_json,graph_digest,declared_json,published_by,published_at,retry_policy_json) VALUES(?,?,?,?,?,?,?,?,?)', versionId, workflowId, number, graphJson, await digest(graphJson), JSON.stringify(authority), actor.id, at, canonical(rollback?.retryPolicy ?? RETRY_POLICY)),
     stmt(env, "UPDATE crank_workflows SET status='published',published_version_id=? WHERE id=?", versionId, workflowId),
+    await nativeEventStatement(env, { type: 'workflow.published', workflow_id: workflowId, version_id: versionId, version_number: number },
+      { kind: 'person', person: { id: actor.id, name: actor.name } }, at),
     stmt(env, 'DELETE FROM crank_polls WHERE workflow_id=?', workflowId),
     stmt(env, 'DELETE FROM crank_schedules WHERE workflow_id=?', workflowId),
     auditStatement(env, actor.id, 'workflow.publish', 'workflow', workflowId, authority, versionId),
@@ -301,12 +309,14 @@ async function triggerSetup(env: CrankEnv, workflowId: string, versionId: string
  * or when a new version is published (`cancel_on_new_version`). */
 async function cancellations(env: CrankEnv, actor: Actor, workflowId: string, versionId: string | null, reason: string, includeQueued = false) {
   const at = now(), runs = await stmt(env, "SELECT id,version_id FROM crank_wf_runs WHERE workflow_id=? AND (? IS NULL OR version_id=?) AND (status IN ('waiting','awaiting_approval','paused') OR (?=1 AND status='queued'))", workflowId, versionId, versionId, includeQueued ? 1 : 0).all<{ id: string; version_id: string }>()
-  return runs.results.flatMap(run => [
+  const statements = runs.results.flatMap(run => [
     stmt(env, "UPDATE crank_wf_runs SET status='cancelled',finished_at=?,error_json=? WHERE id=? AND (status IN ('waiting','awaiting_approval','paused') OR (?=1 AND status='queued'))", at, JSON.stringify({ category: 'cancelled', message: reason }), run.id, includeQueued ? 1 : 0),
     stmt(env, `UPDATE crank_waits SET resolved_at=?,resolution_json='{"cancelled":true}',decided_by=? WHERE run_id=? AND resolved_at IS NULL`, at, actor.id, run.id),
     stmt(env, 'DELETE FROM crank_queue_items WHERE run_id=? AND released_at IS NULL', run.id),
     auditStatement(env, actor.id, 'run.cancel', 'run', run.id, { reason }, run.version_id),
   ])
+  if (statements.length) statements.push(clearRetryOutages(env, at))
+  return statements
 }
 async function waitingPolicy(env: CrankEnv, versionId: string | null) {
   if (!versionId) return 'continue'

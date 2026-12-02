@@ -32,9 +32,18 @@ several minutes. Open the **RER_OPEN** link it prints, confirm the owner on
 Local development mail stays in the local outbox; nothing is emailed externally.
 If a command times out, repeat it to resume. Stop with `rer dev --stop`.
 
+If you already have a checkout, switch to your company branch and run `rer dev`
+from its root. The [Saltmarsh example](examples/saltmarsh/README.md) walks through
+adapting the workspace and running a native workflow for a Maine warehouse.
+
 For an installation with your own owner email, run `npx -y @runeditrun/rer install just-every/run-crank`, then `rer setup --owner-email you@example.com` from the checkout before `rer dev`. `rer dev --login`
 uses an ordinary email sign-in link from the gated development outbox instead
 of dev identity. `rer dev --as admin` and `--as member` open local role personas.
+
+Already on an adaptation branch? Run `rer dev` from that checkout. See
+[Adapt Crank for your business](docs/ADAPTING.md) for the workflow and upgrade
+rehearsal, and [local launch recovery](RUN-LOCALLY.md#recover-a-first-launch)
+if a pinned download fails.
 
 ## Do the first jobs
 
@@ -51,23 +60,31 @@ Stop it with Ctrl-C. It is a local receiving app, not a hosted service or a
 replacement for your business apps.
 
 1. In Crank, create **Support follow-up**, source **Support desk**, destination
-   **Operations inbox**, URL `http://127.0.0.1:9051/events`. Select **Activate flow**.
-2. Expand **Prepare a run**. Use event ID `ticket-1042` and input
+   **Operations inbox**, URL `http://127.0.0.1:9051/events`. Follow **Review
+   estimate and budget**, save a USD 0 estimate with an assumption for each of
+   the four components, then return to **Flows** and select **Activate flow**.
+2. [Invite a separate preparer](docs/ACCESS.md#invite-people). Grant them
+   **Builder** on **Approval flow: Support follow-up** without selecting any
+   connections. In their browser profile, expand **Prepare a run**. Use event ID `ticket-1042` and input
    `{"customer":"Harbor Workshop","task":"Book a callback"}`. This manual
    preparation represents an event from your source; the authenticated webhook
    and agent commands below provide the automated source connection.
-3. Inspect the input and destination, then **Approve and deliver**. The run
+3. In the owner profile, open the pending run from **Runs**. Inspect the input
+   and destination, then **Approve and deliver**. The run
    shows the decision and delivery attempt. Refresh the inbox to see one message.
    A second submission with the same event ID and body returns the existing run;
    changed input under that ID is refused.
-4. In the inbox, select **Pause receiving**. Prepare `ticket-1043`, then approve.
+4. In the inbox, select **Pause receiving**. Have the preparer submit
+   `ticket-1043`, then approve as the owner.
    Crank shows failed delivery. Resume the inbox, then select **Replay once** in
    Crank. Refresh the inbox: the event appears once. No second replay is available.
-   Prepare another event and **Reject** it to leave a decision without delivery.
+   Have the preparer submit another event and **Reject** it as the owner to leave
+   a decision without delivery.
 5. Open **Move in**, download its example, paste the JSON, and select **Dry run
    import**. Review the draft and **Approve import**. The journal records the
    approver and result. **Undo unused import** removes its draft. Activation,
-   edits or runs prevent undo. See [the n8n shape and limits](docs/IMPORTING.md).
+   edits or runs prevent undo. To upload from Zapier, choose **Move from
+   Zapier** on the same page. See [the supported export formats](docs/IMPORTING.md).
 6. Open **Data** to download an archive. Restore only into an empty installation.
    To erase a run, pause its flow, open the completed run, and select **Erase run
    and its data**. The receiving app retains its existing effect.
@@ -81,8 +98,7 @@ metadata. The following credentials keep their native source/preparation purpose
 In **Access**, create a flow-scoped **Trigger** credential for your sending app,
 or an **Agent** credential for preparation. Save the one-time value in a regular,
 mode-0600 file outside source control. Agents cannot activate flows, approve,
-reject, replay, manage credentials, import, export or erase. Admins prepare;
-members read. Invite people and deactivate access on the same page.
+reject, replay, manage credentials, import, export or erase. Invite people on the same page and assign [scoped product access](docs/ACCESS.md).
 
 ```sh
 export CRANK_ORIGIN=http://127.0.0.1:8787 # use the actual RER_READY origin
@@ -107,25 +123,14 @@ Credentials are stored as hashes, revoked immediately, and excluded from archive
 
 ## Export and restore
 
-With the app stopped, these commands support archives larger than the browser's
-small-archive interface:
+See [Backup, restore and erasure](docs/BACKUP-RESTORE.md) for exporting a
+private archive, recording the source revision, restoring to an empty checkout
+and retaining the latest erasure journal. Restored workflows require review
+before activation. Crank never dispatches on restore.
 
-```sh
-rer export --output exports/crank.rer
-# In a separate, empty clone (npx -y @runeditrun/rer install just-every/run-crank):
-rer import --input exports/crank.rer --yes
-rer setup --owner-email you@example.com
-rer dev
-```
-
-The archive must be a regular private file (`chmod 600 exports/crank.rer`).
-It includes workflow and move-in data, but no owners, sessions, tokens or private
-configuration. Set up your destination owner and credentials again. Restored
-flows are drafts; review before activation. Crank never dispatches on restore.
-Erasure invalidates local snapshots and fences older archives on this installation.
-When restoring an older backup elsewhere, supply a newer post-erasure archive:
-`rer import --input exports/old.rer --journal exports/latest.rer --yes`.
-Without that later journal, a new installation cannot know subsequent deletions.
+For an adapted installation, see [Adapt Crank for your business](docs/ADAPTING.md)
+and [Upgrade an adapted Crank checkout](docs/UPGRADING.md) to rehearse a
+release merge and verify your data and team grants before resuming work.
 
 ## Deploy to your Cloudflare account
 

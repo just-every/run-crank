@@ -17,11 +17,14 @@ export async function driftRepairJourney({ inspect } = {}) {
     let proposal = fixture.proposal;
     assert.deepEqual(proposal.provider_evidence.changelog,[{from:'amount',to:'amount_total',type:'number'}]);
     assert.equal(proposal.provider_evidence.schema.amount_total,'number');
+    await h.post(`drift/${proposal.proposal.id}/approve`, { digest: proposal.digest, business_meaning_confirmed: true, cost: driftCost }, h.owner, 409);
     await h.post(`drift/${proposal.proposal.id}/test`, { digest: proposal.digest, bindings: { ...bindings, [fixture.production.http.id]: fixture.production.http.id } }, h.owner, 422);
     proposal = await inspect?.({ h, workflow, proposal, bindings, state: 'proposal' }) ?? await h.post(`drift/${proposal.proposal.id}/test`, { digest: proposal.digest, bindings });
     assert.equal(proposal.cases.length, 20);
     assert.ok(proposal.cases.every(sample => sample.result === 'succeeded' && sample.source_run_id && sample.test_run_id));
     assert.deepEqual(counts.production, before, 'real sandbox tests cannot dispatch a production-bound effect');
+    for (const run of held) assert.equal((await h.get('workflow-runs/' + run.id)).status, 'paused');
+    await h.post(`drift/${proposal.proposal.id}/approve`, { digest: proposal.digest, cost: driftCost }, h.owner, 422);
     assert.equal(counts.test.invoice, 20);
     for (const sample of proposal.cases) {
       const source = await h.get('workflow-runs/' + sample.source_run_id), tested = await h.get('workflow-runs/' + sample.test_run_id);

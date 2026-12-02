@@ -21,14 +21,28 @@ export function checkEgress(raw: string): URL {
 }
 
 export interface BoundedResponse { status: number; headers: Headers; bytes: Uint8Array<ArrayBuffer>; url: string; redirects: number }
+export const LOCAL_MODEL_ENDPOINT = 'http://127.0.0.1:11434/api/chat'
 
 /** One request with a deadline and a byte bound. Redirects are followed only when
  * `follow` is set, re-checking every hop; otherwise a 3xx is returned as is. A request
  * carrying connection credentials sets `sameOrigin`: its headers are never resent to
  * another origin, including the same host over plain HTTP. */
-export async function boundedFetch(raw: string, init: RequestInit & { timeoutMs?: number; maxBytes?: number; follow?: number; sameOrigin?: boolean } = {}): Promise<BoundedResponse> {
+type BoundedRequest = RequestInit & { timeoutMs?: number; maxBytes?: number; follow?: number; sameOrigin?: boolean }
+export async function boundedFetch(raw: string, init: BoundedRequest = {}): Promise<BoundedResponse> {
+  return fetchBounded(checkEgress(raw).href, init)
+}
+
+// This capability grants exactly one loopback request. Graph URLs and redirects
+// still pass through the public egress policy.
+export function boundedLocalModelFetch(body: Uint8Array<ArrayBuffer> | null, timeoutMs: number, maxBytes: number) {
+  return fetchBounded(LOCAL_MODEL_ENDPOINT, {
+    method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body, timeoutMs, maxBytes,
+  })
+}
+
+async function fetchBounded(url: string, init: BoundedRequest): Promise<BoundedResponse> {
   const { timeoutMs = 15000, maxBytes = 1024 * 1024, follow = 0, sameOrigin = false, ...request } = init
-  let url = checkEgress(raw).href, redirects = 0
+  let redirects = 0
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     for (;;) {

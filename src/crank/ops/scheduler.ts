@@ -7,6 +7,7 @@ import { followupPass } from '../agents/followups/scheduler'
 import { recurringPass } from '../agents/recurring-dispatch'
 import { checkApprovalDeadlines } from '../grants/reviews'
 import { operation, recoverOperations } from './recovery'
+import { retryOutageStatements } from './retry-outages'
 import { flushUsageNotices } from './usage'
 import { executeRun } from '../engine/executor'
 import { queueCandidates } from '../engine/queue'
@@ -18,9 +19,10 @@ import { RESTORED_OWNER } from '../restore-policy.mjs'
 import { runPoll, type PollRow } from '../triggers/poll'
 import { runSchedule } from '../triggers/schedule'
 import { notify } from './notices'
-import { collectDeadlines } from './collect-deadlines'
+import { resolveDecisionDeadlines } from './collect-deadlines'
 import { flushRunNotices } from './run-notices'
 import { flushLogStreams } from './log-stream'
+import { flushCompletionWebhooks } from '../platform/completion-webhooks'
 import { releaseRetryWaits } from '../connectors/retry-wait'
 import { retentionPass } from './retention'
 import { payloadPass } from './payload-pass'
@@ -41,9 +43,10 @@ async function runSchedulerPass(env: CrankEnv, time: number) {
   await cancelExecutorTasks(env,undefined,time)
   summary.released += await releaseExecutorTasks(env,at)
   summary.released += await releaseGatewayTasks(env,at)
-  await collectDeadlines(env, time)
+  await resolveDecisionDeadlines(env, time)
   await checkApprovalDeadlines(env, time)
   summary.recovered = await recoverExpiredExecutions(env, at)
+  await env.DB.batch(retryOutageStatements(env))
   summary.released += await releaseRetryWaits(env, at)
   const delays = await stmt(env, "SELECT run_id,path,expires_at FROM crank_waits WHERE resolved_at IS NULL AND kind='delay' AND due_at<=? ORDER BY due_at LIMIT 200", at).all<{ run_id: string; path: string; expires_at: string | null }>()
   for (const wait of delays.results) if (await resolveWait(env, wait.run_id, wait.path, { released: true, expired: !!wait.expires_at && wait.expires_at < at }, null, { at })) summary.released++
@@ -63,6 +66,7 @@ async function runSchedulerPass(env: CrankEnv, time: number) {
   await flushRunNotices(env, time)
   await flushUsageNotices(env)
   await flushLogStreams(env, time)
+  await flushCompletionWebhooks(env, time)
   summary.sealed = await payloadPass(env, time)
   summary.expired = await retentionPass(env, () => portability(env), time)
   return summary

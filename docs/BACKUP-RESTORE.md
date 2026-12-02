@@ -8,6 +8,27 @@ Inspect **Where data can leave** on this screen before exporting or reconnecting
 a restored provider. See [Data flows](DATA-FLOWS.md) for the current request
 classes, field disclosures and provider-controlled region/retention labels.
 
+## What to keep for recovery
+
+A portable Crank archive covers product records. Keep the companion recovery
+inputs under the same incident or backup date.
+
+| Keep | How to recover |
+| --- | --- |
+| Product history and definitions | Export from **Data** or with `rer export`. Retain a newer journal after erasure. |
+| Adapted source and migration history | Record `git rev-parse HEAD` after committing the source you intend to recover. Keep that revision, its dependencies and a copy of any business workflow templates used to create the installation. |
+| Private configuration and identities | Preserve deployment bindings in your secret store. Record who needs each workflow and connection grant in a private inventory. Recreate people, grants, provider connections and machine credentials in the receiving installation. |
+| Encrypted payload keys | Download the separate key file from **Data** and store it apart from the archive. Recover its passphrase separately. |
+| External records and effects | Back up the source and receiving applications independently. Record any uncertain writes and reconcile them before resuming work. |
+
+Use a private directory outside both checkouts. From the source, use an
+absolute path for `rer export --output` and record the checksum of the
+resulting archive. Verify that checksum from the destination before import.
+During a recovery drill, compare IDs, workflow versions, decisions and custom
+fields in the receiving app. A new archive can differ from the source archive
+because restoration fences execution and the destination creates its own
+transfer metadata.
+
 ## Download a backup
 
 Select **Download archive** under **Export your data**. The archive includes
@@ -23,6 +44,10 @@ rer dev --stop
 rer export --output exports/crank.rer
 chmod 600 exports/crank.rer
 ```
+
+Use `rer preview --stop` if the installation is running in preview. If the
+stop command reports an error, repeat it with `--json` and check that the
+managed server has stopped before retrying the transfer.
 
 The browser download supports archives up to 8 MiB; use the command when it asks
 you to. Keep archive files outside public or shared folders.
@@ -84,15 +109,37 @@ paste the archive text under **Restore into an empty installation**, type
 `RESTORE`, and select **Restore archive**. The form is for small archives only;
 use the command if it refuses the size.
 
-For a larger archive, use a separate empty checkout with the app stopped:
+For a larger archive, keep this shell open so both sets of commands use the
+same private directory. Start at the source checkout with the app stopped and
+all of your source changes committed.
 
 ```sh
-npx -y @runeditrun/rer install just-every/run-crank
-cd run-crank
-rer import --input exports/crank.rer --yes
-rer setup --owner-email you@example.com
-rer dev
+backup_dir=$(mktemp -d "$HOME/crank-backup.XXXXXX") &&
+  rer export --output "$backup_dir/crank.rer" &&
+  chmod 600 "$backup_dir/crank.rer" &&
+  git rev-parse HEAD > "$backup_dir/source-revision" &&
+  (cd "$backup_dir" && shasum -a 256 crank.rer source-revision > SHA256SUMS)
 ```
+
+After the backup succeeds, choose an unused path for the receiving checkout
+and replace the example owner email. Leave the source checkout stopped while
+you restore.
+
+```sh
+(cd "$backup_dir" && shasum -a 256 -c SHA256SUMS) &&
+  git worktree add --detach ../crank-restore "$(cat "$backup_dir/source-revision")" &&
+  cd ../crank-restore &&
+  rer install &&
+  rer import --input "$backup_dir/crank.rer" --yes &&
+  rer setup --owner-email you@example.com &&
+  rer dev
+```
+
+After import, inspect the receipt for activation changes and confirm the
+workflows and run history before adopting any work. Start with the exact
+recorded source revision, then rehearse a newer version separately. The CLI
+operates on local installation state. For hosted product data use the **Data**
+and **Operations** screens above.
 
 Supply your own owner email. The archive must be a regular private file; use
 `chmod 600` on it before import. Set up the destination's owner and private
@@ -103,6 +150,31 @@ again; restored history does not recreate their sign-in access.
 Review the restored flow destinations and run history before activating flows
 or deliberately replaying any eligible failed run. Restore preserves history;
 it does not undo an effect that already happened at a destination.
+
+## Upgrade a customized installation
+
+1. Stop the source app. Commit the edition's source changes, including branding,
+   graph templates and any added migrations, and record `git rev-parse HEAD`
+   with a fresh private `.rer` export. The archive carries saved workflow drafts,
+   published graph versions and retained runs. Git carries the edition source
+   and its defaults. Keep the matching source revision and archive together.
+   Retain private settings and any data-class key file separately.
+2. Integrate the new seed revision on a separate branch. Preserve the Crank
+   product, database and binding identifiers and all applied migration files.
+   Add new migrations at the end of the history. Inspect the merged branding,
+   pinned runtime and dependencies, and any changes to the archive policy.
+3. Rehearse recovery in an empty worktree at the upgrade revision using the
+   commands above, substituting that revision for `HEAD`. Keep the original
+   checkout and its state for recovery. If a restore reports `schema_mismatch`,
+   retry into a separate empty checkout at the recorded source revision and
+   test a supported forward migration from there. Preserve the original
+   archive and migration history while resolving the incompatibility.
+4. Check a known run and its custom column and search result, inspect draft and
+   published versions, and export again to a new path. Check that restored work
+   is inactive. Reapply installation settings and review pending work before
+   granting the receiving installation authority. Keep the old revision and
+   its pre-upgrade archive for rollback. A newer archive can require schema
+   changes the old revision does not have.
 
 ## Erase a run
 
@@ -256,9 +328,20 @@ execution authority. Runtime input/output/trace stays in the ordinary calling
 run's DATA-003 custody and DATA-002 erasure. Published component references and
 definition digests are checked during staging before an archive commits.
 
-Operational tables, records, mutation receipts and value-free replay fences are portable. Tables and old operation receipts normalize inactive. The receiving native owner reviews the complete table digest and explicitly adopts it; ordinary workflow publication is still required, and an imported operation receipt never authorizes replay. Paused record erasure uses the shared journal so later journals block old records. Only non-sensitive integer/list state is supported; general record/form custody remains unimplemented.
+Operational tables, records, mutation receipts and value-free replay fences are portable. Tables and old operation receipts normalize inactive. The receiving native owner reviews the complete table digest and explicitly adopts it; ordinary workflow publication is still required, and an imported operation receipt never authorizes replay. Paused record erasure uses the shared journal so later journals block old records. Operational tables hold non-sensitive integer and list state.
 
 Operational state erasure retains append-only actor/time/opaque record and operation references, with no state values; existing operator erasure governs actor attribution.
+
+Named intake forms and their submission records are portable. Answers live in
+the corresponding run payload and follow its retention and erasure rules.
+Members’ receiving grants stay local. On restore, the owner can inspect or erase
+retained submissions while the form is inactive. Receiving again requires
+publishing the adopted workflow and expressly selecting the form’s members.
+The owner’s choice to resume a retained run at workflow publication leaves the
+form inactive and uses the original workflow version. A subject erasure that
+matches an intake submission includes its linked repair runs in the preview.
+An erased submission’s event digest prevents the same key from creating a new
+run, including after the form is published again.
 
 Independent invoice obligations use the existing sealed run input, output,
 reconciliation trace and approval proposal and decision records. The complete

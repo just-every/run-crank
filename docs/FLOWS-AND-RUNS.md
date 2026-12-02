@@ -30,6 +30,11 @@ Open **Runs** (`/app/runs`), or select **View runs** on a flow. The list shows
 the newest 200 runs across the workspace; **View runs** filters that list.
 Select the event ID to open **Run details**.
 
+When a native workflow uses **Paths** to review exceptions, add a fallback
+for ordinary events. In graph JSON, `"fallback": {"steps": []}` lets an
+unmatched event continue at the next step after Paths. Without a fallback or
+always-run branch, a run that matches no path ends as **Stopped by filter**.
+
 Workflow runs on the same page lead with the columns their workflow version
 declares in `settings.run_columns` (such as Customer and Amount); a run whose
 version declares none leads with its workflow's name.

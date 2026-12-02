@@ -31,7 +31,7 @@
       "browser": false,
       "hosted": false,
       "commands": [
-        "node --test --test-concurrency=1 tests/crank.test.mjs tests/ownership.test.mjs tests/skills.test.mjs"
+        "node --test --test-concurrency=1 tests/crank.test.mjs tests/make-blueprint.test.mjs tests/workato-import.test.mjs tests/ownership.test.mjs tests/skills.test.mjs"
       ]
     },
     {
@@ -57,6 +57,7 @@
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/digests\" node tests/digest-browser.mjs",
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/subflows\" node tests/run-notices-browser.mjs",
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/team\" node tests/team-browser.mjs",
+        "node tests/schedule-browser.mjs",
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/samples\" node tests/sample-browser.mjs"
       ]
     },
@@ -93,10 +94,14 @@
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/mcp-client\" node tests/mcp-client-browser.mjs",
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/migration\" node tests/migration-browser.mjs",
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/authoring\" node tests/authoring-browser.mjs",
+        "sudo \"$(command -v node)\" tests/executor-python-dependencies.mjs",
         "sudo \"$(command -v node)\" tests/executor-linux.mjs",
         "node --test --test-concurrency=1 tests/triggers.test.mjs tests/followups.test.mjs tests/ops.test.mjs tests/platform.test.mjs"
       ]
     }
   ],
-  "nightly": []
+  "nightly": [],
+  "readers": {
+    "tests/executor-python-dependencies.mjs": []
+  }
 }

@@ -1,12 +1,15 @@
 import { branchesOf, type Graph } from './engine/graph'
+import { LOCAL_MODEL_ENDPOINT } from './engine/egress'
 import type { Step } from './engine/types'
 import { isObject } from './engine/values'
 import { stmt, type CrankEnv } from './model'
 import { type DataFlow, fields, recipient, queryFields, providerFlow } from './data-flow-types'
+import { workflowMail } from '../mail.server.mjs'
 
 /** Project graph request declarations without exposing input values. */
 export async function graphDataFlows(env: CrankEnv, credential: (id: unknown) => string) {
   const flows: DataFlow[] = []
+  const mail = workflowMail(env)
   const siblings = (await stmt(env, "SELECT id,sibling_binding_json FROM crank_connections WHERE app IN ('nook','orbit')").all<{ id: string; sibling_binding_json: string | null }>()).results
   const siblingOrigin = (connectionId: unknown) => { const row = siblings.find(c => c.id === connectionId); return row?.sibling_binding_json ? JSON.parse(row.sibling_binding_json).origin : 'Unbound sibling installation' }
   // Include old versions still retained by nonterminal work, not just the latest graph.
@@ -29,12 +32,25 @@ export async function graphDataFlows(env: CrankEnv, credential: (id: unknown) =>
         const path = prefix + step.id, input = isObject(step.input) ? step.input : {}
         if (step.type === 'paths') for (const b of branchesOf(step)) walk(b.steps, `${path}/${b.id}/`)
         else if (step.type === 'loop') walk(step.steps as Step[], `${path}/items/*/`)
+        else if (step.type === 'email.send') flows.push(providerFlow({
+          id: `version:${v.id}:${path}`, kind: step.type, label: `${v.name} · ${path}`, state: v.state,
+          recipients: [mail?.origin ?? 'Installation SMTP relay (unconfigured)', 'Mailboxes selected by the mapped recipients'],
+          purpose: 'Send a workflow email from the installation sender',
+          fields: ['sender and recipient email addresses', 'subject', 'plain-text body', 'message identifier'],
+          credentials: 'Optional installation SMTP credentials; sent only to the owner-configured relay over TLS',
+        }))
         else if (step.type === 'ai.classify') emit(path, 'ai.classify', { text: 'declared text only', categories: 'builder-selected category enum', model: 'pinned model identity' }, step.connection_id, ['https://api.openai.com'])
+        else if (step.type === 'ai.summarize') flows.push({
+          id: `version:${v.id}:${path}`, kind: step.type, label: `${v.name} · ${path}`, state: v.state,
+          recipients: [recipient(LOCAL_MODEL_ENDPOINT)], purpose: 'Summarize workflow text with the owner-run Ollama model',
+          fields: ['text', 'model tag'], credentials: 'None', region: 'Installation host (loopback)',
+          retention: 'Ollama host logging and retention are owner-controlled and unverified by Crank.',
+        })
         else if (step.type === 'hubspot.find_contact') emit(path,step.type,{email:'local exact comparison; not sent to provider',properties:'email, firstname and lastname projection',after:'opaque page cursor'},step.connection_id,['https://api.hubapi.com'])
         else if (step.type === 'microsoft_teams.find_user_by_email') emit(path,step.type,{email:'exact directory email',filter:'literal equality on mail and userPrincipalName',projection:'id, displayName, mail and userPrincipalName',page_token:'provider pagination token'},step.connection_id,['https://graph.microsoft.com'])
         else if (step.type === 'typeform.find_response') emit(path, step.type, { form_id: 'fixed selected form', response_id: 'one exact response identifier', response_type: 'completed', page_size: 'one result' }, step.connection_id, ['https://api.typeform.com'])
         else if (step.type === 'gmail.search_threads') emit(path, step.type, { query: 'Gmail search text', metadata_headers: 'declared header names', mailbox: 'selected managed connection' }, step.connection_id, ['https://gmail.googleapis.com'])
-        else if (step.type === 'code') emit(path,'code',{source:step.source,language:step.language,input},step.connection_id,[step.executor_url])
+        else if (step.type === 'code') emit(path,'code',{source:step.source,language:step.language,input,...(isObject(step.dependencies) && Object.keys(step.dependencies).length ? {'Python dependency names and versions':true} : {})},step.connection_id,[step.executor_url])
         else if ((step.type.startsWith('nook.') || step.type.startsWith('orbit.'))) emit(path,step.type,input,step.connection_id,[siblingOrigin(step.connection_id)])
         else if (step.type === 'quickbooks.find_invoice') emit(path,step.type,{ realm_id: 'selected sandbox company', doc_number: 'exact invoice document number' },step.connection_id,['https://sandbox-quickbooks.api.intuit.com'])
         else if (step.type.startsWith('quickbooks.')) emit(path,step.type,input,step.connection_id,['https://sandbox-quickbooks.api.intuit.com'])

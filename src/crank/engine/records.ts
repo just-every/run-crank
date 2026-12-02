@@ -3,6 +3,7 @@ import type { RunRow, WaitRow, WaitSpec } from './types'
 import { isObject } from './values'
 import { StepError } from './errors'
 import { indexStatement, openRow, sealText, targetFor } from '../ops/payload-seal'
+import { auditStatementWhen } from '../ops/audit'
 
 export interface StepRecord {
   run_id: string; path: string; step_id: string; type: string; status: 'running' | 'succeeded' | 'failed' | 'skipped' | 'waiting' | 'stopped' | 'uncertain'
@@ -59,13 +60,28 @@ export async function insertWait(env: CrankEnv, run: RunRow, path: string, spec:
   }
 }
 
+/** Revoke a decision whose dispatch terms changed, keeping its prior approval in the audit. */
+export async function refreshApproval(env: CrankEnv, run: RunRow, wait: WaitRow, proposal: unknown, reason: string) {
+  const plain = canonical(proposal), proposalDigest = await digest(plain)
+  const sealed = await sealText(await targetFor(env, run.workflow_id), plain)
+  const [updated] = await env.DB.batch([
+    stmt(env, `UPDATE crank_waits SET proposal_json=?,proposal_digest=?,reason=?,resolved_at=NULL,resolution_json=NULL,decided_by=NULL
+      WHERE id=? AND run_id=? AND kind='approval' AND resolution_json IS NOT NULL AND proposal_digest=?
+      AND EXISTS(SELECT 1 FROM crank_wf_runs WHERE id=? AND status='running' AND lease_id=?)`,
+    sealed, proposalDigest, reason, wait.id, run.id, wait.proposal_digest, run.id, run.lease_id),
+    auditStatementWhen(env, 'changes()=1', [], 'system:dispatch', 'run.approval_refresh', 'run', run.id,
+      { path: wait.path, prior_digest: wait.proposal_digest, digest: proposalDigest }, run.version_id),
+  ])
+  if (!updated.meta.changes) throw new StepError('authority', 'The run or approval changed before review could be refreshed')
+}
+
 /** Resolves a wait exactly once and queues its run; a second resolution changes nothing. */
-export async function resolveWait(env: CrankEnv, runId: string, path: string, resolution: unknown, decidedBy: string | null, extra: { digest?: string; at?: string; beforeExpiry?: boolean; guard?: {sql:string;args:unknown[]}; audit?: D1PreparedStatement } = {}) {
+export async function resolveWait(env: CrankEnv, runId: string, path: string, resolution: unknown, decidedBy: string | null, extra: { digest?: string; at?: string; beforeExpiry?: boolean; beforeApprovalDeadline?: boolean; guard?: {sql:string;args:unknown[]}; audit?: D1PreparedStatement } = {}) {
   const at = extra.at ?? now(), target = await targetFor(env, await workflowOf(env, runId)), plain = JSON.stringify(resolution), sealed = await sealText(target, plain)
   const index = await indexStatement(env, target, runId, [plain], 'EXISTS(SELECT 1 FROM crank_waits WHERE run_id=? AND path=? AND resolved_at=? AND resolution_json=?)', [runId, path, at, sealed])
   const results = await env.DB.batch([
-    stmt(env, `UPDATE crank_waits SET resolved_at=?,resolution_json=?,decided_by=? WHERE run_id=? AND path=? AND resolved_at IS NULL AND NOT EXISTS(SELECT 1 FROM crank_wf_runs r WHERE r.id=crank_waits.run_id AND json_extract(r.error_json,'$.category')='restore_fence')${extra.digest ? ' AND proposal_digest=?' : ''}${extra.beforeExpiry ? " AND kind='callback' AND (expires_at IS NULL OR expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now'))" : ''}${extra.guard ? ` AND (${extra.guard.sql})` : ''}`,
-      at, sealed, decidedBy, runId, path, ...(extra.digest ? [extra.digest] : []),...(extra.guard?.args ?? [])),
+    stmt(env, `UPDATE crank_waits SET resolved_at=?,resolution_json=?,decided_by=? WHERE run_id=? AND path=? AND resolved_at IS NULL AND NOT EXISTS(SELECT 1 FROM crank_wf_runs r WHERE r.id=crank_waits.run_id AND json_extract(r.error_json,'$.category')='restore_fence')${extra.digest ? ' AND proposal_digest=?' : ''}${extra.beforeExpiry ? " AND kind='callback' AND (expires_at IS NULL OR expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now'))" : ''}${extra.beforeApprovalDeadline ? " AND kind='approval' AND (due_at IS NULL OR due_at>max(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')))" : ''}${extra.guard ? ` AND (${extra.guard.sql})` : ''}`,
+      at, sealed, decidedBy, runId, path, ...(extra.digest ? [extra.digest] : []), ...(extra.beforeApprovalDeadline ? [now()] : []), ...(extra.guard?.args ?? [])),
     ...(extra.audit ? [extra.audit] : []),
     ...(index ? [index] : []),
     stmt(env, "UPDATE crank_wf_runs SET status='queued' WHERE id=? AND status IN ('waiting','awaiting_approval') AND EXISTS(SELECT 1 FROM crank_waits WHERE run_id=? AND path=? AND resolved_at=?)", runId, runId, path, at),
