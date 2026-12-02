@@ -1,0 +1,7 @@
+{
+  "opens": "the company’s service and contact page at / and an inquiry workflow draft in Flows",
+  "takes": {
+    "about": { "label": "public company introduction" },
+    "offers": { "label": "public services" }
+  }
+}

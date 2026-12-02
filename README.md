@@ -45,6 +45,22 @@ Already on an adaptation branch? Run `rer dev` from that checkout. See
 rehearsal, and [local launch recovery](RUN-LOCALLY.md#recover-a-first-launch)
 if a pinned download fails.
 
+## Set up for a company
+
+Run `rer setup --answers answers.json --non-interactive` with a private,
+mode-0600 answers file containing `OWNER_EMAIL` and a `company` object. Use
+`name`, `about`, `offers` (a list of objects with a `name`), and the contact
+fields `email`, `phone`, `address` and `website` for information customers may
+see. The installed home page shows these details and offers a staff sign-in.
+Customers can email about a service, call or follow the company's website
+when those details are supplied.
+
+On a fresh workspace, Flows opens with an inquiry triage draft formatted for
+the first listed service. Open the draft and use a synthetic inquiry with
+`reference`, `summary` and `reply_to` to test the follow-up record. If you
+provided no services, include a `service` field in the sample. The owner reviews and publishes the workflow through the usual controls. Setup creates
+the draft and its audit entry together and leaves existing workflows alone.
+
 ## Do the first jobs
 
 In a second terminal in this checkout, start the included receiving application

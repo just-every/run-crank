@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "4afb54aff4bb60a05f902e67bb9b20f8478c2d6cb76819ce8e17f142224c25b8"
+    "sha256": "9d3d2c3da185c87145cf5c4be73407cef3c62a260c352e25545b53d2cfec01de"
   },
   "components": [
     {
@@ -160,7 +160,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "9da91463d8082f06ec7f41d08335516e8849469a9acc3fdba63be7735b4d0d38",
+      "sha256": "dd4edd28ec21dbf501f4df0441b40fb56c7c36d5832143fb4d2848217f33bd49",
       "executable": false
     },
     "base-copies.json": {
@@ -280,7 +280,7 @@
       "executable": false
     },
     "docs/SOURCES.md": {
-      "sha256": "9ceb7a6353b234c1058a3f54b827cd01a33947e57b2a0d38cdfd00536f21b9da",
+      "sha256": "574ed503cceb8ba5fc12429ada6a5f7b5720bc8e9695ec15f1c302d58666d8bb",
       "executable": false
     },
     "docs/TEAM-ACCESS.md": {
@@ -1816,7 +1816,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "08d0375f953bc510bace3f2b500159d3cda791c27fd47ebf0bb9378dd3ca7365",
+      "sha256": "bdc9fbb220181a93c9f6ec0ca17e88f6243a35cf7da1b2f415e23db51c7b5e14",
       "executable": false
     },
     "packaging.json": {
@@ -1824,7 +1824,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "57602b4eec43220c32b7766cf05ce5ef2f7a553b64a388898cc61cca4815e1b7",
+      "sha256": "7be66fa87b96db8a4f0bfd5f535647e1e6e3925e599acb40ce6383266bda1005",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -2112,7 +2112,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "c48c6aa60d8ce440345d93735bf3e0359899f7a0e5ad5d7ef2a43a4525dbcf76",
+      "sha256": "356c30836662e2506f0c963df9a84701c65ba24ba5503642ae723b71442a8233",
       "executable": false
     },
     "RELEASE.json": {
@@ -3691,6 +3691,10 @@
       "sha256": "f3df0efff1bb6a1e493dc2c0fa87f747e7205788ef83b2db603a6ce8e8cf85f4",
       "executable": false
     },
+    "src/crank/first-run.ts": {
+      "sha256": "5115d869123c3d7d25d641c8dc7587156050f5385a31383b874750616c687c7e",
+      "executable": false
+    },
     "src/crank/flows.ts": {
       "sha256": "83a9192e2684fd7af2048989c3178e132bc09966b7454d563cefdb6d299c676a",
       "executable": false
@@ -4553,6 +4557,10 @@
     },
     "src/family/automation/README.md": {
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
+      "executable": false
+    },
+    "src/first-run.json": {
+      "sha256": "4d3cb77cac36e9bc043903a0339e28414623ae2c7fc639224daf7ca7bf572a38",
       "executable": false
     },
     "src/foundation/runtime/icon-head.ts": {
@@ -7020,7 +7028,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "9cd6f79a28cafe0cfb12a83b2629b9e9ec61c0baa3e9bc0d79404086a893a714",
+      "sha256": "e2c061c100cc937d3d966fce02850be62ffded71ab863f9dbdfdf4e7cfac65dd",
       "executable": false
     },
     "src/site/docs.d.ts": {

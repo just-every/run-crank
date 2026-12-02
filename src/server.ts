@@ -1,5 +1,7 @@
 import { withDemo } from './modules/demo/index.mjs'
 import { seedDemo } from './demo'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyFirstRun, companyContent, companyHome, firstOwner } from './crank/first-run'
 import { rejectedResponse } from './base/rejected-response'
 import start from '@tanstack/react-start/server-entry'
 import { Hono } from 'hono'
@@ -8,7 +10,7 @@ import { staticAssetResponse } from './base/static-assets'
 import { healthResponse } from './crank/health'
 import { lobbyResponse } from './base/lobby'
 import { setupStateResponse } from './base/setup-state'
-import { authResponse, runtimeBindings, type Bindings } from './auth.server'
+import { authResponse, operatorAuth, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
 import { appResponse, productApi } from './crank/ui/handler'
 import { publicHooks } from './crank/triggers/public'
@@ -29,7 +31,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo({
+const worker = {
   email: emailHandler,
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)
@@ -50,6 +52,8 @@ export default withDemo({
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return state
+    const home = await companyHome(request, bindings, async () => !!await operatorAuth(bindings).getSession(request))
+    if (home) return home
     const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
     if (lobby) return lobby
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
@@ -57,5 +61,18 @@ export default withDemo({
   // The per-minute executor pass: delays, queues, polls, schedules, holds and queued runs.
   async scheduled(controller, env, execution) {
     execution.waitUntil(schedulerPass(runtimeBindings(env), controller.scheduledTime))
+  },
+} satisfies ExportedHandler<Bindings>
+
+const initialized = withFirstRun<Bindings, typeof worker>(worker, { content: companyContent, apply: applyFirstRun })
+let ownerClaimed = false
+export default withDemo({
+  ...worker,
+  async fetch(request, env, execution) {
+    if (companyContent && env.RER_DEMO !== '1') {
+      ownerClaimed ||= !!await env.DB.prepare(firstOwner).first()
+      if (ownerClaimed) return initialized.fetch(request, env, execution)
+    }
+    return worker.fetch(request, env, execution)
   },
 } satisfies ExportedHandler<Bindings>, { seed: seedDemo })

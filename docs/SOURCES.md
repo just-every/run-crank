@@ -8,7 +8,7 @@ are refreshed to `feb76ac8321ff1275168cce10009291721064738` (rer 0.2.105);
 adaptations. The shared operator-auth runtime is at
 `e3e4d8af972f951a5afe38cb72f6de447ff83398` for the current runner's local persona links.
 Command tooling comes from the exact published package
-`@runeditrun/rer@0.2.134`. The installed edition-authoring CLI regenerates
+`@runeditrun/rer@0.2.174`. The installed edition-authoring CLI regenerates
 `sources.lock.json` after the source and documentation changes.
 
 Package-mode operation was informed by the public Coaster, Beam and Pier seeds.
