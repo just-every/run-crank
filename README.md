@@ -57,9 +57,11 @@ when those details are supplied.
 
 On a fresh workspace, Flows opens with an inquiry triage draft formatted for
 the first listed service. Open the draft and use a synthetic inquiry with
-`reference`, `summary` and `reply_to` to test the follow-up record. If you
-provided no services, include a `service` field in the sample. The owner reviews and publishes the workflow through the usual controls. Setup creates
-the draft and its audit entry together and leaves existing workflows alone.
+`reference`, `summary` and `reply_to` to test the follow-up record. Include
+`service` to specify a different service, or to name one if no services were
+provided. The owner reviews and publishes the workflow through the usual
+controls. Setup creates the draft and its audit entry together and leaves
+existing workflows alone.
 
 ## Do the first jobs
 

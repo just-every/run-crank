@@ -96,7 +96,8 @@
         "CRANK_EVIDENCE=\"$CRANK_EVIDENCE/authoring\" node tests/authoring-browser.mjs",
         "sudo \"$(command -v node)\" tests/executor-python-dependencies.mjs",
         "sudo \"$(command -v node)\" tests/executor-linux.mjs",
-        "node --test --test-concurrency=1 tests/triggers.test.mjs tests/followups.test.mjs tests/ops.test.mjs tests/platform.test.mjs"
+        "node --test --test-concurrency=1 tests/triggers.test.mjs tests/followups.test.mjs tests/ops.test.mjs tests/platform.test.mjs",
+        "node --test --test-concurrency=1 tests/first-run.test.mjs"
       ]
     }
   ],

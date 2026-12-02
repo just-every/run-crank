@@ -1816,7 +1816,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "bdc9fbb220181a93c9f6ec0ca17e88f6243a35cf7da1b2f415e23db51c7b5e14",
+      "sha256": "e37f1aef9370dcd2ae05768d2a5d86e650533aa352ab0246dbd1d11d194ee2a8",
       "executable": false
     },
     "packaging.json": {
@@ -2112,7 +2112,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "356c30836662e2506f0c963df9a84701c65ba24ba5503642ae723b71442a8233",
+      "sha256": "2d14148dfd541ec947054e5bab6aa14d4df08512b15217983cbe375513713604",
       "executable": false
     },
     "RELEASE.json": {
@@ -3256,7 +3256,7 @@
       "executable": false
     },
     "src/crank/archive-policy.mjs": {
-      "sha256": "c6e34124e8a32b414a9a550bdf889ab449890bf913493eb42451ea1786571f7b",
+      "sha256": "10b4a9ed95388dbf4a8476d1da300dd43832dd0c1f1a155293867e015f0622b2",
       "executable": false
     },
     "src/crank/archive-replay.d.mts": {
@@ -3692,7 +3692,7 @@
       "executable": false
     },
     "src/crank/first-run.ts": {
-      "sha256": "5115d869123c3d7d25d641c8dc7587156050f5385a31383b874750616c687c7e",
+      "sha256": "08d04463620c9a84ab81e04d9e76f7fcf350c0cef95bf5ab9800ec6c7c2d5b56",
       "executable": false
     },
     "src/crank/flows.ts": {
@@ -7028,7 +7028,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "e2c061c100cc937d3d966fce02850be62ffded71ab863f9dbdfdf4e7cfac65dd",
+      "sha256": "c910d904b7d2256c9c9819b0bb936d96cbe89766995ec26bf9c990073a73236e",
       "executable": false
     },
     "src/site/docs.d.ts": {
@@ -7507,6 +7507,10 @@
       "sha256": "84bf67de2ee3fd9a9564cfe64718e7f1d1c575cf15690f53a81ad30262426d37",
       "executable": false
     },
+    "tests/first-run.test.mjs": {
+      "sha256": "81293a9c6af460273ff0a1a98b4862f91f0a79448c080c3eb49a5f0623d492c4",
+      "executable": false
+    },
     "tests/fixtures/harbour-fulfilment.blueprint.json": {
       "sha256": "1a049ab633170a45240b99023963cc0edf2755dabb61b041b3b7ceecd515ce27",
       "executable": false
@@ -7604,7 +7608,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "3fc396feb4e96cfb4efc7422c4b48eb124709696de1f46ccb51a316f2e5784c4",
+      "sha256": "644c4b250c2514447a7f4df2f900d1c53eff091c0aedfe4365c6ba89125cb1ac",
       "executable": false
     },
     "tests/historical.test.mjs": {
@@ -8020,7 +8024,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "9978b5ecc5efac59b2b35e82bcbb4b01f94245ae0e8ee2260a70a2c9799c649a",
+      "sha256": "0bd1fc44c9f7fe74e3b5e9e066d496a5aacda23e3b42eefd2d5f5087dc7a6643",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

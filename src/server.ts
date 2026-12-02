@@ -34,8 +34,6 @@ function noTransform(response: Response): Response {
 const worker = {
   email: emailHandler,
   async fetch(request, env, execution) {
-    const asset = await staticAssetResponse(request, env)
-    if (asset) return asset
     const bindings = runtimeBindings(env)
     const business = await businessSettingsResponse(request, bindings)
     if (business) return business
@@ -69,7 +67,9 @@ let ownerClaimed = false
 export default withDemo({
   ...worker,
   async fetch(request, env, execution) {
-    if (companyContent && env.RER_DEMO !== '1') {
+    const asset = await staticAssetResponse(request, env)
+    if (asset) return asset
+    if (companyContent && env.RER_DEMO !== '1' && new URL(request.url).pathname !== '/health') {
       ownerClaimed ||= !!await env.DB.prepare(firstOwner).first()
       if (ownerClaimed) return initialized.fetch(request, env, execution)
     }

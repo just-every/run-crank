@@ -17,6 +17,7 @@ interface CompanyContent extends FirstRunContent {
   address?: string
   website?: string
   timeZone?: string
+  locale?: string
   offers?: { name: string }[]
 }
 
@@ -32,12 +33,13 @@ export async function applyFirstRun(env: Bindings, given: FirstRunContent) {
   const service = content.offers?.[0]?.name
   const name = service ? `${service} inquiry triage` : 'Customer inquiry triage'
   const description = 'Turn an inquiry into a follow-up record. Try a sample with reference, summary and reply_to.'
+  const serviceInput = '{{trigger.input.service}}'
   const { graph } = validateGraph({
     trigger: { type: 'manual', name: 'Start with an inquiry' },
     steps: [{
       id: 'follow_up', type: 'map', name: 'Prepare follow-up record',
       input: {
-        ...(service ? { service: { $literal: service } } : { service: '{{trigger.input.service}}' }),
+        service: service ? { $fn: 'text.default', args: { value: serviceInput, default: { $literal: service } } } : serviceInput,
         reference: '{{trigger.input.reference}}',
         summary: '{{trigger.input.summary}}',
         reply_to: '{{trigger.input.reply_to}}',
@@ -67,7 +69,7 @@ export async function companyHome(request: Request, env: Bindings, signedIn: () 
   if (!companyContent || env.RER_DEMO === '1' || new URL(request.url).pathname !== '/' ||
       !admitted(request, env.AUTH_ORIGIN) || !['GET', 'HEAD'].includes(request.method)) return null
 
-  const { about, email, phone, address, website, offers } = companyContent
+  const { about, email, phone, address, website, offers, locale = 'en' } = companyContent
   const mail = email && 'mailto:' + encodeURIComponent(email).replace('%40', '@')
   const phoneNumber = phone?.replace(/[(). -]/g, '')
   const services = offers?.length ? `<section><h2>Services</h2><ul>${offers.map(({ name }) => {
@@ -82,7 +84,7 @@ export async function companyHome(request: Request, env: Bindings, signedIn: () 
   ].join('')
   const frame = await themeFrame({ href: '/rer-theme.css', accentColor: branding.primaryColor })
   const staff = request.headers.has('cookie') && await signedIn()
-  const body = `<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  const body = `<!doctype html><html lang="${esc(locale)}"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>${esc(branding.name)}</title>${fontHead}${frame.head}</head><body><main>
     <h1>${esc(branding.name)}</h1>${about ? `<p>${esc(about)}</p>` : ''}${services}
     ${contact ? `<section><h2>Contact</h2><ul>${contact}</ul></section>` : ''}
