@@ -13,6 +13,7 @@ export class CsvIntake implements IntakeParser {
   private skipLf = false;
   private readonly limits: IntakeLimits;
   constructor(fields: readonly string[], limits: IntakeLimits) { this.limits = limits; this.allowed = new Set(fields); }
+  get header(): readonly string[] | undefined { return this.headers; }
   get row(): number { return this.line; }
   push(char: string): string | undefined {
     if (this.skipLf) {

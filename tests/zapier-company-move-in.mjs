@@ -13,7 +13,7 @@ function counts(input, carried, reported, ready = 0) {
 }
 
 async function decoded(response, status = 200) {
-  assert.equal(response.status, status, () => 'Unexpected response status for ' + response.url)
+  assert.equal(response.status, status)
   return response.json()
 }
 
@@ -109,7 +109,7 @@ export async function moveCompany(request, { signedOutStatus = 401 } = {}) {
   return { times, counts: { ...expected, people: appliedMembers.counts }, workflowIds: spots.map(index => applied.receipt.workflows[index].sourceId) }
 }
 
-export async function zapierCompanyMoveInJourney() {
+export async function zapierCompanyMoveInJourney(t) {
   const outbound = []
   const app = await harness('https://operations.example.com', {
     bindings: { OWNER_EMAIL: 'mira.vale@example.com' },
@@ -138,17 +138,23 @@ export async function zapierCompanyMoveInJourney() {
 
     // The imported member can start an ordinary sign-in in the test mail sink.
     // No invitation or membership confirmation is needed.
-    assert.equal((await app.send('/auth/magic-link', { email: 'claire.dupont@example.com', returnTo: '/app/account' })).status, 202)
-    const link = app.mail.at(-1).html.match(/href="([^"]*\/auth\/confirm\?token=[^"]+)"/)[1].replaceAll('&amp;', '&')
-    const signed = await app.send('/auth/confirm', { token: new URL(link, app.origin).searchParams.get('token') })
-    assert.equal(signed.status, 303)
-    const member = await app.send('/auth/session', undefined, signed.cookie)
-    assert.equal(member.value.operator.displayName, 'Claire, Dupré')
-    assert.equal(member.value.operator.role, 'member')
-    assert.equal(member.value.operator.status, 'active')
-    assert.match((await app.send('/app/account', undefined, signed.cookie)).text, /Claire, Dupré/)
-    assert.deepEqual(await app.get('workflows', signed.cookie), [], 'source CSV conveys no workflow authorization')
-    assert.equal((await request(prefix + 'members/plan', memberFile, 'text/csv', {}, signed.cookie)).status, 403)
+    for (const [email, name, role] of [
+      ['claire.dupont@example.com', 'Claire, Dupré', 'member'], ['kiran.rai@example.com', 'किरण राई', 'member'],
+      ['nora.silva@example.com', 'Nora “Nô” Silva', 'admin'], ['leon.wu@example.com', '吴理昂', 'admin'],
+      ['mina.park@example.com', '박민아', 'member'],
+    ]) {
+      assert.equal((await app.send('/auth/magic-link', { email, returnTo: '/app/account' })).status, 202)
+      const link = app.mail.at(-1).html.match(/href="([^"]*\/auth\/confirm\?token=[^"]+)"/)[1].replaceAll('&amp;', '&')
+      const signed = await app.send('/auth/confirm', { token: new URL(link, app.origin).searchParams.get('token') })
+      assert.equal(signed.status, 303)
+      const { operator } = (await app.send('/auth/session', undefined, signed.cookie)).value
+      assert.deepEqual([operator.displayName, operator.role, operator.status], [name, role, 'active'])
+      assert.ok((await app.send('/app/account', undefined, signed.cookie)).text.includes(name))
+      assert.deepEqual(await app.get('workflows', signed.cookie), [])
+      for (const route of ['plan', 'apply', 'members/plan', 'members/apply']) {
+        assert.equal((await request(prefix + route, '', 'text/csv', {}, signed.cookie)).status, 403)
+      }
+    }
 
     // Zapier’s v2 editor includes metadata and defaults even on a two-step Zap.
     const zap = JSON.parse(await readFile(new URL('../public/fixtures/zapier-zap.json', import.meta.url))).zaps[0]
@@ -165,5 +171,124 @@ export async function zapierCompanyMoveInJourney() {
     const v2Applied = await decoded(await request(prefix + 'apply',
       JSON.stringify({ planId: v2Plan.planId, reviewedFingerprint: v2Plan.fingerprint }), 'application/json'))
     assert.deepEqual(v2Applied.receipt.counts.workflows, counts(1, 1, 0))
+
+    await t.test('preserves the custom step title from a version 2 editor export', async () => {
+      const titled = structuredClone(zap)
+      const step = titled.nodes[post.id]
+      step.meta = { stepTitle: 'Collecteur – Montréal' }
+      step.title = null
+      const plan = await decoded(await request(prefix + 'plan', JSON.stringify({ metadata: { version: 2 }, zaps: [titled] }), 'application/json'))
+      const applied = await decoded(await request(prefix + 'apply', JSON.stringify({ planId: plan.planId, reviewedFingerprint: plan.fingerprint }), 'application/json'))
+      const readback = await app.get('workflows/' + applied.receipt.workflows[0].workflowId)
+      assert.equal(readback.draft.steps[0].name, step.meta.stepTitle)
+    })
+    const rosterHeader = 'Email address,Full name,Role,Last login date,Status'
+    const roster = (...rows) => [rosterHeader, ...rows].join('\n')
+    const planRoster = csv => request(prefix + 'members/plan', csv, 'text/csv')
+    const applyRoster = (csv, reviewed) => request(prefix + 'members/apply', csv, 'text/csv', { 'X-Reviewed-Fingerprint': reviewed })
+    await t.test('explicit and conflicting source statuses keep uncertain accounts out', async () => {
+      const csv = roster('blank@example.com,Blank,Admin,2026-11-01,',
+        'mixed@example.com,Mixed,Member,2026-11-01,Active', 'MIXED@example.com,Mixed,Member,2026-11-01,Inactive')
+      const plan = await decoded(await planRoster(csv))
+      const applied = await decoded(await applyRoster(csv, plan.fingerprint))
+      assert.deepEqual(applied.counts, { ...counts(3, 0, 3), created: 0 })
+      assert.equal((await app.db.prepare("SELECT COUNT(*) AS n FROM oa_operators WHERE email IN ('blank@example.com','mixed@example.com')").first()).n, 0)
+    })
+    await t.test('a partial or future date does not establish a previous sign-in', async () => {
+      const csv = ['Email,Name,Role,Last login', 'zero@example.com,Zero,Admin,0',
+        'future@example.com,Future,Admin,2999-05-01T12:00:00Z',
+        'invalid@example.com,Invalid,Admin,2026-02-30'].join('\n')
+      const plan = await decoded(await planRoster(csv))
+      const applied = await decoded(await applyRoster(csv, plan.fingerprint))
+      assert.deepEqual(applied.counts, { ...counts(3, 0, 3), created: 0 })
+      assert.equal((await app.db.prepare("SELECT COUNT(*) AS n FROM oa_operators WHERE email IN ('zero@example.com','future@example.com','invalid@example.com')").first()).n, 0)
+    })
+    await t.test('a reviewed existing account cannot become a new account on apply', async () => {
+      const csv = roster('move@example.com,Account,Admin,,Active')
+      const first = await decoded(await planRoster(csv))
+      await decoded(await applyRoster(csv, first.fingerprint))
+      const existing = await decoded(await planRoster(csv))
+      assert.equal(existing.records[0].status, 'unchanged')
+      await app.db.prepare("UPDATE oa_operators SET email='moved@example.com',version=version+1 WHERE email='move@example.com'").run()
+      assert.equal((await applyRoster(csv, existing.fingerprint)).status, 409)
+      assert.equal((await applyRoster(csv, first.fingerprint)).status, 409)
+      assert.equal((await app.db.prepare("SELECT COUNT(*) AS n FROM oa_operators WHERE email='move@example.com'").first()).n, 0)
+    })
+    await t.test('overlapping approvals converge on the same account and audit once', async () => {
+      const csv = roster('overlap@example.com,Overlap,Member,,Active')
+      const plan = await decoded(await planRoster(csv))
+      const before = await app.db.prepare("SELECT count(*) AS n FROM crank_audit WHERE action='import.zapier_members'").first('n')
+      const responses = await Promise.all(Array.from({ length: 3 }, () => applyRoster(csv, plan.fingerprint)))
+      const receipts = await Promise.all(responses.map(response => decoded(response)))
+      assert.equal(receipts.reduce((sum, receipt) => sum + receipt.counts.created, 0), 1)
+      assert.equal(new Set(receipts.map(receipt => receipt.records[0].operatorId)).size, 1)
+      assert.equal(await app.db.prepare("SELECT count(*) AS n FROM crank_audit WHERE action='import.zapier_members'").first('n'), before + 1)
+    })
+    await t.test('a valid empty member export has a zero-row receipt', async () => {
+      const csv = rosterHeader + '\r\n'
+      const plan = await decoded(await planRoster(csv))
+      assert.deepEqual((await decoded(await applyRoster(csv, plan.fingerprint))).counts, { ...counts(0, 0, 0), created: 0 })
+    })
+
+    const workflowPlan = input => request(prefix + 'plan', input, 'application/json')
+    const cancel = plan => app.send('/api/operator/import/undo', { planId: plan.planId }, app.owner, { 'X-Import-Source': 'zapier' })
+    const bundle = (...zaps) => JSON.stringify({metadata: {version:'gdpr_v1'}, zaps})
+    await t.test('accounts for every step in the redacted published version 2 export', async () => {
+      const file = await readFile(new URL('./fixtures/zapier-community-v2.json', import.meta.url))
+      const plan = await decoded(await workflowPlan(file))
+      try {
+        assert.deepEqual(plan.receipt.counts, { workflows: counts(1, 0, 1), steps: counts(3, 0, 3), connection_references: counts(1, 0, 1) })
+        const before = await app.get('workflows')
+        const response = await request(prefix + 'apply', JSON.stringify({planId: plan.planId, reviewedFingerprint: plan.fingerprint}), 'application/json')
+        assert.equal(response.status, 422)
+        assert.deepEqual(await app.get('workflows'), before)
+      } finally { await cancel(plan) }
+    })
+    await t.test('a rejected replacement is accounted for even when the earlier draft still exists', async () => {
+      const changed = structuredClone(sourceZaps[0])
+      Object.values(changed.nodes)[1].params.file = 'attachment'
+      const plan = await decoded(await workflowPlan(bundle(changed)))
+      try {
+        assert.equal(plan.rejected.length, 1)
+        assert.deepEqual(plan.receipt.counts.workflows, counts(1, 0, 1))
+        assert.deepEqual(plan.receipt.counts.steps, counts(2, 0, 2))
+        assert.ok(plan.receipt.workflows[0].reason)
+      } finally { await cancel(plan) }
+    })
+    await t.test('each use of a shared source connection has its own receipt entry', async () => {
+      const shared = structuredClone(sourceZaps[27])
+      const plan = await decoded(await workflowPlan(bundle(shared, { ...shared, id: shared.id + 1 })))
+      try {
+        assert.deepEqual(plan.receipt.counts.connection_references, counts(2, 0, 2))
+        assert.equal(new Set(plan.receipt.connection_references.flatMap(row => row.references)).size, 2)
+      } finally { await cancel(plan) }
+    })
+    await t.test('native readback keeps representable amounts and currency on retry', async () => {
+      const invoice = structuredClone(sourceZaps[1])
+      Object.values(invoice.nodes)[1].params.data = { amount: 'RAW_AMOUNT', currency: 'CAD', invoice_number: '000102' }
+      const plan = await decoded(await workflowPlan(bundle(invoice).replace('"RAW_AMOUNT"', '2990e-2')))
+      const approve = () => request(prefix + 'apply', JSON.stringify({ planId: plan.planId, reviewedFingerprint: plan.fingerprint }), 'application/json')
+      const first = await decoded(await approve())
+      const again = await decoded(await approve())
+      assert.deepEqual(first.receipt.workflows, again.receipt.workflows)
+      const native = await app.get('workflows/' + first.receipt.workflows[0].workflowId)
+      assert.deepEqual(native.draft.steps[0].input.body, {
+        amount: { $literal: 29.9 }, currency: { $literal: 'CAD' }, invoice_number: { $literal: '000102' },
+      })
+      assert.equal(native.status, 'draft')
+      assert.deepEqual(native.hooks, [])
+      assert.deepEqual(outbound, [])
+    })
+    await t.test('a draft cannot silently round an imported invoice amount', async () => {
+      const invoice = structuredClone(sourceZaps[1])
+      Object.values(invoice.nodes)[1].params.data = { amount: 'RAW_AMOUNT', currency: 'USD' }
+      const file = bundle(invoice).replace('"RAW_AMOUNT"', '98765432109876.54')
+      const response = await workflowPlan(file)
+      const refusal = await decoded(response, 422)
+      assert.equal(refusal.error, 'source_number_precision')
+      assert.deepEqual(refusal.details.pointers, ['/zaps/0'])
+      assert.equal(refusal.details.workflowsIn, 1)
+      assert.equal(refusal.details.workflowsCarried, 0)
+    })
   } finally { await app.close() }
 }

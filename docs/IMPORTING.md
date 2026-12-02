@@ -52,10 +52,12 @@ existing workspace.
 The person approving the CSV should confirm that its proposed members are still
 active in the source. The member usage export documents email, full name, role
 and last login. When the file has a status column, Crank requires Active.
-Without a status, Crank requires a recorded last login. The CSV limit is 500
-rows and 128 KiB. Removed members are absent from Zapier’s member exports.
+Without a status column, Crank requires a valid last login in the past.
+A blank status or conflicting source rows for an email require owner review.
+The CSV limit is 500 rows and 128 KiB. A header-only CSV produces a zero-row receipt.
 The owner row must match the signed-in Crank owner. Existing matching accounts
-are reused, and conflicting records remain as-is.
+are reused, and conflicting records remain as-is. If an account has changed
+since review, plan the roster again before approving it.
 
 | Source | Crank |
 | --- | --- |
@@ -64,10 +66,19 @@ are reused, and conflicting records remain as-is.
 | Source ownership, scopes and connection references | The installation owner owns the drafts. Zapier references convey no Crank grants or credentials. The owner reviews workflow sharing and consents to any fresh connections. |
 | Unmapped workflow or member data | The receipt identifies records by source ID, file pointer or CSV row number. Usage totals, last login, editor metadata, old intake addresses and timestamps stay in the source files. |
 
+The workflow receipt counts every reference to a source connection, including
+multiple steps using the same account. A replacement that cannot be mapped is
+reported against the new source row. Its existing draft stays in Crank.
+If a JSON number would change value in the native HTTP body, the file is
+refused before upload. The refusal identifies the affected Zaps and reports
+zero workflows imported.
+
 The Northstar test fixtures are synthetic and follow the Classic workflow JSON
 and member usage CSV formats. Zapier documents the download and the member CSV
 fields. Its community has shared a Classic version 2 workflow with ID-keyed
-nodes and editor metadata. Live export and provider parity remain unverified.
+nodes and editor metadata. The regression suite exercises a redacted copy of
+that published export, retaining its Slack trigger, paused Delay and Filter,
+and checking all three step dispositions. Live provider parity remains unverified.
 [Member data export](https://help.zapier.com/hc/en-us/articles/46950572020621-Export-member-task-usage-data-in-your-Team-or-Enterprise-account) ·
 [Classic version 2 example](https://community.zapier.com/troubleshooting-99/slack-google-drive-file-uploads-hydrate-text-instead-of-real-file-works-in-testing-and-on-replays-fails-on-live-runs-50382?postid=193341).
 

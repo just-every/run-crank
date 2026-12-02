@@ -1,0 +1,114 @@
+{
+  "metadata": {
+    "version": 2
+  },
+  "zaps": [
+    {
+      "id": 1,
+      "title": "Shared file review",
+      "nodes": {
+        "1": {
+          "id": 1,
+          "paused": false,
+          "type_of": "read",
+          "params": {
+            "channel": null,
+            "shared_file": true
+          },
+          "meta": {
+            "$editor": {
+              "has_automatic_issues": false
+            },
+            "timezone": "UTC",
+            "parammap": {}
+          },
+          "triple_stores": {
+            "copied_from": null,
+            "created_by": null,
+            "polling_interval_override": 0,
+            "block_and_release_limit_override": 0,
+            "spread_tasks": 1
+          },
+          "parent_id": null,
+          "root_id": null,
+          "action": "file",
+          "selected_api": "SlackCLIAPI@1.23.0",
+          "title": "Step 1",
+          "authentication_id": "123"
+        },
+        "2": {
+          "id": 2,
+          "paused": true,
+          "type_of": "write",
+          "params": {
+            "delay_for_unit": "minutes",
+            "delay_for_value": "2"
+          },
+          "meta": {
+            "$editor": {
+              "has_automatic_issues": true
+            },
+            "parammap": {}
+          },
+          "triple_stores": {
+            "copied_from": null,
+            "created_by": null,
+            "polling_interval_override": 0,
+            "block_and_release_limit_override": 0,
+            "spread_tasks": 1
+          },
+          "parent_id": 1,
+          "root_id": 1,
+          "action": "delay_for",
+          "selected_api": "DelayCLIAPI@1.0.4",
+          "title": null,
+          "authentication_id": null
+        },
+        "3": {
+          "id": 3,
+          "paused": true,
+          "type_of": "filter",
+          "params": {
+            "filter_criteria": [
+              {
+                "id": 1,
+                "group": 1,
+                "key": "1__filetype",
+                "value": "",
+                "match": "iexist",
+                "action": "continue"
+              },
+              {
+                "id": 2,
+                "group": 1,
+                "key": "1__filetype",
+                "value": "document",
+                "match": "iexact",
+                "action": "stop"
+              }
+            ]
+          },
+          "meta": {
+            "$editor": {
+              "has_automatic_issues": false
+            },
+            "stepTitle": "Step 3"
+          },
+          "triple_stores": {
+            "copied_from": null,
+            "created_by": null,
+            "polling_interval_override": 0,
+            "block_and_release_limit_override": 0,
+            "spread_tasks": 1
+          },
+          "parent_id": 2,
+          "root_id": 1,
+          "action": "filter",
+          "selected_api": "FilterAPI",
+          "title": "Step 3",
+          "authentication_id": null
+        }
+      }
+    }
+  ]
+}

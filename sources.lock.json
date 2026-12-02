@@ -164,7 +164,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3dc833d9727bc80a09ae8928908b822881b9a2f46305043c074d8b727af7a185",
+      "sha256": "60a1e84118a2c284f62d15f58d90b26d22ad4bb6398afcea95730c2459f5a993",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/IMPORTING.md": {
-      "sha256": "c8b699ee4c66d475dd9723a4cc1b61b411b78927a8f74f9ae374cdad44fc3ff2",
+      "sha256": "cc2cb9a7d9598e17dd991c0f373e745e8cda0d4eca76b32f9067978a2305eaf2",
       "executable": false
     },
     "docs/INBOUND-EMAIL.md": {
@@ -3732,7 +3732,7 @@
       "executable": false
     },
     "src/crank/import-door.ts": {
-      "sha256": "5cf15303ece6e014c059415092fa6de4cc84452b0cda91a76566d23873c6da93",
+      "sha256": "4aabe4f917424cba581be7ed7283c3911edcdf43e222495bfe9ae149a752f69b",
       "executable": false
     },
     "src/crank/import-target.ts": {
@@ -4520,19 +4520,19 @@
       "executable": false
     },
     "src/crank/zapier-classic.ts": {
-      "sha256": "82d97a4beb2f0c3b993ea97006564152cc3155bf075fd341b700a5e3513ec9c9",
+      "sha256": "4cf91a4c73a6b5fe0dd2a384d47f22b404f023e7b909ab5d000842beeb4c09e4",
       "executable": false
     },
     "src/crank/zapier-members.ts": {
-      "sha256": "2ebd0ade36e8c374f3a64426760a89e6a490df98a17be7a83c960ac93eb323e5",
+      "sha256": "d4bff58be483df64b74c6112522e251c137c96d987f4d994e085c6bd2d14d581",
       "executable": false
     },
     "src/crank/zapier-move-in.ts": {
-      "sha256": "923c9fcfa399a245c4747b52820a462d58e14afdf812d84332309c75d387b995",
+      "sha256": "f90850969379ab5f7d86e2182a97b546aeb433de0e72291b35de9d279541aa7e",
       "executable": false
     },
     "src/crank/zapier.ts": {
-      "sha256": "d6e1e3a7e63583a08933d2c8c01fab262030a5293082e4b58ee12eb2cdeb1529",
+      "sha256": "a3e7363e88a4d8b4e75481221af687a9c8b39f4e8ab3ae24c2f89cb585f8c711",
       "executable": false
     },
     "src/demo-usage.ts": {
@@ -5980,7 +5980,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/intake/csv.ts": {
-      "sha256": "5f34704d2e9e3814330342e50e8866471c924c0bab423109470f6bf48165d9f2",
+      "sha256": "e7c073df576b5c4bb98f924a41c510d4f65b6977ff1f75aef62d82583773b978",
       "executable": false
     },
     "src/modules/import-kit/src/door/intake/json.ts": {
@@ -7344,7 +7344,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "7cde47ce10ebd86fe5b1842df80c91c74d9f54d563b28a006b07b655ea11168b",
+      "sha256": "e020082d45f946a0a65afe15fd51dafa649dccfa5f8086cbc0a90467a07697c6",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {
@@ -7517,6 +7517,10 @@
     },
     "tests/fixtures/workato/operations.zip": {
       "sha256": "3b84dbc8586d3647e48323d49dcba7d653f8289460d29abf10c053cc9bd6b1e0",
+      "executable": false
+    },
+    "tests/fixtures/zapier-community-v2.json": {
+      "sha256": "a318f120c7179bf73ed5e41bb4fc4731c319736817df909cbf649df9fcd575dc",
       "executable": false
     },
     "tests/fixtures/zapier-northstar/member-data.csv": {
@@ -8020,11 +8024,11 @@
       "executable": false
     },
     "tests/zapier-company-move-in.mjs": {
-      "sha256": "b5ce7f29f79b15006e1b793a0ca4a7fda3393ace7577e4eaf4baccb327c03726",
+      "sha256": "0fd15bb0b1cb1a860dd528a083b780e7bf7c70d39580dd14d10d5a962e0485dc",
       "executable": false
     },
     "tests/zapier-import-journey.mjs": {
-      "sha256": "4251d1358efdf3e231e7338c4aac6298e8c45943d5dc491f4415b04db839abe3",
+      "sha256": "9e8c9171ece6a7cc6f0838f8f7c857f5de3dbc2fa62721e5620a99564855f2c9",
       "executable": false
     },
     "tsconfig.json": {

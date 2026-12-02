@@ -32,16 +32,17 @@ async function readFile(request: Request, type: string) {
 
 function workflowReceipt(snapshot: DoorSnapshot, applied?: Reconciliation) {
   const records = new Map(snapshot.records.map(record => [recordKey(record), record]))
+  const rejected = new Map(snapshot.plan.entries.filter(entry => entry.rejection).map(entry => [recordKey(entry.source), entry.rejection]))
   const conflicts = new Set(applied?.sourceIds.filter(row => row.status === 'mismatched').map(recordKey))
   const inputRecords = snapshot.plan.source.records
   const seen = new Set<string>()
-  const workflows = [], steps = [], connections = new Map<string, { references: string[]; reason: string }>()
+  const workflows = [], steps = [], connections: { references: string[]; reason: string }[] = []
   for (const source of inputRecords) {
     const key = recordKey(source), target = records.get(key)?.targets.find(row => row.kind === 'workflow')
     const pointer = source.location.pointer ?? ''
     const duplicate = seen.has(key)
     const reason = duplicate ? 'Duplicate source row.' : conflicts.has(key) ? 'Native readback differs from the import.' :
-      target ? undefined : records.get(key)?.explanation ?? 'No native workflow mapping.'
+      rejected.get(key) ?? (target ? undefined : records.get(key)?.explanation ?? 'No native workflow mapping.')
     const status = reason ? 'not_carried' : applied ? 'carried' : 'ready'
     workflows.push({ sourceId: source.sourceId, pointer, status, ...(reason ? { reason } : { workflowId: target!.id }) })
     seen.add(key)
@@ -50,10 +51,7 @@ function workflowReceipt(snapshot: DoorSnapshot, applied?: Reconciliation) {
       const stepPointer = pointer + '/nodes/' + stepId.replaceAll('~', '~0').replaceAll('/', '~1')
       steps.push({ pointer: stepPointer, status, ...(reason ? { reason } : {}) })
       if (!isObject(step) || step.authentication_id == null || step.authentication_id === '') continue
-      const identity = String(step.authentication_id)
-      const reference = connections.get(identity) ?? { references: [], reason: 'A Zapier connection reference conveys no Crank credentials or access. Rebind with fresh consent.' }
-      reference.references.push(stepPointer)
-      connections.set(identity, reference)
+      connections.push({ references: [stepPointer], reason: 'A Zapier connection reference conveys no Crank credentials or access. Rebind with fresh consent.' })
     }
   }
   const counts = <T extends { status: string }>(rows: T[]) => ({
@@ -63,8 +61,8 @@ function workflowReceipt(snapshot: DoorSnapshot, applied?: Reconciliation) {
     reported_not_carried: rows.filter(row => row.status === 'not_carried').length,
   })
   return { counts: { workflows: counts(workflows), steps: counts(steps),
-    connection_references: { in: connections.size, carried: 0, ready: 0, reported_not_carried: connections.size } },
-    workflows, steps, connection_references: [...connections.values()],
+    connection_references: { in: connections.length, carried: 0, ready: 0, reported_not_carried: connections.length } },
+    workflows, steps, connection_references: connections,
     notes: [
       'Crank creates inactive drafts. Source activation, owner IDs, folders, descriptions and timestamps remain in the export.',
       'Crank gives published workflows new webhook addresses. Source webhook addresses and external sender settings stay at the source.',

@@ -47,7 +47,8 @@ function editorOnly(value: unknown, field: 'meta' | 'triple_stores') {
   if (!isObject(value)) return false
   if (field === 'meta') return Object.entries(value).every(([key, setting]) => {
     if (key === '$editor') return isObject(setting) && Object.keys(setting).length === 1 && setting.has_automatic_issues === false
-    if (key === 'timezone' || key === 'stepTitle') return typeof setting === 'string'
+    if (key === 'timezone') return typeof setting === 'string'
+    if (key === 'stepTitle') return emptySetting(setting) || validTitle(setting)
     return key === 'parammap' && emptySetting(setting)
   })
   const defaults: Record<string, unknown> = {
@@ -184,8 +185,12 @@ function compile(value: Json, env: ImportTargetEnv) {
         if (!editorOnly(node[field], field as 'meta' | 'triple_stores')) gap(at + '.' + field, 'Unsupported step metadata')
         else if (Object.hasOwn(node, field)) notes.push({ field: at + '.' + field, reason: 'Zapier editor metadata and timezone remain source evidence.' })
       }
+      const editorTitle = isObject(node.meta) ? node.meta.stepTitle : undefined
+      const title = validTitle(editorTitle) ? editorTitle : validTitle(node.title) ? node.title : undefined
+      if (validTitle(editorTitle) && validTitle(node.title) && editorTitle !== node.title)
+        notes.push({ field: at + '.title', reason: 'The native step uses the custom editor title. The other title remains in the export.' })
       const params = object(node.params, 'Expected step settings')
-      nodes.set(key, { event, parent: zapId(node.parent_id), root: node.root_id, title: validTitle(node.title) ? node.title : undefined, params })
+      nodes.set(key, { event, parent: zapId(node.parent_id), root: node.root_id, title, params })
     } catch (error) { gap(at, (error as Error).message) }
   }
   const hook = [...nodes].find(([, node]) => node.event === EVENTS[0] && node.parent === null)

@@ -5033,7 +5033,8 @@
       "adapted": {
         "src/modules/import-kit/src/door/admission.ts": "feb76ac8321ff1275168cce10009291721064738",
         "src/modules/import-kit/src/door/jobs.ts": "feb76ac8321ff1275168cce10009291721064738",
-        "src/modules/import-kit/src/door/types.ts": "feb76ac8321ff1275168cce10009291721064738"
+        "src/modules/import-kit/src/door/types.ts": "feb76ac8321ff1275168cce10009291721064738",
+        "src/modules/import-kit/src/door/intake/csv.ts": "feb76ac8321ff1275168cce10009291721064738"
       },
       "acknowledged": {
         "src/modules/import-kit/src/door/admission.ts": {
@@ -5046,6 +5047,10 @@
         },
         "src/modules/import-kit/src/door/types.ts": {
           "sha256": "e982ae9487cd30d269a3664a98d63712e69063e3e11bdcaab39d6db6c1eca28e",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/intake/csv.ts": {
+          "sha256": "e7c073df576b5c4bb98f924a41c510d4f65b6977ff1f75aef62d82583773b978",
           "mode": "100644"
         }
       }

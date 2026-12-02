@@ -1,3 +1,4 @@
+import { DoorError } from '../modules/import-kit/src/door/protocol'
 import { sourceRefusal } from '../modules/import-kit/src/door/refusals'
 import type { ImportDoorSource } from '../modules/import-kit/src/door/types'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/provenance/identity'
@@ -128,6 +129,41 @@ function portableLiteral(value: Json): boolean {
   return true
 }
 
+// Compare decimal values, allowing equivalent JSON spellings such as 2.50 and
+// 25e-1. Native HTTP drafts serialize numbers with JavaScript's decimal printer.
+function decimalParts(text: string) {
+  const [mantissa, exponent = '0'] = text.toLowerCase().split('e')
+  const [integer, fraction = ''] = mantissa.replace(/^-/, '').split('.')
+  const digits = (integer + fraction).replace(/^0+/, '')
+  if (!digits.length) return '0'
+  let end = digits.length
+  while (digits[end - 1] === '0') end--
+  return (text.startsWith('-') ? '-' : '') + digits.slice(0, end) + 'e' +
+    (Number(exponent) - fraction.length + digits.length - end)
+}
+
+export function readZapierNumbers(text: string, pasted = false) {
+  const changed = new WeakSet<object>()
+  const file = JSON.parse(text, function (this: object, _key: string, value: unknown, context?: { source: string }) {
+    if (typeof value === 'number') {
+      const raw = context!.source
+      // The paste preview already gives unsafe integer POST fields a manual mapping diagnostic.
+      const manualInteger = pasted && Number.isInteger(value) && !Number.isSafeInteger(value) && /^-?\d+$/.test(raw)
+      if (!manualInteger && raw !== String(value) && (!Number.isFinite(value) || decimalParts(raw) !== decimalParts(String(value)))) changed.add(this)
+    } else if (value && typeof value === 'object' && changed.has(value)) changed.add(this)
+    return value
+  })
+  if (file && typeof file === 'object' && changed.has(file)) {
+    const zaps: unknown[] = Array.isArray(file.zaps) ? file.zaps : []
+    throw new DoorError('source_number_precision', 422, {
+      reason: 'A number changes value in native JSON. No workflows were imported. Review that number in the source before retrying.',
+      workflowsIn: zaps.length, workflowsCarried: 0,
+      pointers: zaps.flatMap((zap, index) => zap && typeof zap === 'object' && changed.has(zap) ? ['/zaps/' + index] : []),
+    })
+  }
+  return file
+}
+
 /** Inspect the complete file before any upload chunk can enter durable custody. */
 export async function screenZapierUpload(bytes: Uint8Array, limits: ReaderLimits) {
   let privateData = false
@@ -144,6 +180,7 @@ export async function screenZapierUpload(bytes: Uint8Array, limits: ReaderLimits
     }
     const conflict = source.diagnostics.find(item => item.code === 'DUPLICATE_SOURCE_CONFLICT')
     if (conflict) throw new ReaderError(conflict.code, conflict.location)
+    readZapierNumbers(new TextDecoder().decode(bytes))
   } catch (error) {
     throw sourceRefusal(error) ?? error
   }

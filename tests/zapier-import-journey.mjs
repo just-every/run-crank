@@ -141,6 +141,25 @@ export async function zapierImportJourney() {
       assert.equal((await status(a, 'n8n')).status, 404, 'n8n cannot read a Zapier plan')
       assert.equal((await status(b, 'zapier')).status, 404, 'the second owner cannot read the first plan')
 
+      const crossApply = await b.send('/api/operator/zapier/apply', {
+        planId: fields.planId, reviewedFingerprint: fields.reviewedFingerprint,
+      }, b.owner)
+      assert.equal(crossApply.status, 404)
+      const roster = 'Email,Name,Role,Last login\nshared@example.com,Shared,Admin,2025-10-01'
+      const members = (company, action, fingerprint) => company.mf.dispatchFetch(
+        company.origin + '/api/operator/zapier/members/' + action, {
+          method: 'POST', body: roster, headers: { origin: company.origin, cookie: company.owner,
+            'content-type': 'text/csv', ...(fingerprint && { 'X-Reviewed-Fingerprint': fingerprint }) },
+        })
+      const planA = await members(a, 'plan')
+      assert.equal(planA.status, 200)
+      const { fingerprint } = await planA.json()
+      assert.equal((await members(b, 'apply', fingerprint)).status, 409)
+      assert.equal((await members(a, 'apply', fingerprint)).status, 200)
+      const accountCount = company => company.db.prepare("SELECT count(*) AS n FROM oa_operators WHERE email='shared@example.com'").first('n')
+      assert.equal(await accountCount(a), 1)
+      assert.equal(await accountCount(b), 0)
+
       const secondCompany = await review(b, JSON.stringify({ ...document, zaps: [
         { ...first, title: 'Other company’s Zap', folder_id: 23, description: 'Intake for the other company' },
       ] }))

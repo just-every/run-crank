@@ -7,7 +7,7 @@ import { runtimeBindings } from '../auth.server'
 import { authority, authorize, requireOwner, requireWriteOrigin } from './access'
 import { IMPORT_DESTINATION, importFlowTargets } from './import-target.ts'
 import { N8N_MAX_WORKFLOWS, n8nSource } from './n8n.ts'
-import { screenZapierUpload } from './zapier-classic'
+import { readZapierNumbers, screenZapierUpload } from './zapier-classic'
 import { previewZapierDrafts, ZAPIER_NAMESPACE, zapierSource } from './zapier'
 import { makeSource, screenMakeBlueprint } from './make-blueprint'
 import { makeSource as makeRouterSource } from './make'
@@ -43,8 +43,8 @@ export async function screenedZapierImport(request: Request, env: CrankEnv, byte
   else {
     if (bytes.length > IMPORT_MAX_BYTES) throw new DoorError('source_byte_limit', 413)
     let source
-    try { source = JSON.parse(new TextDecoder().decode(bytes)) }
-    catch { throw new DoorError('source_parser_failed', 422) }
+    try { source = readZapierNumbers(new TextDecoder().decode(bytes), true) }
+    catch (error) { if (error instanceof DoorError) throw error; throw new DoorError('source_parser_failed', 422) }
     if (source?.metadata?.version !== 2) throw new DoorError('zapier_version_required', 422, { reason: 'Paste a version 2 Zapier export or upload the classic export file.' })
   }
   const headers = new Headers(request.headers)
