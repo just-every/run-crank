@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "findings": [
+    {
+      "rule": "secret.assignment",
+      "path": "tests/intake-forms-journey.mjs",
+      "blob": "d6bd2e98b943ad3720d853a46701dfdc23954547",
+      "reason": "business_key 'Inventory-301' is a synthetic intake-form record identifier in a test fixture (Crank's business key for a submission), not a credential; gitleaks generic-api-key matches it by the word key",
+      "reviewer": "sd-cw-int-1r2-2 (Opus builder)",
+      "date": "2026-12-02"
+    },
+    {
+      "rule": "secret.assignment",
+      "path": "tests/intake-forms-journey.mjs",
+      "blob": "303db2ac8094cc0f00a6e5a23f53a592ab229bc3",
+      "reason": "business_key 'Inventory-301' is a synthetic intake-form record identifier in a test fixture (Crank's business key for a submission), not a credential; gitleaks generic-api-key matches it by the word key",
+      "reviewer": "sd-cw-int-1r2-2 (Opus builder)",
+      "date": "2026-12-02"
+    }
+  ]
+}
