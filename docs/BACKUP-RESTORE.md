@@ -176,6 +176,34 @@ it does not undo an effect that already happened at a destination.
    its pre-upgrade archive for rollback. A newer archive can require schema
    changes the old revision does not have.
 
+## Recover drafts after an accidental import undo
+
+**Undo unused import** in **Move in** removes the unused drafts from that import.
+Privacy erasure and retention expiry have separate restore fences. Use the
+[deletion journal](#recover-an-older-backup-after-erasure) whenever later
+erasures apply. A change in active owners can leave an import tied to a
+different owner and make undo return `plan_custody_mismatch`. In that case,
+check the import history and draft links before attempting recovery.
+
+1. Hold writes and make a new backup of the current workspace. In an empty,
+   isolated checkout with external actions off, restore the last good archive
+   with the current backup as the later journal. For a local CLI restore,
+   import before setup and access drills, which can leave audit rows in a
+   workspace with no drafts or runs. Stop if validation refuses the restore.
+   Record the IDs and names of the missing drafts from the restored copy and
+   verify they are absent from the current workspace.
+2. Find the original credential-free n8n export. Keep its source workflow IDs
+   and review its contents against the restored drafts. In the current
+   workspace, an owner opens **Move in** and selects **Upload and plan** under
+   **Move from n8n**.
+   Approve only a plan that creates the missing drafts and leaves existing
+   records unchanged. Cancel if it proposes replacements or the source IDs
+   cannot be confirmed.
+3. Verify the drafts open at their original links and remain inactive. Check
+   that post-backup additions, edits and access changes still hold before
+   reopening the workspace. The new import records a new journal entry and
+   draft creation metadata.
+
 ## Erase a run
 
 1. In **Flows**, select **Pause flow** for the run's flow. Its status becomes `draft`.
