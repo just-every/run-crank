@@ -76,6 +76,11 @@ test('the first company page declares the installed company locale', async () =>
   assert.match(home.text, /<html lang="en-CA"/);
 });
 
+test('the hosted company page prevents proxy rewriting of its email links', async () => {
+  const home = await installed.send('/');
+  assert.ok(home.headers.get('cache-control')?.split(/,\s*/).includes('no-transform'));
+});
+
 test('first-run retries preserve the owner edit and the original draft history', async () => {
   const [{ id }] = await installed.get('workflows');
   const edited = await installed.post(`workflows/${id}/draft`, { name: 'Custom inquiry triage' });

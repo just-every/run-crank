@@ -60,8 +60,8 @@ the first listed service. Open the draft and use a synthetic inquiry with
 `reference`, `summary` and `reply_to` to test the follow-up record. Include
 `service` to specify a different service, or to name one if no services were
 provided. The owner reviews and publishes the workflow through the usual
-controls. Setup creates the draft and its audit entry together and leaves
-existing workflows alone.
+controls. The first app request after the owner claim creates the draft and
+its audit entry together when the workspace is empty.
 
 ## Do the first jobs
 

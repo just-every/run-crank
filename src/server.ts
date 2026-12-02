@@ -22,9 +22,8 @@ import { businessSettingsResponse } from './crank/agent-door/business'
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => healthResponse(context.env))
 
-// Start documents keep their own cache policy and add no-transform, so no proxy
-// rewrites the HTML React hydrates (Cloudflare's email address obfuscation
-// honours it; src/base/hydration/README.md).
+// Keep the document cache policy and prevent Cloudflare from rewriting the
+// HTML React hydrates or the company page's email links.
 function noTransform(response: Response): Response {
   const headers = new Headers(response.headers), policy = headers.get('cache-control')
   headers.set('cache-control', policy ? `${policy}, no-transform` : 'no-transform')
@@ -51,7 +50,7 @@ const worker = {
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return state
     const home = await companyHome(request, bindings, async () => !!await operatorAuth(bindings).getSession(request))
-    if (home) return home
+    if (home) return noTransform(home)
     const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
     if (lobby) return lobby
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))

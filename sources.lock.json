@@ -2112,7 +2112,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "2d14148dfd541ec947054e5bab6aa14d4df08512b15217983cbe375513713604",
+      "sha256": "29dd025ac97c9cb9e6b1b3098c984e03ef85a66e777805d0c4df7ac964330876",
       "executable": false
     },
     "RELEASE.json": {
@@ -7028,7 +7028,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "c910d904b7d2256c9c9819b0bb936d96cbe89766995ec26bf9c990073a73236e",
+      "sha256": "37b151e01b4bfe34c5c30ef6bf21cdbd4d2db6ef64063490bb8ce5f6404f1005",
       "executable": false
     },
     "src/site/docs.d.ts": {
@@ -7508,7 +7508,7 @@
       "executable": false
     },
     "tests/first-run.test.mjs": {
-      "sha256": "81293a9c6af460273ff0a1a98b4862f91f0a79448c080c3eb49a5f0623d492c4",
+      "sha256": "ee9fb81086852b6a2cb8a08926f5dc360c47f31c6190d23a019c34c278ffc396",
       "executable": false
     },
     "tests/fixtures/harbour-fulfilment.blueprint.json": {
