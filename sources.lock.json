@@ -7948,7 +7948,7 @@
       "executable": false
     },
     "tests/team-browser.mjs": {
-      "sha256": "e7235d2e2e67cf0d61a743c10571c475390b175236ff72bfe6950bdc0b4437f7",
+      "sha256": "c65241d7c4475843d9da07dd9ccb713859738ee38c5b954e62aaf8f1e7e93721",
       "executable": false
     },
     "tests/team.test.mjs": {
