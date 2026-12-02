@@ -7316,7 +7316,7 @@
       "executable": false
     },
     "tests/app.test.mjs": {
-      "sha256": "3cbf86d7575469dd6f92915bf26643ea65bda9f9e0dd7374a80e8cc3a96e4374",
+      "sha256": "415ef0270f8f244f3e9b0a32100776975e0f939088b610f88a82c290c2254451",
       "executable": false
     },
     "tests/approval-deadline-journey.mjs": {
