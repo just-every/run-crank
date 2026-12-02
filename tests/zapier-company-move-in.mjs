@@ -111,9 +111,18 @@ export async function moveCompany(request, { signedOutStatus = 401 } = {}) {
 
 export async function zapierCompanyMoveInJourney(t) {
   const outbound = []
+  let holdCommit
   const app = await harness('https://operations.example.com', {
     bindings: { OWNER_EMAIL: 'mira.vale@example.com' },
-    edge: async req => { outbound.push(req.url); return Response.json({}) },
+    memberImportBarrier: true,
+    edge: async req => {
+      if (req.url === 'https://member-commit.example/wait') {
+        const pause = holdCommit
+        holdCommit = undefined
+        if (pause) await pause()
+      } else outbound.push(req.url)
+      return Response.json({})
+    },
   })
   const request = (path, data, type, headers = {}, cookie = app.owner) => app.mf.dispatchFetch(app.origin + path, {
     method: data === undefined ? 'GET' : 'POST', redirect: 'manual',
@@ -218,8 +227,15 @@ export async function zapierCompanyMoveInJourney(t) {
       const csv = roster('overlap@example.com,Overlap,Member,,Active')
       const plan = await decoded(await planRoster(csv))
       const before = await app.db.prepare("SELECT count(*) AS n FROM crank_audit WHERE action='import.zapier_members'").first('n')
-      const responses = await Promise.all(Array.from({ length: 3 }, () => applyRoster(csv, plan.fingerprint)))
-      const receipts = await Promise.all(responses.map(response => decoded(response)))
+      const paused = Promise.withResolvers(), release = Promise.withResolvers()
+      holdCommit = async () => { paused.resolve(); await release.promise }
+      const first = applyRoster(csv, plan.fingerprint)
+      let second
+      try {
+        await Promise.race([paused.promise, first.then(() => { throw Error('First approval missed the commit boundary') })])
+        second = await decoded(await applyRoster(csv, plan.fingerprint))
+      } finally { release.resolve() }
+      const receipts = [second, await decoded(await first)]
       assert.equal(receipts.reduce((sum, receipt) => sum + receipt.counts.created, 0), 1)
       assert.equal(new Set(receipts.map(receipt => receipt.records[0].operatorId)).size, 1)
       assert.equal(await app.db.prepare("SELECT count(*) AS n FROM crank_audit WHERE action='import.zapier_members'").first('n'), before + 1)
@@ -238,6 +254,10 @@ export async function zapierCompanyMoveInJourney(t) {
       const plan = await decoded(await workflowPlan(file))
       try {
         assert.deepEqual(plan.receipt.counts, { workflows: counts(1, 0, 1), steps: counts(3, 0, 3), connection_references: counts(1, 0, 1) })
+        const [trigger, delay, filter] = plan.receipt.steps
+        assert.match(trigger.reason, /SlackCLIAPI\/read\/file/)
+        assert.match(delay.reason, /DelayCLIAPI\/write\/delay_for/)
+        assert.match(filter.reason, /Paused steps/)
         const before = await app.get('workflows')
         const response = await request(prefix + 'apply', JSON.stringify({planId: plan.planId, reviewedFingerprint: plan.fingerprint}), 'application/json')
         assert.equal(response.status, 422)

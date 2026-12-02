@@ -32,7 +32,7 @@ async function readFile(request: Request, type: string) {
 
 function workflowReceipt(snapshot: DoorSnapshot, applied?: Reconciliation) {
   const records = new Map(snapshot.records.map(record => [recordKey(record), record]))
-  const rejected = new Map(snapshot.plan.entries.filter(entry => entry.rejection).map(entry => [recordKey(entry.source), entry.rejection]))
+  const rejected = new Map(snapshot.plan.entries.filter(entry => entry.rejection).map(entry => [recordKey(entry.source), entry]))
   const conflicts = new Set(applied?.sourceIds.filter(row => row.status === 'mismatched').map(recordKey))
   const inputRecords = snapshot.plan.source.records
   const seen = new Set<string>()
@@ -41,15 +41,19 @@ function workflowReceipt(snapshot: DoorSnapshot, applied?: Reconciliation) {
     const key = recordKey(source), target = records.get(key)?.targets.find(row => row.kind === 'workflow')
     const pointer = source.location.pointer ?? ''
     const duplicate = seen.has(key)
+    const rejection = rejected.get(key)
+    const manual = rejection?.unmapped.filter(note => note.reason.startsWith('Manual conversion required.')) ?? []
+    const stepReasons = new Map(manual.map(note => [note.field?.split('.')[0], note.reason]))
     const reason = duplicate ? 'Duplicate source row.' : conflicts.has(key) ? 'Native readback differs from the import.' :
-      rejected.get(key) ?? (target ? undefined : records.get(key)?.explanation ?? 'No native workflow mapping.')
+      manual[0]?.reason ?? rejection?.rejection ?? (target ? undefined : records.get(key)?.explanation ?? 'No native workflow mapping.')
     const status = reason ? 'not_carried' : applied ? 'carried' : 'ready'
     workflows.push({ sourceId: source.sourceId, pointer, status, ...(reason ? { reason } : { workflowId: target!.id }) })
     seen.add(key)
     const payload = source.payload, zap = isObject(payload) && isObject(payload.zap) ? payload.zap : undefined
-    for (const [stepId, step] of Object.entries(isObject(zap?.nodes) ? zap.nodes : {})) {
+    const nodes = Object.entries(isObject(zap?.nodes) ? zap.nodes : {})
+    for (const [index, [stepId, step]] of nodes.entries()) {
       const stepPointer = pointer + '/nodes/' + stepId.replaceAll('~', '~0').replaceAll('/', '~1')
-      steps.push({ pointer: stepPointer, status, ...(reason ? { reason } : {}) })
+      steps.push({ pointer: stepPointer, status, ...(reason ? { reason: duplicate ? reason : stepReasons.get('Step ' + (index + 1)) ?? reason } : {}) })
       if (!isObject(step) || step.authentication_id == null || step.authentication_id === '') continue
       connections.push({ references: [stepPointer], reason: 'A Zapier connection reference conveys no Crank credentials or access. Rebind with fresh consent.' })
     }

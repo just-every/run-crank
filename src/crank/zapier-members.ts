@@ -3,7 +3,7 @@ import { CsvIntake } from '../modules/import-kit/src/door/intake/csv'
 import { DoorError } from '../modules/import-kit/src/door/protocol'
 import { parseDate } from './engine/dates'
 import { guardedBatch } from './access'
-import { canonical, digest, id, stmt, type Actor, type CrankEnv } from './model'
+import { canonical, CrankError, digest, id, stmt, type Actor, type CrankEnv } from './model'
 import { auditStatement } from './ops/audit'
 
 const columns = {
@@ -63,6 +63,18 @@ function parseMembers(text: string): MemberRow[] {
  * resurrected. New operators start active without an invitation, link or mail. */
 export async function zapierMembers(env: CrankEnv, actor: Actor, text: string, reviewed?: string) {
   const rows = parseMembers(text)
+  const source = await digest(canonical(['zapier-members', actor.id, await digest(text)]))
+  const attempt = () => memberReceipt(env, actor, rows, source, reviewed)
+  try { return await attempt() }
+  catch (error) {
+    // A simultaneous approval can win the write fence. Re-read under owner
+    // authority once to acknowledge its receipt or refuse the changed review.
+    if (reviewed === undefined || !(error instanceof CrankError) || error.status !== 403) throw error
+    return attempt()
+  }
+}
+
+async function memberReceipt(env: CrankEnv, actor: Actor, rows: MemberRow[], source: string, reviewed?: string) {
   const groups = new Map<string, MemberRow[]>()
   for (const row of rows) {
     const email = 'person' in row ? row.person.email : row.email
@@ -71,9 +83,16 @@ export async function zapierMembers(env: CrankEnv, actor: Actor, text: string, r
     group.push(row)
     groups.set(email, group)
   }
-  const { results } = await stmt(env, 'SELECT id,email,display_name,role,status,version FROM oa_operators WHERE email IN (SELECT value FROM json_each(?))',
-    JSON.stringify([...groups.keys()])).all<Operator>()
-  const operators = new Map(results.map(row => [row.email, row]))
+  const [accounts, imports] = await guardedBatch(env, actor, 'owner', [
+    stmt(env, 'SELECT id,email,display_name,role,status,version FROM oa_operators WHERE email IN (SELECT value FROM json_each(?))',
+      JSON.stringify([...groups.keys()])),
+    stmt(env, `SELECT id,json_extract(detail_json,'$.reviewed') AS reviewed,
+      json_extract(detail_json,'$.appliedState') AS appliedState FROM crank_audit
+      WHERE action='import.zapier_members' AND actor_id=? AND subject_id=? ORDER BY rowid DESC LIMIT 1`,
+      actor.id, source),
+  ])
+  const operators = new Map((accounts.results as Operator[]).map(row => [row.email, row]))
+  const latest = imports.results[0] as { id: string; reviewed: string; appliedState: string } | undefined
   const accepted: { person: Person; existing: Operator | null; operatorId: string }[] = []
   const records = rows.map(row => {
     if (!('person' in row)) return { row: row.row, status: row.status, reason: row.reason }
@@ -95,11 +114,6 @@ export async function zapierMembers(env: CrankEnv, actor: Actor, text: string, r
     return { row: row.row, status: existing ? ('unchanged' as const) : ('ready' as const), operatorId: existing?.id ?? null, ...(note ? { note } : {}) }
   })
   const added = accepted.filter(row => !row.existing)
-  const source = await digest(canonical(['zapier-members', actor.id, await digest(text)]))
-  const latest = await stmt(env, `SELECT id,json_extract(detail_json,'$.reviewed') AS reviewed,
-    json_extract(detail_json,'$.appliedState') AS appliedState FROM crank_audit
-    WHERE action='import.zapier_members' AND actor_id=? AND subject_id=? ORDER BY rowid DESC LIMIT 1`,
-    actor.id, source).first<{ id: string; reviewed: string; appliedState: string }>()
   // Bind the decision to each reviewed native identity and to the last import of
   // this file. A retry can acknowledge its committed result only while it still matches.
   const stateHash = (afterInsert: boolean) => digest(canonical([

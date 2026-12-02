@@ -4524,11 +4524,11 @@
       "executable": false
     },
     "src/crank/zapier-members.ts": {
-      "sha256": "d4bff58be483df64b74c6112522e251c137c96d987f4d994e085c6bd2d14d581",
+      "sha256": "0ca1e39a0fec1151eff5f8b42867d69488715151fb5cc4944c7647c5b3c6f6ed",
       "executable": false
     },
     "src/crank/zapier-move-in.ts": {
-      "sha256": "f90850969379ab5f7d86e2182a97b546aeb433de0e72291b35de9d279541aa7e",
+      "sha256": "96302c868db4e30d8cae3454c276539b239b293b24001cde420d77b89547852f",
       "executable": false
     },
     "src/crank/zapier.ts": {
@@ -7616,7 +7616,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "3fc396feb4e96cfb4efc7422c4b48eb124709696de1f46ccb51a316f2e5784c4",
+      "sha256": "3ee5a2db9b6381d56f6575aaad3bdec29051361051bf02b46d3d5b8acad8135b",
       "executable": false
     },
     "tests/historical.test.mjs": {
@@ -8024,7 +8024,7 @@
       "executable": false
     },
     "tests/zapier-company-move-in.mjs": {
-      "sha256": "0fd15bb0b1cb1a860dd528a083b780e7bf7c70d39580dd14d10d5a962e0485dc",
+      "sha256": "14437a083a57c165246965d4d4cff0b0d498f34cc19289bf1bb85623b4cf0cf7",
       "executable": false
     },
     "tests/zapier-import-journey.mjs": {
