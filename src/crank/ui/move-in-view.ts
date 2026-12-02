@@ -88,6 +88,7 @@ export function importView(entries:any[], settings:{enabled:boolean;revokedKids:
 /** The owner reviews counts, rejections, removed credentials and differences before approving this exact plan. */
 export function previewView(plan:any, provider:ImportProvider = 'n8n') {
   const s = plan.summary, d = plan.differences
+  const cancelOnly = provider === 'n8n' ? ' name="cancelOnly" value="true"' : ''
   const rejected = plan.rejected.map((r:any)=>`<li>${esc(r.sourceId)}: ${esc(r.reason)}</li>`)
   const supported = plan.diagnostics.filter((n:any)=>String(n.message ?? '').startsWith('Supported '))
   const omitted = provider === 'n8n' ? plan.diagnostics.filter((n:any)=>String(n.message ?? '').startsWith('Omitted ')) : []
@@ -100,7 +101,7 @@ export function previewView(plan:any, provider:ImportProvider = 'n8n') {
   <p class="notice">${provider === 'zapier'
     ? 'Review and test the inactive drafts with a sender that posts one JSON object per request. Other Catch Hook request shapes and methods need manual review. Use the new Crank webhook address when you switch senders. Zaps marked for manual conversion create no drafts.'
     : 'All imports remain inactive drafts. Review native workflow steps and explicitly publish them. The two-node flows require activation and human approval. The original n8n webhook URL is not retained as a live endpoint.'}</p>
-  ${rejected.length?`<p class="notice">Resolve every manual conversion and upload the complete graph again.</p><form method="post" action="/app/import/undo">${hidden('planId',plan.planId)}${providerField(provider)}<button class="btn btn-secondary">Cancel plan</button></form></section>`:`<form method="post" action="/app/import/apply">${hidden('planId',plan.planId)}${providerField(provider)}${hidden('reviewedFingerprint',plan.fingerprint)}<p class="mono flow-id">Plan ${esc(plan.fingerprint)}</p><div class="actions"><button class="btn btn-primary">Approve this plan</button><button class="btn btn-secondary" formaction="/app/import/undo" formnovalidate>Cancel plan</button></div></form></section>`}`
+  ${rejected.length?`<p class="notice">Resolve every manual conversion and upload the complete graph again.</p><form method="post" action="/app/import/undo">${hidden('planId',plan.planId)}${providerField(provider)}<button class="btn btn-secondary"${cancelOnly}>Cancel plan</button></form></section>`:`<form method="post" action="/app/import/apply">${hidden('planId',plan.planId)}${providerField(provider)}${hidden('reviewedFingerprint',plan.fingerprint)}<p class="mono flow-id">Plan ${esc(plan.fingerprint)}</p><div class="actions"><button class="btn btn-primary">Approve this plan</button><button class="btn btn-secondary" formaction="/app/import/undo"${cancelOnly} formnovalidate>Cancel plan</button></div></form></section>`}`
 }
 
 export function workatoPreviewView(plan:any) {
@@ -165,7 +166,8 @@ export function appliedView(report:any, source = 'n8n') {
 
 export function refusalView(body:any, provider:ImportProvider = 'n8n') {
   const where = body?.details?.row ? ` (record ${esc(body.details.row)}${body.details.pointer?` at ${esc(body.details.pointer)}`:''})` : ''
-  const reason = provider === 'zapier' && body?.error === 'source_parser_failed'
+  const reason = body?.error === 'plan_cancel_refused' ? 'This plan already has an approval or an import job. Cancel left its records in place.'
+    : provider === 'zapier' && body?.error === 'source_parser_failed'
     ? 'Choose a Zapier Team or Enterprise workflow export containing at least one Zap.'
     : body?.details?.reason ?? body?.error ?? 'Import refused'
   return `<p class="notice">${esc(reason)}${where}</p><p class="muted mono">${esc(body?.error ?? '')}</p><p>Check import history for the plan’s current state.</p><a href="/app/import">Back to move in</a>`

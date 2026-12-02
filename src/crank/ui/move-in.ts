@@ -84,4 +84,5 @@ export async function applyReviewed(call: Call, planId: string, reviewedFingerpr
   const job = await until(call, 'apply', { planId, reviewedFingerprint }, 'completed')
   return { job, report: await door(call, 'reconcile', { planId }) }
 }
+export const cancelPlan = (call: Call, planId: string) => door(call, 'undo', { planId, cancelOnly: true })
 export const undoPlan = (call: Call, planId: string) => until(call, 'undo', { planId }, 'undone')

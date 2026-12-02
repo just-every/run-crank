@@ -77,8 +77,10 @@ export function createDoorHandler(prefix: string, database: D1Database,
       }
       const input = await readInput(request);
       admitted = await review(admitted,input);
-      if (['status','reconcile','undo','cancel'].includes(action) && Object.keys(input).some(k=>k!=='planId')) throw new DoorError('invalid_input',400);
-      const result = await routes[action](admitted,input);
+      const cancelOnly = action === 'undo' && admitted.via === 'operator' && input.cancelOnly === true;
+      const planFields = cancelOnly ? ['planId','cancelOnly'] : ['planId'];
+      if (['status','reconcile','undo','cancel'].includes(action) && Object.keys(input).some(k=>!planFields.includes(k))) throw new DoorError('invalid_input',400);
+      const result = await (cancelOnly ? cancel : routes[action])(admitted,input);
       await authorized(admitted);
       return Response.json(result,{headers});
     } catch (caught) {

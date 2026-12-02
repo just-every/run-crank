@@ -115,6 +115,16 @@ try {
   await page.getByRole('button',{name:'Approve this plan',exact:true}).click();await page.waitForLoadState('networkidle');await shot(width,'applied-graph');await page.getByRole('link',{name:'Back to move in',exact:true}).click();await page.waitForURL('**/app/import');
   const w=(await send('workflows')).find(w=>w.name===source.name);assert.ok(w);assert.equal(w.status,'draft');const detail=await send('workflows/'+w.id);assert.equal(detail.versions.length,0);assert.equal(detail.hooks.length,0);assert.equal(detail.draft.settings.n8n_layout.length,source.nodes.length);
   await page.goto(origin+'/app/workflows/'+w.id);await shot(width,'inactive-native-graph');
+  await upload(source);
+  const repeatedPlan = await reviewedPlan();
+  const [cancelResponse] = await Promise.all([
+   page.waitForResponse(response => response.request().method() === 'POST'),
+   page.getByRole('button',{name:'Cancel plan',exact:true}).click(),
+  ]);
+  const afterCancel = await send('workflows');
+  assert.deepEqual(afterCancel.map(({id,status})=>({id,status})), [{id:w.id,status:'draft'}], 'canceling a repeated preview must preserve the already imported draft');
+  assert.equal((await importDoor('status',{planId:repeatedPlan.planId})).job.state,'completed');
+  assert.equal(cancelResponse.status(),409);
   await page.goto(origin+'/app/import');await page.getByRole('button',{name:'Undo unused import',exact:true}).click();await page.waitForURL('**/app/import');assert.equal((await send('workflows')).length,0);await shot(width,'undone-graph');
   for(const extra of [switchExport(declared,'synthetic-crank-switch-'+width),dateExport(declared,'synthetic-crank-date-'+width)]){await page.getByLabel('Workflow export JSON').fill(JSON.stringify(extra));await page.getByRole('button',{name:'Upload and plan',exact:true}).click();await page.waitForLoadState('networkidle');assert.equal(await page.getByRole('button',{name:'Approve this plan',exact:true}).count(),1);await page.getByText(/Supported fields/).click();await shot(width,extra.name.includes('Switch')?'switch-review':'date-review');await page.getByRole('button',{name:'Cancel plan',exact:true}).click();await page.waitForURL('**/app/import')}
   const registrySource=conversionExport('registry','synthetic-crank-'+(width+80)),codeSource=conversionExport('code','synthetic-crank-'+(width+81));

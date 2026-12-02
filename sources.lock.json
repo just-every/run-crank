@@ -164,7 +164,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3dc833d9727bc80a09ae8928908b822881b9a2f46305043c074d8b727af7a185",
+      "sha256": "8a3fe8482763ea85f241eed7cc0fb9cf13aab307df12f0e750983b8e37cdb7c9",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
-      "sha256": "b2169047ab1937a1d33497994df27b793c95051ce4b6ddc43a310122427e0148",
+      "sha256": "2204875d461925e260528ee47dea5dd839c45d0b451a0a7ebc046f6532b754c0",
       "executable": false
     },
     "docs/BATCH.md": {
@@ -4312,7 +4312,7 @@
       "executable": false
     },
     "src/crank/ui/handler.ts": {
-      "sha256": "f9acef3cf4c10f5b0ea75ae4b5f04eaa9d1db3445d0f7965be39ea2a8de21ea4",
+      "sha256": "7612dbb315ba9d680839cc4d8ebe4983325999968481eae51a69138bb61eb128",
       "executable": false
     },
     "src/crank/ui/icons.ts": {
@@ -4336,11 +4336,11 @@
       "executable": false
     },
     "src/crank/ui/move-in-view.ts": {
-      "sha256": "747213c9f5b99d699fba8e1a7a0fe33e796650b2bc15707c77cd9c3a3762f98e",
+      "sha256": "e446b07bf83b8cde86ba45041295f42c857aab44724b072fa96ebb19ba9ff581",
       "executable": false
     },
     "src/crank/ui/move-in.ts": {
-      "sha256": "19b318a7328026da01a75f687993548d00b9df8efd97ba474903f15f98f94dc1",
+      "sha256": "556d721a0d3a774ae7ae47f8bc587da74abdd31553021247cc91bdb8c1f80918",
       "executable": false
     },
     "src/crank/ui/navigation.ts": {
@@ -5956,7 +5956,7 @@
       "executable": false
     },
     "src/modules/import-kit/src/door/handler.ts": {
-      "sha256": "ffc70cf01cfb91035edfe567fcc058127567254873350311bd262c4ffab5ceaa",
+      "sha256": "1c10f0a4a4f2352467662b52a36dd47b36758d8349409b3bad527a3328c9db3b",
       "executable": false
     },
     "src/modules/import-kit/src/door/index.ts": {
@@ -7684,7 +7684,7 @@
       "executable": false
     },
     "tests/migration-browser.mjs": {
-      "sha256": "4aad1048b3104c30edb15c7c8e733b6bf0eab57db1b0be96d5525f4ec8cad3cb",
+      "sha256": "512831ad8ba2c34e060e21fbd24535c29a4cb0975bc03a3da16650f3aa765725",
       "executable": false
     },
     "tests/n8n-batch-journey.mjs": {

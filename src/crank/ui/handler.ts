@@ -44,7 +44,7 @@ import { accessView, accountView, dataView, restoreSummary } from './settings'
 import { appliedView, importView, previewView, refusalView, workatoPreviewView, zapierSamplePreviewView, makeRouterPreviewView, replayExample, replayPanel, replayReportView } from './move-in-view'
 import { evaluatePreview, isReplayMatchTarget } from '../workflows/runs'
 import { erasurePanels, subjectPreview } from './erasure-view'
-import { applyReviewed, DoorRefusal, readZapierFile, undoPlan, uploadAndPlan, type ImportProvider } from './move-in'
+import { applyReviewed, cancelPlan, DoorRefusal, readZapierFile, undoPlan, uploadAndPlan, type ImportProvider } from './move-in'
 import { workatoUpload } from './workato-move-in'
 import { connectionsView, connectorCatalogView } from './connections'
 import { providerConsentView } from './provider-consent'
@@ -245,7 +245,11 @@ export async function appResponse(request:Request,env:CrankEnv):Promise<Response
             return page('Import preview', provider === 'make-router' ? makeRouterPreviewView(plan, provider) : previewView(plan, provider))
           }
           if (url.pathname === '/app/import/apply') { const done = await applyReviewed(importCall,form.planId ?? '',form.reviewedFingerprint ?? ''); return page('Import applied',appliedView(done.report, provider)) }
-          if (url.pathname === '/app/import/undo') { await undoPlan(importCall,form.planId ?? ''); return redirect('/app/import') }
+          if (url.pathname === '/app/import/undo') {
+            const endPlan = form.cancelOnly === 'true' ? cancelPlan : undoPlan
+            await endPlan(importCall, form.planId ?? '')
+            return redirect('/app/import')
+          }
           if (url.pathname === '/app/import/workato/apply' || url.pathname === '/app/import/workato/undo') {
             const workatoCall = (path: string, input: unknown) => call(path, input, 'workato')
             if (url.pathname.endsWith('/undo')) {

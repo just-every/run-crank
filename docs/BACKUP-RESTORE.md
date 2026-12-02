@@ -178,7 +178,8 @@ it does not undo an effect that already happened at a destination.
 
 ## Recover drafts after an accidental import undo
 
-**Undo unused import** in **Move in** removes the unused drafts from that import.
+**Undo unused import** in **Move in** can remove unused drafts created by that
+import. A catch-up undo can also restore the previous versions of replaced drafts.
 Privacy erasure and retention expiry have separate restore fences. Use the
 [deletion journal](#recover-an-older-backup-after-erasure) whenever later
 erasures apply. A change in active owners can leave an import tied to a
@@ -187,19 +188,32 @@ check the import history and draft links before attempting recovery.
 
 1. Hold writes and make a new backup of the current workspace. In an empty,
    isolated checkout with external actions off, restore the last good archive
-   with the current backup as the later journal. For a local CLI restore,
-   import before setup and access drills, which can leave audit rows in a
-   workspace with no drafts or runs. Stop if validation refuses the restore.
-   Record the IDs and names of the missing drafts from the restored copy and
-   verify they are absent from the current workspace.
-2. Find the original credential-free n8n export. Keep its source workflow IDs
-   and review its contents against the restored drafts. In the current
-   workspace, an owner opens **Move in** and selects **Upload and plan** under
-   **Move from n8n**.
-   Approve only a plan that creates the missing drafts and leaves existing
-   records unchanged. Cancel if it proposes replacements or the source IDs
-   cannot be confirmed.
-3. Verify the drafts open at their original links and remain inactive. Check
+   with the current backup as the later journal. For a local CLI restore, stop
+   the app and stage both archives as private (`0600`) files under the
+   receiving checkout's ignored `.rer/recovery/` directory. From that checkout,
+   run the import before setup and access drills, which can leave audit rows in
+   a workspace with no drafts or runs.
+
+   ```sh
+   rer import --input .rer/recovery/good.rer --journal .rer/recovery/later.rer --yes
+   ```
+
+   Remove the staged copies after the command, including after a refusal,
+   before setup or startup. Stop if validation refuses the restore.
+   Record the IDs and names of the drafts the accidental undo removed. Use
+   import history and the restored copy to verify that those drafts are
+   absent from the current workspace and distinguish them from deliberate removals.
+2. From the original credential-free n8n export, select only the workflows
+   for those missing drafts. Keep their exact source workflow IDs. For an
+   entry with no ID, its original position supplied the ID (`workflow-1`,
+   `workflow-2`, and so on). Use that confirmed ID explicitly when selecting
+   a subset. In the current workspace, an owner opens **Move in** and selects
+   **Upload and plan** under **Move from n8n**. Match the source IDs listed in
+   **New drafts** and the new-draft count to the recovery list. Approve only
+   with zero replacements or rejections. Select **Cancel plan** if any check
+   fails, and stop if the IDs are uncertain.
+3. Verify the recovered count and confirm the drafts open at their original
+   links and remain inactive. Check
    that post-backup additions, edits and access changes still hold before
    reopening the workspace. The new import records a new journal entry and
    draft creation metadata.
