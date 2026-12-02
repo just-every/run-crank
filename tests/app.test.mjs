@@ -185,7 +185,7 @@ test('Native visual drafting builds named branches, fences stale and unauthorize
   assert.equal(version.number,published.version.number);
 });
 
-test('Harbour & Vine manual category survives entry, a rule revision and inactive restore', async () => {
+test('Harbour & Vine manual category survives entry, a rule revision and inactive restore; Fernleaf revises its imported dispatch draft and reconciles open work orders', async () => {
   const example = JSON.parse(await readFile(new URL('../examples/harbour-and-vine/stock-transfer.json', import.meta.url), 'utf8'));
   const workflow = await h.post('workflows', example, h.owner, 201);
   const path = `workflows/${workflow.id}`;
@@ -294,6 +294,7 @@ test('Harbour & Vine manual category survives entry, a rule revision and inactiv
     await receiving.close();
   }
   await saltmarshJourney();
+  await fernleafJourney();
 });
 
 async function saltmarshJourney() {
@@ -400,7 +401,7 @@ async function saltmarshJourney() {
   } finally { await restored.close(); }
 }
 
-test('Fernleaf revises the imported dispatch draft and reconciles the open work orders', async () => {
+async function fernleafJourney() {
   await form({ confirm: 'yes' }, '/setup');
   const fixture = name => readFile(new URL('../examples/fernleaf-field-services/' + name, import.meta.url), 'utf8');
   const source = await fixture('n8n-dispatch.json');
@@ -442,4 +443,4 @@ test('Fernleaf revises the imported dispatch draft and reconciles the open work 
   }
   const version = rows.find(r => r.table === 'crank_workflow_versions' && r.row.id === runs[0].version_id);
   assert.deepEqual(JSON.parse(version.row.graph_json), graph);
-});
+}
