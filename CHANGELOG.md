@@ -1,5 +1,15 @@
 # Changes
 
+## 0.1.3 — 2026-12-04
+
+- Run on RER 0.2.190. A company answers file provides a branded homepage
+  and an editable inquiry workflow draft.
+- Use the refreshed MCP door to inspect records and prepare drafts with
+  scoped credentials. See the [generated tool reference](docs/agents.md).
+- Follow [AGENTS.md](AGENTS.md) for Base’s company setup, verification, and
+  update instructions and Crank’s rules for keeping installation data safe.
+- Upgrades from 0.1.2 apply seven new migrations listed in [RELEASE.json](RELEASE.json).
+
 ## 0.1.2 — 2026-12-01
 
 Hosted deployments now bind `MAIL_RELAY_URL` from the deployment environment so Run Edit Run Business sign-in email can reach the configured relay.

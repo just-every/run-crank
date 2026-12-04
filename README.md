@@ -195,7 +195,7 @@ shared checks and executes the shards in `verification.json`. For a short
 change-specific check, run the matching Node test, for example
 `npm exec --yes --package=node@22.20.0 -- node --test tests/app.test.mjs`
 for the workspace. See
-[Crank verification](VERIFY-WORKFLOW.md) for the browser install and shard list.
+[source verification](docs/SOURCES.md#verify-and-lock-source) for the browser install and verification commands.
 There are no tests during build or deploy. See [ACCEPTANCE.md](ACCEPTANCE.md),
 [source attribution](docs/SOURCES.md), and [the command contract](SEED-COMMAND-CONTRACT.md).
 Owner guides are published on the run site at `/docs` and kept in [docs/](docs/GETTING-STARTED.md). Build the static homepage, `/run` and guides with `rer build --site`.

@@ -30,7 +30,6 @@
           "RELEASE.json",
           "RUN-LOCALLY.md",
           "SEED-COMMAND-CONTRACT.md",
-          "VERIFY-WORKFLOW.md",
           "base-copies.json",
           "composition.lock.json",
           "deploy-demo.json",

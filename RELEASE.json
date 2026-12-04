@@ -1,8 +1,16 @@
 {
-  "version": "0.1.2",
-  "publicReleaseNotes": "Hosted deployments bind MAIL_RELAY_URL from the deployment environment so Run Edit Run Business sign-in email can reach the configured relay.",
-  "migrations": [],
+  "version": "0.1.3",
+  "publicReleaseNotes": "Crank runs on RER 0.2.190. Set up a company-branded homepage and an inquiry workflow draft from an answers file. The updated MCP door exposes scoped tools for inspection and draft preparation, with a generated tool reference. AGENTS.md inherits Base’s setup, verification, and update instructions.",
+  "migrations": [
+    "migrations/core/0098_intake_forms.sql",
+    "migrations/core/0099_collect_assignments.sql",
+    "migrations/core/0100_collect_assignment_erasure.sql",
+    "migrations/core/0101_completion_webhooks.sql",
+    "migrations/core/0102_completion_webhook_history.sql",
+    "migrations/core/0103_feed_samples.sql",
+    "migrations/core/0104_business_retired.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Review the hosted setup fields and deployment specification. Preserve migration bytes and reconnect external providers after restoring inactive workflows.",
-  "previousVersion": "0.1.1"
+  "agentUpdateInstructions": "Rehearse the seven forward migrations on a private restored copy. Preserve applied SQL, check scoped agent access, and review any restored workflows before reconnecting providers and resuming work.",
+  "previousVersion": "0.1.2"
 }

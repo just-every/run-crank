@@ -5778,29 +5778,6 @@
       "originFiles": [
         "foundation/template/src/routes/__root.tsx"
       ]
-    },
-    {
-      "path": "VERIFY-WORKFLOW.md",
-      "originPath": "export/VERIFY-WORKFLOW.md",
-      "revision": "feb76ac8321ff1275168cce10009291721064738",
-      "files": {
-        "VERIFY-WORKFLOW.md": "7d9e29a787387ce643e96f74e4b1764332b94733ceea1541c84e4633be1cf85e"
-      },
-      "modes": {
-        "VERIFY-WORKFLOW.md": "100644"
-      },
-      "adapted": {
-        "VERIFY-WORKFLOW.md": "11f94fec479228d71ba6d7dd6ea7796c0d42c544"
-      },
-      "acknowledged": {
-        "VERIFY-WORKFLOW.md": {
-          "sha256": "5f69f96394ec4bcec241fc0b3cf6dcc060211cd5e9987f3f5b2c1095e45f747b",
-          "mode": "100644"
-        }
-      },
-      "originFiles": [
-        "export/VERIFY-WORKFLOW.md"
-      ]
     }
   ],
   "ignore": [

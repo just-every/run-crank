@@ -18,7 +18,7 @@ rer dev
 
 Keep the patch's changes in the company's source branch before taking a
 backup. Stage the changes and regenerate `sources.lock.json` using
-[Crank verification](../../VERIFY-WORKFLOW.md#maintain-the-adopted-files)
+[the source verification guide](../../docs/SOURCES.md#verify-and-lock-source)
 before committing. The patch uses the [workspace settings](../../docs/ADAPTING.md#brand-the-installed-workspace)
 for the name, action colour and warehouse wording. Restart the app after applying the patch to a running checkout.
 

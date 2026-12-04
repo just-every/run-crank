@@ -28,7 +28,7 @@ Open the private hand-off link in your browser, confirm the owner using the
 checkbox and select **Finish setup**. Check the Lobby at `/` and the installed
 workspace at `/app`. For an edition you keep,
 create a local branch, commit the applied source with its regenerated
-[source lock](../../VERIFY-WORKFLOW.md#maintain-the-adopted-files), and back
+[source lock](../../docs/SOURCES.md#verify-and-lock-source), and back
 up its data and source revision together.
 
 ## Install and exercise the workflow

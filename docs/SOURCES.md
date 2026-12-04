@@ -45,6 +45,23 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## Verify and lock source
+
+Use the pinned Node and pnpm versions and install with `pnpm install --frozen-lockfile`.
+Install the matching browser with `pnpm exec playwright install chromium` before
+running browser tests. `verification.json` declares the build checks and test
+shards. Run `rer verify` with dev and preview stopped, or use
+`node scripts/verify-ci.mjs --matrix push` to list the push shards and
+`node scripts/verify-ci.mjs NAME` to run one. For Verify workflow changes, run
+`node scripts/verify-ci.mjs --check-workflows` and actionlint.
+
+Stage all source changes, then run these commands and stage the generated lock.
+
+```sh
+node scripts/edition-authoring/cli.mjs lock
+node scripts/edition-authoring/cli.mjs check
+```
+
 ## Shared process inspection
 
 The published RER package supplies bounded, nonblocking macOS listener ownership inspection. No local RER patches are applied.

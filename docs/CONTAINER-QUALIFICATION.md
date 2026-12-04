@@ -91,4 +91,4 @@ For edits, run `node --check scripts/container-qualify.mjs`, actionlint on the
 workflow, `node scripts/verify-ci.mjs --check-workflows`, typecheck and the
 first-party check. Stage new sources, then regenerate and check
 `sources.lock.json` using the installed edition-authoring CLI as documented in
-`VERIFY-WORKFLOW.md`. No generated acceptance view is committed.
+[the source verification guide](SOURCES.md#verify-and-lock-source). No generated acceptance view is committed.

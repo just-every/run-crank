@@ -43,7 +43,7 @@ pins unless your adaptation deliberately overrides them. Keep applied
 migration names and SQL bytes intact and use a forward migration to reconcile
 schema changes. Install the merged dependencies before regenerating and
 checking `sources.lock.json` using
-[VERIFY-WORKFLOW.md](../VERIFY-WORKFLOW.md). Resolve any source-lock conflict
+[the source verification guide](SOURCES.md#verify-and-lock-source). Resolve any source-lock conflict
 by regeneration after settling the source files. During the merge, you can
 seed the generated file from upstream with
 `git restore --source=MERGE_HEAD --staged --worktree sources.lock.json`.
