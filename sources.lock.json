@@ -2882,8 +2882,12 @@
       "sha256": "ce9c6eb4f127e88b32d538655a3fb3a2dc9fc3e83e48782fd56ffd3377da16fd",
       "executable": false
     },
+    "scripts/installer/archive-input.mjs": {
+      "sha256": "3a081ee5e5275b565551c69ba8a3a984e9662112abfdd383e6e2d8b6a16a8e44",
+      "executable": false
+    },
     "scripts/installer/archive.mjs": {
-      "sha256": "5a9e6135f14c484d16fa6adf2a9c76da383fea5ee7d854101b36fcc04ca2c4dc",
+      "sha256": "020c6ce1c44528243ed777bb05987333c9c79ba22e5fd95b65c85ce885da5a6d",
       "executable": false
     },
     "scripts/installer/local.mjs": {
@@ -3275,7 +3279,7 @@
       "executable": false
     },
     "src/crank/archive-authority.mjs": {
-      "sha256": "a2725810a4cd72320f4c254fb60bf7a12f4441fb8a204ce8a3395a924c30ed92",
+      "sha256": "ecfdc92e6663f8caf710cd5fe9b3e6ab81bc72e09e81f0e0e21b36c69d0a263f",
       "executable": false
     },
     "src/crank/archive-migration-history.ts": {
@@ -7279,7 +7283,11 @@
       "executable": false
     },
     "tests/business-archive-journey.mjs": {
-      "sha256": "5c4a7361ba858860b09f999df108d13903775f7868a6fb50fdb990b269979c73",
+      "sha256": "c1bdc52e9841e53d0a67d922f831120f985f4adf3c6c69cb9fa1facc18a867c4",
+      "executable": false
+    },
+    "tests/cli-archive-journey.mjs": {
+      "sha256": "2dd891bcba1992c335ad516a3cf21a25599c29fe3770099a1d164b2a2a1be0f5",
       "executable": false
     },
     "tests/collect-journey.mjs": {
@@ -7303,7 +7311,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "1ee876ec9cc579a9ec41dba895ae69f79f59518c3ee43ee4300dfb5012c19f69",
+      "sha256": "7fff5339142dc28128bcb83a8d5866ad013027ee73dd288f0b07bace8943b2ef",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {

@@ -43,7 +43,7 @@ async function earlierArchive(h) {
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
-export async function businessArchiveJourney() {
+export async function businessArchiveFixture() {
   const source = await installation('source');
   try {
     await settings(source, 'source', 1, [admin, erased]);
@@ -63,27 +63,32 @@ export async function businessArchiveJourney() {
     const current = await archive(source);
     const manifest = JSON.parse(current.split('\n', 1)[0]);
     for (const name of ['bs_settings', 'bs_team']) assert.ok(manifest.excludedTables.includes(name), name);
-    for (const text of [current, legacy]) {
-      const dest = await installation('destination');
-      try {
-        if (text === legacy) {
-          const damaged = text.replaceAll('source-owner', 'other-owner');
-          const refused = await dest.send('/api/crank/data/restore', { archive: damaged, confirm: 'RESTORE' }, dest.owner);
-          assert.equal(refused.status, 400);
-          assert.match(refused.text, /part_checksum/);
-          assert.deepEqual(await retirement(dest), []);
-        }
-        await dest.post('data/restore', { archive: text, confirm: 'RESTORE' });
-        assert.equal(await readRoles(dest, dest.owner), 403);
-        assert.equal(await dest.db.prepare('SELECT owner_id FROM bs_settings').first(), null);
-        assert.equal(await dest.db.prepare('SELECT business_id FROM bs_team').first(), null);
-        assert.deepEqual(await retirement(dest), markers);
-        const accepted = await settings(dest, 'destination', 1, [admin, erased]);
-        assert.deepEqual(accepted.retired, [erased.email]);
-        assert.equal(await readRoles(dest, dest.owner), 200);
-        assert.equal(await readRoles(dest, await accept(dest, admin.email)), 200);
-        assert.equal((await dest.db.prepare('SELECT owner_id FROM bs_settings').first()).owner_id, 'destination-owner');
-      } finally { await dest.close(); }
-    }
+    return { current, legacy, markers };
   } finally { await source.close(); }
+}
+
+export async function businessArchiveJourney() {
+  const { current, legacy, markers } = await businessArchiveFixture();
+  for (const text of [current, legacy]) {
+    const dest = await installation('destination');
+    try {
+      if (text === legacy) {
+        const damaged = text.replaceAll('source-owner', 'other-owner');
+        const refused = await dest.send('/api/crank/data/restore', { archive: damaged, confirm: 'RESTORE' }, dest.owner);
+        assert.equal(refused.status, 400);
+        assert.match(refused.text, /part_checksum/);
+        assert.deepEqual(await retirement(dest), []);
+      }
+      await dest.post('data/restore', { archive: text, confirm: 'RESTORE' });
+      assert.equal(await readRoles(dest, dest.owner), 403);
+      assert.equal(await dest.db.prepare('SELECT owner_id FROM bs_settings').first(), null);
+      assert.equal(await dest.db.prepare('SELECT business_id FROM bs_team').first(), null);
+      assert.deepEqual(await retirement(dest), markers);
+      const accepted = await settings(dest, 'destination', 1, [admin, erased]);
+      assert.deepEqual(accepted.retired, [erased.email]);
+      assert.equal(await readRoles(dest, dest.owner), 200);
+      assert.equal(await readRoles(dest, await accept(dest, admin.email)), 200);
+      assert.equal((await dest.db.prepare('SELECT owner_id FROM bs_settings').first()).owner_id, 'destination-owner');
+    } finally { await dest.close(); }
+  }
 }
