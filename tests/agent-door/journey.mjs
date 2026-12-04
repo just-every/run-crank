@@ -158,10 +158,20 @@ export async function documentationJourney({request, origin, cookie, token}) {
  const surface=JSON.parse(await readFile(new URL('../../agent-surface.json',import.meta.url),'utf8'));
  const names=doc.tools.map(item=>item.name);
  assert.deepEqual(names,surface.tools.map(item=>item.name).sort());
+ const markdown = await readFile(new URL('../../docs/agents.md', import.meta.url), 'utf8');
+ assert.deepEqual([...markdown.matchAll(/^\| `(crank\.[^`]+)` \|/gm)].map(match => match[1]), names);
  assert.deepEqual([...html.matchAll(/data-tool-name="([^"]+)"/g)].map(match=>decode(match[1])).sort(),[...names].sort());
  for(const path of ['/mcp','/api/crank/v1/mcp']) {
+  const call = (method, params = {}, authorization) => request(origin + path, {
+   method: 'POST',
+   headers: {'content-type': 'application/json', 'mcp-protocol-version': '2025-11-25', ...(authorization ? {authorization} : {})},
+   body: JSON.stringify({jsonrpc: '2.0', id: crypto.randomUUID(), method, params}),
+  });
+  const anonymous = await call('tools/list');
+  assert.equal(anonymous.status, 401, path + ' requires a bearer credential');
+  assert.match(anonymous.headers.get('www-authenticate') ?? '', /resource_metadata=/);
   const rpc=async(method,params={})=>{
-   const reply=await request(origin+path,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':['application','json'].join('/'),'mcp-protocol-version':'2025-11-25'},body:JSON.stringify({jsonrpc:'2.0',id:crypto.randomUUID(),method,params})});
+   const reply=await call(method, params, 'Bearer ' + token);
    assert.equal(reply.status,200,method);const body=await reply.json();assert.ok(body.result,method);return body.result;
   };
   const discovered=await rpc(['server', 'discover'].join('/')),initialized=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'synthetic-crank-reference',version:'1'}});
@@ -241,12 +251,15 @@ export async function resourceJourney() {
    assert.equal((await h.send('/api/rer/agent-policy',{policy:envelope.policy})).status,200);
    owner.seq=envelope.payload.seq; owner.revision=envelope.payload.revision;
   };
-  await setPolicy(autonomousPolicy());
   const rpc = async (context,method,params={},id=crypto.randomUUID()) => h.send('/mcp',{jsonrpc:'2.0',id,method,
    params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}},'',{
    authorization:'Bearer '+await accessToken(context),'mcp-protocol-version':'2026-07-28','mcp-method':method,
    ...(params.uri || params.name ? {'mcp-name':params.uri ?? params.name} : {}),
   });
+  const unbound = await rpc(owner, 'tools/list');
+  assert.equal(unbound.status, 401, 'A Business credential needs a signed policy binding first');
+  assert.match(unbound.headers.get('www-authenticate') ?? '', /resource_metadata=/);
+  await setPolicy(autonomousPolicy());
   const result = reply => {
    assert.equal(reply.status,200,reply.text);
    assert.ok(reply.value.result,reply.text);
@@ -362,6 +375,23 @@ export async function resourceJourney() {
   await h.post('team/'+person.id,{role:'viewer',workflow_ids:[],connection_ids:[]});
   assert.equal((await read(viewer,runUri)).value.error?.data?.code,'resource_unavailable');
   assert.equal((await read(viewer,workflowUri)).value.error?.data?.code,'resource_unavailable');
+  assert.equal((await h.send('/auth/operator/status', {operatorId: person.id, status: 'inactive'}, h.owner)).status, 200);
+  await h.post('data/erase', {operator_id: person.id, confirm: 'ERASE'});
+  assert.equal((await rpc(viewer, 'tools/list')).status, 401);
+  const later = await signJws(privateKey, signer.kid, 'rer-business-settings+jwt', {
+   v: 1, iss: signer.issuer, aud: origin, sub: signer.installationId, business: owner.business, email,
+   jti: crypto.randomUUID(), iat, exp: iat + 3600, rev: 2, values: {display_name: 'Crank resource company'},
+   logo: null, team: [member], owner_id: owner.person.sub,
+  });
+  assert.equal((await h.send('/api/rer/business-settings', {settings: later})).status, 200);
+  assert.equal((await rpc(viewer, 'tools/list')).status, 401, 'A later roster revision cannot restore erased access');
+  assert.ok(!(await h.send('/auth/operators', undefined, h.owner)).value.some(operator => operator.email === member.email));
+  const {results: retired} = await h.db.prepare('SELECT digest,invite FROM bs_retired').all();
+  assert.ok(retired.length >= 2);
+  for (const row of retired) {
+   assert.match(row.digest, /^[a-f0-9]{64}$/);
+   assert.equal(row.invite, member.invite);
+  }
  } finally { await h.close(); }
 }
 

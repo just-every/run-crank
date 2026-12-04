@@ -8,6 +8,7 @@ import { fields, SettingsError } from './types.ts';
 import { parseJson } from './json.ts';
 import type { Field, Guard, Logo, Options } from './types.ts';
 export type * from './types.ts';
+export { rosterArtifacts, rosterRetirementStatements, checkRosterArtifacts } from './retire.ts';
 
 const noStore = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 async function body(request: Request): Promise<Record<string, unknown>> {
@@ -118,7 +119,11 @@ export function createBusinessSettings(options: Options) {
       }
       if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { ...noStore, allow: 'GET, HEAD' } });
       if (path === '/rer-business-logo') return await logoResponse(request);
-      const state = await read(), color = await resolve('brand_color', null);
+      // Public and unauthenticated: read only the revision and the brand colour (never the roster or logo) and
+      // answer a conditional request before any other work.
+      const [row, local] = await Promise.all([settingsRow(db), override('brand_color')]);
+      const state = { rev: row?.rev ?? 0 };
+      const color = local ? JSON.parse(local.value) as unknown : business.values.includes('brand_color') && row?.document ? (JSON.parse(row.document) as { values: Record<string, unknown> }).values.brand_color ?? null : null;
       // Overrides can change independently of the platform revision.
       const etag = `"${state.rev}-${typeof color === 'string' ? color.slice(1) : 'none'}"`;
       const headers = { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=60', etag, 'x-content-type-options': 'nosniff' };

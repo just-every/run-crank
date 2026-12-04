@@ -1,18 +1,28 @@
 import { retiredMarker, retire } from './retired-refs.ts'
 import { verifyJws } from './credentials.ts'
 import { offers } from './capabilities.mjs'
-import { answered, canonical, completeness, document_sha256, validateDocument, DocumentInvalid } from './policy/document.ts'
+import { SCHEMA, type PolicyDocument, answered, canonical, completeness, document_sha256, validateDocument, DocumentInvalid } from './policy/document.ts'
 import { CATALOGUE, classIds } from './policy/catalogue.ts'
 import { error, json } from './errors.ts'
 import type { PolicyState, Runtime } from './types.ts'
+
+// Local credentials already carry the sponsor and scopes. A paired Business
+// supplies its signed policy, including an explicit removal or pause.
+const localDefault: PolicyDocument = {
+  schema: SCHEMA, catalogue: CATALOGUE, rules: [
+    { id: 'provider-step', class: 'gated', do: 'approval', approver: ['role:owner'], wait: 'P1D' },
+    { id: 'payment', class: 'money', do: 'approval', approver: ['role:owner'], wait: 'P1D' },
+    { id: 'approved-tools', class: '*', do: 'autonomous' },
+  ], spend: { none: true },
+}
 
 export async function policyState(rt: Runtime): Promise<PolicyState> {
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_state WHERE id=1').first<{ envelope: string | null; local_document: string | null; local_revision: number; local_paused: number }>()
   const envelope = row?.envelope ? JSON.parse(row.envelope) : null
   return { revoked: rt.options.trust ? envelope?.revoked ?? { agents: [], consents: [] } : { agents: [], consents: [] }, business: rt.options.trust ? envelope?.business ?? null : null, seq: rt.options.trust ? envelope?.seq ?? null : null,
-    revision: rt.options.trust ? envelope?.revision ?? null : row?.local_revision || null,
+    revision: rt.options.trust ? envelope?.revision ?? null : row?.local_revision ?? 0,
     paused: !!rt.options.trust && !!envelope?.paused, localPaused: !!row?.local_paused,
-    document: rt.options.trust ? envelope?.document ?? null : row?.local_document ? JSON.parse(row.local_document) : null,
+    document: rt.options.trust ? envelope?.document ?? null : row?.local_document ? JSON.parse(row.local_document) : structuredClone(localDefault),
     expires: rt.options.trust ? envelope?.exp * 1000 || null : null, iat: envelope?.iat ?? null }
 }
 export const declaredClasses = (rt: Runtime) => classIds.filter(cls => rt.tools.some(tool => tool.classes.includes(cls)) || offers(rt.options.capabilities, 'resources') && rt.options.resources?.some(resource => resource.classes.includes(cls)))

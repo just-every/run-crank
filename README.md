@@ -42,6 +42,24 @@ For an installation with your own owner email, run `npx -y @runeditrun/rer insta
 uses an ordinary email sign-in link from the gated development outbox instead
 of dev identity. `rer dev --as admin` and `--as member` open local role personas.
 
+## Set up for a company
+
+Run `rer setup --answers answers.json --non-interactive` with a private,
+mode-0600 answers file containing `OWNER_EMAIL` and a `company` object. Use
+`name`, `about`, `offers` (a list of objects with a `name`), and the contact
+fields `email`, `phone`, `address` and `website` for information customers may
+see. The installed home page shows these details and offers a staff sign-in.
+Customers can email about a service, call or follow the company's website
+when those details are supplied.
+
+On a fresh workspace, Flows opens with an inquiry triage draft formatted for
+the first listed service. Open the draft and use a synthetic inquiry with
+`reference`, `summary` and `reply_to` to test the follow-up record. Include
+`service` to specify a different service, or to name one if no services were
+provided. The owner reviews and publishes the workflow through the usual
+controls. The first app request after the owner claim creates the draft and
+its audit entry together when the workspace is empty.
+
 ## Do the first jobs
 
 In a second terminal in this checkout, start the included receiving application
@@ -89,6 +107,8 @@ replacement for your business apps.
    and its data**. The receiving app retains its existing effect.
 
 ## Connect a source or agent
+
+See the [MCP tool and scope reference](docs/agents.md) for agent access.
 
 Company agents use the shared `/mcp` door under signed policy; its current
 [CORE surface and limits](docs/AGENT-DOOR.md) cover inert drafts and redacted

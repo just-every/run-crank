@@ -8,7 +8,9 @@ export async function acquireDecision(rt: Runtime, id: string): Promise<false | 
   // Crank keeps its existing immediate decision_busy boundary. A contending
   // preparation has no reservation or effect and keeps its native class in audit.
   const now = rt.now()
-  const result = await rt.options.db.prepare('UPDATE agent_door_state SET decision_lock=?,decision_until=? WHERE id=1 AND (decision_lock IS NULL OR decision_until<=?)')
+  const result = await rt.options.db.prepare(`INSERT INTO agent_door_state(id,decision_lock,decision_until) VALUES(1,?,?)
+    ON CONFLICT(id) DO UPDATE SET decision_lock=excluded.decision_lock,decision_until=excluded.decision_until
+    WHERE decision_lock IS NULL OR decision_until<=?`)
     .bind(id, now + 30000, now).run()
   return result.meta.changes ? 'acquired' : false
 }

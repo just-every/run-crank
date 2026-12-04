@@ -148,11 +148,11 @@ Regenerate the edition source lock after the final source and documentation edit
 
 ## Refresh maintained Base copies
 
-The current runner pin is `@runeditrun/rer@0.2.134`. Use the installed package's
+The current runner pin is `@runeditrun/rer@0.2.190`. Use the installed package's
 public refresh command, keeping seed adaptations and applied migrations:
 
 ```sh
-pnpm exec rer refresh-base --ref e3e4d8af972f951a5afe38cb72f6de447ff83398 --from-api
+pnpm exec rer refresh-base --ref 125433419f539aba1f49128403c7529ee4e62c25 --base ../base --copy src/modules/agent-door --copy src/modules/business-settings
 node node_modules/@runeditrun/rer/edition-authoring/cli.mjs verify-base --offline
 ```
 

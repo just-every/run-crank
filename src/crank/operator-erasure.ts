@@ -1,3 +1,5 @@
+import { operatorPolicyRefs } from '../modules/agent-door/index.ts'
+import { rosterRetirementStatements } from '../modules/business-settings/index.ts'
 import { guardedBatch } from './access'
 import type { PortabilityFence } from '@runeditrun/rer/internal/modules/erasure/index.mjs'
 import { requireValue, stmt, type Actor, type CrankEnv } from './model'
@@ -32,6 +34,8 @@ export async function eraseOperator(env: CrankEnv, actor: Actor, operatorId: str
   requireValue(person.role !== 'owner' && person.status === 'inactive', 'Deactivate this person (never the owner) before erasing them.', 409)
   requireValue(!person.email.endsWith('@removed.invalid'), 'This person has already been erased.', 409)
   const label = `erased-operator-${crypto.randomUUID()}`, guard = `erase-operator:${person.id}:${label}`, at = Date.now()
+  const refs = await operatorPolicyRefs(env.DB, person.id)
+  const retireRoster = await rosterRetirementStatements(env.DB, refs, { erasure_id: label }) as D1PreparedStatement[]
   const collectAnswers = await collectAttributionStatements(env, person.id, label, guard)
   await guardedBatch(env, actor, 'owner', [
     stmt(env, `INSERT INTO crank_authority_guards(id,ok) SELECT ?,EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND email=? AND role!='owner' AND status='inactive' AND version=?)`, guard, person.id, person.email, person.version),
@@ -41,6 +45,7 @@ export async function eraseOperator(env: CrankEnv, actor: Actor, operatorId: str
     stmt(env,'DELETE FROM crank_intake_members WHERE operator_id=?',person.id),
     stmt(env,'DELETE FROM crank_mcp_clients WHERE owner_id=?',person.id),
     stmt(env,'DELETE FROM crank_service_accounts WHERE owner_id=?',person.id),
+    ...retireRoster,
     ...collectAnswers,
     ...ATTRIBUTION.map(([table, column]) => stmt(env, `UPDATE ${table} SET ${column}=? WHERE ${column}=?`, label, person.id)),
     // Reviewer snapshots are separate from the sponsoring audit actor. Redact only

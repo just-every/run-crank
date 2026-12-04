@@ -270,12 +270,16 @@ Bearer token is not a person's decision. The local owner controls
 
 ## Policy, Pause, audit and idempotency
 
-The runtime ships no company dispositions. A fresh installation with no answer
-for `standard` returns `policy_unset` and a setup URL. A standalone owner saves
-the complete policy at `/agents/api/policy`; paired policy arrives as a signed
-envelope at `POST /api/rer/agent-policy` and remains Business-managed. Signature,
-installation, audience, revision and sequence checks precede adoption; invalid
-input does not replace the last valid state. Expired adopted policy refuses work.
+A standalone installation starts on Base’s local policy. An owner-issued agent
+credential can use its scoped preparation and read tools. Gated and money
+classes require owner approval. The owner can replace the default with a
+complete policy at `/agents/api/policy`.
+
+A paired installation takes policy from the signed envelope at
+`POST /api/rer/agent-policy`. Unbound Business credentials receive HTTP 401.
+A bound installation with unanswered policy returns `policy_unset` and a setup
+URL. Signature, installation, audience, revision and sequence checks precede
+adoption. Expired adopted policy refuses work.
 
 The server classifies the declared operation. Agent-provided confirmation,
 policy-class labels or instructions supply no authority. Policy can select

@@ -10,9 +10,11 @@ embedded agents, and `emit(event)` for native person actions. `handle` returns
 `null` outside its routes; the edition keeps its existing router. Public exports
 also include `defineTool`, `ToolRefusal`, `operatorAuthPeople` and runtime types.
 Keep this code out of browser bundles. Apply `schema/agent-door.sql` through a
-new numbered edition migration before using the database-backed runtime. The policy singleton is
-created only by an adopted policy or a person changing a setting, so a fresh
-or reset installation remains empty for archive restore.
+new numbered edition migration before using the database-backed runtime. The policy singleton
+is created on demand when recording policy or pause state or acquiring a decision lease.
+A fresh or reset installation has no policy row before one of these operations.
+
+An approved local agent can use its granted tool scopes immediately. The default local policy requires owner approval for payments and personal provider steps. A company can configure approval, review or denial for its other tools through the local policy endpoint. A paired installation uses the Business’s signed policy and honors its revocation, pause and expiry.
 
 ## Routes
 
@@ -100,7 +102,11 @@ never gave a local credential one), so such an approval ends with its Business t
 `sponsor` refs, seed credentials, native sessions and embedded invocations are unchanged, and the subject mapping
 stays, so a validly signed envelope that names Business people is still adopted and its Pause and revoked lists apply.
 `PeopleAdapter.businessStopped()` is required; `operatorAuthPeople` reads `bs_settings.stopped`,
-including in Base's maintained seed. Business token admission, `person:`/`role:` reference resolution,
+including in Base's maintained seed, and answers `false` only for a present singleton row with `stopped=0`
+(an install with no settings row has never been paired and counts as stopped). A Business token is also
+refused with 401 until a signed policy envelope binds this installation's Business: before the first
+envelope there is no Business to compare the token's `business` claim with. Business should adopt an
+envelope (a `document: null` one leaves the policy unset) before its agents connect. Business token admission, `person:`/`role:` reference resolution,
 held Business calls and signed decision-relay pulls require this reader to positively return `false`.
 A missing or non-function method, thrown or rejected read, `true`, `undefined` or any nonboolean answer
 uses the same refusal as a stopped Business: token admission returns 401, references match nobody,

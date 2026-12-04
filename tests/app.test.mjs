@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { harness } from './harness.mjs';
 import { doorImport, fakeEdge, jsonResponse, publish, startRun } from './kit.mjs';
 import { archive, inventory, rewritten } from './restore-journey.mjs';
+import { firstRunJourney } from './first-run-journey.mjs';
 
 // The app's pages through their HTTP doors: the Flow editor reads a published
 // workflow's steps and runs, and an approval decided from the Approvals form
@@ -185,7 +186,8 @@ test('Native visual drafting builds named branches, fences stale and unauthorize
   assert.equal(version.number,published.version.number);
 });
 
-test('Harbour & Vine manual category survives entry, a rule revision and inactive restore; Fernleaf revises its imported dispatch draft and reconciles open work orders', async () => {
+test('Company setup, Harbour & Vine adaptation and Fernleaf dispatch preserve edits and restore data safely', async () => {
+  await firstRunJourney();
   const example = JSON.parse(await readFile(new URL('../examples/harbour-and-vine/stock-transfer.json', import.meta.url), 'utf8'));
   const workflow = await h.post('workflows', example, h.owner, 201);
   const path = `workflows/${workflow.id}`;
