@@ -85,6 +85,11 @@ publish, the frozen task becomes native-owner-authorized fixed work, with its
 original grant provenance still in the immutable version and audit. Any still-pending
 approval requires receiving-owner review. Issue a new grant for new agent tasks.
 
+Business owner and admin roles require a new signed Business settings document for
+the receiving installation. Restore discards the source settings and roster from
+older archives. Roster retirement digests and invite numbers travel with the
+archive, so applying a fresh roster still honors earlier erasures.
+
 Old actor IDs remain history only; invite people and create credentials afresh.
 Legacy pending deliveries require a fresh receiving-owner approval. Failed or
 interrupted legacy delivery history cannot be replayed from the archive; reconcile

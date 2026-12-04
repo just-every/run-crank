@@ -227,7 +227,7 @@
       "executable": false
     },
     "docs/BACKUP-RESTORE.md": {
-      "sha256": "62e07eb871a90d34b4c398e344806904d4430ac2f9b3e35726d68b0d0056f52d",
+      "sha256": "632e77d484abe1198c0d5d551a0e257946ec812dead409604e200a5ecbd804a5",
       "executable": false
     },
     "docs/BATCH.md": {
@@ -2882,8 +2882,12 @@
       "sha256": "ce9c6eb4f127e88b32d538655a3fb3a2dc9fc3e83e48782fd56ffd3377da16fd",
       "executable": false
     },
+    "scripts/installer/archive.mjs": {
+      "sha256": "5a9e6135f14c484d16fa6adf2a9c76da383fea5ee7d854101b36fcc04ca2c4dc",
+      "executable": false
+    },
     "scripts/installer/local.mjs": {
-      "sha256": "37b8fc2ab1ef5913ab294df995423759b98396f2dc93783925e45c1cd2d109d7",
+      "sha256": "5d66f3debf01474186c4329f5542cca76a435f61d435d23235532d098c18fdb6",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -3270,6 +3274,10 @@
       "sha256": "9119d556625c6edabb7f0d31234708c424badbceef908acd68a7e523ee814289",
       "executable": false
     },
+    "src/crank/archive-authority.mjs": {
+      "sha256": "a2725810a4cd72320f4c254fb60bf7a12f4441fb8a204ce8a3395a924c30ed92",
+      "executable": false
+    },
     "src/crank/archive-migration-history.ts": {
       "sha256": "f52990c59f3b0219d57eb52793d98c7d418beac59f9cfc2fc08d9c607c1cfc69",
       "executable": false
@@ -3287,7 +3295,7 @@
       "executable": false
     },
     "src/crank/archive-policy.mjs": {
-      "sha256": "bfe24d7186de124a0ffe8e8bbdb6168db2b3e9acc1a9e7464dc9a6e2d0559f64",
+      "sha256": "7336a28ec763b14c1e8cb04cac9f81edb39f518db540c056233e0620692435bd",
       "executable": false
     },
     "src/crank/archive-replay.d.mts": {
@@ -7270,6 +7278,10 @@
       "sha256": "564abe10f6e44bbb65f9e9778422a68d5a544b611135ed5c3976ba1baa2ee179",
       "executable": false
     },
+    "tests/business-archive-journey.mjs": {
+      "sha256": "5c4a7361ba858860b09f999df108d13903775f7868a6fb50fdb990b269979c73",
+      "executable": false
+    },
     "tests/collect-journey.mjs": {
       "sha256": "fbbcff4ded11f0ab866d277e9800a8520c46706226f1777d857febdee620e32e",
       "executable": false
@@ -7291,7 +7303,7 @@
       "executable": false
     },
     "tests/crank.test.mjs": {
-      "sha256": "d730754c1ab85a46fd28326b613a81297f3e16ddb4c660ec9d1774f8888cf3ff",
+      "sha256": "1ee876ec9cc579a9ec41dba895ae69f79f59518c3ee43ee4300dfb5012c19f69",
       "executable": false
     },
     "tests/custom-browser-runtime.mjs": {

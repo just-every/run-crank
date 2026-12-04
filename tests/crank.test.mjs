@@ -15,6 +15,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {harness,freePort} from './harness.mjs';
 import {publish,door,doorPlan,doorImport,checkDoor,deliver,settled,fakeEdge,fakeSecret,jsonResponse} from './kit.mjs';
+import { businessArchiveJourney } from './business-archive-journey.mjs';
 import {restoreJourney} from './restore-journey.mjs';
 import {zapierImportJourney} from './zapier-import-journey.mjs';
 
@@ -612,6 +613,8 @@ test('MIG-001 native graph review, exact apply, restart, branch outcomes and pro
   const undo=await door(execution,'undo',{planId:p.planId});assert.ok(undo.status>=400||undo.value.job?.state!=='undone');assert.ok(await execution.get('workflows/'+w.id));
  }finally{await execution.close()}
 });
+
+test('Business archive restore requires fresh role bindings and honors roster retirement', businessArchiveJourney);
 
 test('BASE-003 DATA-001: complete portable inventory, inactive restore, explicit per-run adoption and atomic refusal',async()=>{
  await restoreJourney();

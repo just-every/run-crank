@@ -4,7 +4,7 @@ import { operatorInstaller, developmentTarget, previewTarget } from '@runeditrun
 import { selectLocalState } from '@runeditrun/rer/local/state';
 import { commandAdapter as createCommandAdapter } from '@runeditrun/rer/adapter';
 import { ownerDeploy } from '@runeditrun/rer/deploy';
-import { localPortability } from '@runeditrun/rer/portability';
+import { portability } from './archive.mjs';
 import * as model from './ui/seed.mjs';
 
 export { selectLocalState };
@@ -22,9 +22,7 @@ export const { install } = lifecycle;
 export const commandAdapter = createCommandAdapter(lifecycle, {
  dev: developmentTarget, preview: previewTarget, verify: ['pnpm', ['run', 'verify:app']], deploy: ownerDeploy('deploy.json', lifecycle),
  mailOffSignIn: 'rer signin',
- // Base 0.2.104 loads this same seed-owned executable policy for native and container transfers.
- // Preserve inactive restore, installation-local approvals and credential exclusions.
- portability: localPortability({ database: 'foundation', policyModule: 'src/crank/archive-policy.mjs', transient: ['local runtime caches and logs'] }),
+ portability,
  setup: { manifestFile: 'rer-setup.json' }, browserModule: 'scripts/installer/ui/seed.mjs',
  site: { entry: 'src/site/pages.tsx', output: 'dist/site', declaration: 'deploy-site.json', config: 'vite.site.config.ts' },
  // Local dev identity: the local-only Worker entry, the build output rer build
