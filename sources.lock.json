@@ -7408,7 +7408,7 @@
       "executable": false
     },
     "tests/decision-browser.mjs": {
-      "sha256": "2bae7c7150c81ce0e3666439dee328732133805b4af1ff4ead5c7f0f821682a7",
+      "sha256": "73416810f5b9a5dc7ee6feb54260adda4a2f290ce9c15f749ffbaba0ae2a5185",
       "executable": false
     },
     "tests/deployment.test.mjs": {

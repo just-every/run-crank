@@ -72,19 +72,17 @@ async function frozen(page, note) {
 
 // axe cannot resolve image and gradient backgrounds. Measure their actual
 // rendered pixels with text temporarily transparent, then restore every style.
-async function renderedContrast(incomplete) {
+async function contrastTargets(selectors, viewport = false) {
   await page.evaluate(() => document.fonts.ready);
-  const selectors = incomplete.filter(rule => rule.id === 'color-contrast').flatMap(rule => rule.nodes);
-  const targets = await page.evaluate(selectors => {
-    if (window.__contrastStyles) throw Error('Overlapping contrast measurement');
+  return page.evaluate(({selectors, viewport}) => {
+    const x = viewport ? 0 : scrollX, y = viewport ? 0 : scrollY;
+    const box = r => ({ left: r.left+x, top: r.top+y, right: r.right+x, bottom: r.bottom+y });
     const targets = [];
     for (const selector of selectors) {
       const element = document.querySelector(selector.join(' '));
       if (!element || element.matches(':disabled') || !element.getClientRects().length) continue;
       const style = getComputedStyle(element);
-      const occluded = [...document.querySelectorAll('details.menu[open] > .menu-body')].filter(menu => !menu.contains(element) && getComputedStyle(menu).visibility !== 'hidden').map(menu => {
-        const r = menu.getBoundingClientRect(); return { left: r.left+scrollX, top: r.top+scrollY, right: r.right+scrollX, bottom: r.bottom+scrollY };
-      });
+      const occluded = [...document.querySelectorAll('details.menu[open] > .menu-body')].filter(menu => !menu.contains(element) && getComputedStyle(menu).visibility !== 'hidden').map(menu => box(menu.getBoundingClientRect()));
       let rects = [...element.childNodes].filter(node => node.nodeType === 3 && node.textContent.trim()).flatMap(node => {
         const range = document.createRange(); range.selectNodeContents(node); return [...range.getClientRects()];
       });
@@ -104,9 +102,17 @@ async function renderedContrast(incomplete) {
           if (/hidden|clip|auto|scroll/.test(ps.overflowX)) { clipped.left = Math.max(clipped.left,pr.left); clipped.right = Math.min(clipped.right,pr.right); }
           if (/hidden|clip|auto|scroll/.test(ps.overflowY)) { clipped.top = Math.max(clipped.top,pr.top); clipped.bottom = Math.min(clipped.bottom,pr.bottom); }
         }
-        if (clipped.right > clipped.left && clipped.bottom > clipped.top) targets.push({ selector, color, occluded, required: large ? 3 : 4.5, rect: { left: clipped.left + scrollX, top: clipped.top + scrollY, right: clipped.right + scrollX, bottom: clipped.bottom + scrollY } });
+        if (viewport && (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight)) throw Error('Text outside viewport: ' + selector);
+        if (clipped.right > clipped.left && clipped.bottom > clipped.top) targets.push({ selector, color, occluded, required: large ? 3 : 4.5, rect: box(clipped) });
       }
     }
+    return targets;
+  }, {selectors, viewport});
+}
+
+async function renderedContrast(targets, { viewport = false, path } = {}) {
+  await page.evaluate(() => {
+    if (window.__contrastStyles) throw Error('Overlapping contrast measurement');
     window.__contrastStyles = [...document.querySelectorAll('body,body *')].map(element => [element, element.getAttribute('style')]);
     for (const [element] of window.__contrastStyles) {
       element.style.setProperty('color', 'transparent', 'important');
@@ -114,12 +120,12 @@ async function renderedContrast(incomplete) {
       element.style.setProperty('text-shadow', 'none', 'important');
       element.style.setProperty('caret-color', 'transparent', 'important');
     }
-    return targets;
-  }, selectors);
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  });
   let png;
-  try { png = [...await page.screenshot({ fullPage: true, scale: 'css' })]; }
-  finally {
+  try {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    png = [...await page.screenshot({ fullPage: !viewport, scale: 'css', path })];
+  } finally {
     await page.evaluate(() => {
       for (const [element, style] of window.__contrastStyles) {
         element.style.cssText = style ?? '';
@@ -263,7 +269,9 @@ async function measuredChecks(width, state) {
     assert.ok(focus.exposed && focus.inViewport, `${state}: focus unobscured ${JSON.stringify(focus)}`);
     minimumContrast = Math.min(minimumContrast, focus.contrast);
   }
-  const hoverTested = await page.evaluate(() => matchMedia('(hover: hover)').matches);
+  // Keep the Search tooltip check on the invalid form even before a full-page
+  // screenshot changes the emulated phone's hover media query.
+  const hoverTested = state === 'required-field-error' || await page.evaluate(() => matchMedia('(hover: hover)').matches);
   if (hoverTested) {
     await page.mouse.move(0, 0);
     await page.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); document.body.removeAttribute('tabindex'); });
@@ -327,6 +335,29 @@ async function measuredChecks(width, state) {
   return { ...checks, minimumFocusContrast: minimumContrast, nativeSubfieldStops, hoverTested, reflow, spacingReflow, spacedReflow };
 }
 
+const workflowName = 'form[action="/app/workflows/create"] input[name="name"]';
+async function nativeValidation(width) {
+  const field = page.locator(workflowName);
+  await expect(field).toBeFocused();
+  const { message, errorId } = await field.evaluate(input => ({
+    message: input.validity.valueMissing && input.validationMessage, errorId: input.dataset.fieldError,
+  }));
+  assert.ok(message && errorId, 'Empty name triggers native and inline validation');
+  const session = await page.context().newCDPSession(page);
+  try {
+    const { nodes } = await session.send('Accessibility.getFullAXTree');
+    assert.ok(nodes.some(n => n.role.value === 'alert' && n.name?.value.trim() === message), 'Browser announces the validation message');
+  } finally { await session.detach(); }
+  // Full-page capture can resize the mobile viewport and move Chromium's
+  // validation bubble over the disclosures. Check them in the live viewport.
+  await page.screenshot({ path: join(evidence, `${width}-validation.png`), scale: 'css' });
+  const visible = ['#start-title', '#draft-help', '.draft-options > summary', '.graph-import > summary'];
+  const targets = await contrastTargets(visible.map(selector => [selector]), true);
+  const contrast = await renderedContrast(targets, { viewport: true, path: join(evidence, `${width}-validation-background.png`) });
+  for (const selector of visible) assert.ok(contrast.some(row => row.selector[0] === selector && row.samples && !row.occluded), selector);
+  return { message, errorId, contrast };
+}
+
 async function audit(width, state) {
   await page.evaluate(axeSource);
   const result = await page.evaluate(async () => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] } }));
@@ -335,8 +366,28 @@ async function audit(width, state) {
   auditRows.push(row);
   await writeFile(join(evidence, 'accessibility.json'), JSON.stringify(auditRows, null, 2));
   assert.deepEqual(violations, [], `${width} ${state}: WCAG A and AA violations`);
-  row.renderedContrast = await renderedContrast(row.incomplete);
-  row.measured = await measuredChecks(width, state);
+  const selectors = row.incomplete.filter(rule => rule.id === 'color-contrast').flatMap(rule => rule.nodes);
+  let measured, path, covered;
+  if (state === 'required-field-error') {
+    row.validation = await nativeValidation(width);
+    covered = ['#' + row.validation.errorId, '.workflow-start > form > button'];
+    for (const selector of covered) if (!selectors.some(parts => parts.join(' ') === selector)) selectors.push([selector]);
+  }
+  const targets = await contrastTargets(selectors);
+  if (row.validation) {
+    // The bubble can cover the inline error and submit button. Measure the
+    // entire page in the same invalid state once the keyboard walk returns.
+    measured = await measuredChecks(width, state);
+    const field = page.locator(workflowName);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    assert.equal(await field.evaluate(input => input.validationMessage), row.validation.message);
+    assert.deepEqual(await contrastTargets(selectors), targets, 'Invalid field contrast targets survive keyboard navigation');
+    path = join(evidence, `${width}-required-field-error-background.png`);
+  }
+  row.renderedContrast = await renderedContrast(targets, { path });
+  if (covered) for (const selector of covered) assert.ok(row.renderedContrast.some(r => r.selector[0] === selector && r.samples && !r.occluded), selector);
+  row.measured = measured ?? await measuredChecks(width, state);
   await writeFile(join(evidence, 'accessibility.json'), JSON.stringify(auditRows, null, 2));
   console.log(`A11Y ${width} ${state}: zero violations; ${row.measured.controls} named controls; focus, targets, contrast and reflow passed.`);
 }
@@ -603,7 +654,7 @@ try {
     // persistent store and server rendering as the connectivity journey above.
     await page.goto(origin + '/app');
     await activate(page.getByRole('button', { name: 'Create manual workflow', exact: true }), touch);
-    const requiredName = page.locator('form[action="/app/workflows/create"] input[name="name"]');
+    const requiredName = page.locator(workflowName);
     await expect(requiredName).toHaveAttribute('aria-invalid', 'true');
     await expect(requiredName).toHaveAccessibleDescription(/Workflow name.*fill/i);
     await shot(width, 'required-field-error');
