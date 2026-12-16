@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import { installDemoEffects, guardConnect as checkConnect } from './effects.mjs';
 import { decorateLabel } from './label.mjs';
+import { withOwnerClaimStatus } from './owner-claim-status.mjs';
 
 const on = env?.RER_DEMO === '1';
 if (on) installDemoEffects();
@@ -46,12 +47,14 @@ async function seedOnce(bindings, seed, owner) {
   seeded = true;
 }
 
-/** Adds demo data and product labels; all effects are real without RER_DEMO. */
-export function withDemo(worker, { seed, binding = 'DB', owner = operatorOwner } = {}) {
-  if (!on) return worker;
+/** Adds demo data and product labels; all effects are real without RER_DEMO. Every seed's Worker passes through here,
+ * so Base's owner-claim-status door (./owner-claim-status.mjs) is mounted here, demo or not. */
+export function withDemo(worker, { seed, binding = 'DB', owner = operatorOwner, importDoor } = {}) {
+  const door = { binding, importDoor };
+  if (!on) return withOwnerClaimStatus(worker, door);
   database = binding;
   const prepared = bindings => seeding ??= seedOnce(bindings, seed, owner).finally(() => { seeding = undefined; });
-  return {
+  return withOwnerClaimStatus({
     ...worker,
     async fetch(request, bindings, execution) {
       await prepared(bindings);
@@ -59,5 +62,5 @@ export function withDemo(worker, { seed, binding = 'DB', owner = operatorOwner }
     },
     ...(worker.scheduled ? { async scheduled(controller, bindings, execution) { await prepared(bindings); return worker.scheduled(controller, bindings, execution); } } : {}),
     ...(worker.queue ? { async queue(batch, bindings, execution) { await prepared(bindings); return worker.queue(batch, bindings, execution); } } : {}),
-  };
+  }, door);
 }
