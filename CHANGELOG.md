@@ -1,5 +1,13 @@
 # Changes
 
+## 0.1.3 — 2026-12-16
+
+Start a manual draft with just a workflow name. Expand the options to add a description or folder, or open graph import to bring in an existing workflow. Flows groups navigation under Activity, Tools and Settings and shows each approval route from source to destination.
+
+The editor opens with the step map above cost estimates and sample warnings. On phones, use **View selected step** to jump to its settings.
+
+Upgrading from 0.1.2 also brings six migrations already on main for intake forms, assignments, erasure, completion webhooks and their history, and feed samples. Pause triggers and outbound work, export your data and apply migrations 0098 through 0103 in order. Check the selected samples and approval destinations before resuming.
+
 ## 0.1.2 — 2026-12-01
 
 Hosted deployments now bind `MAIL_RELAY_URL` from the deployment environment so Run Edit Run Business sign-in email can reach the configured relay.

@@ -168,7 +168,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "393d6cb4b39721fa254af038d3d8b9b7bd5c2a20923b8a85e345c05218732ec1",
+      "sha256": "96e272d3c660ec5bb5b195d85eeb79306f1bdf94089412bf158cd734d74296ef",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1836,7 +1836,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "08d0375f953bc510bace3f2b500159d3cda791c27fd47ebf0bb9378dd3ca7365",
+      "sha256": "34a11c246bce0ef0d71eb6bb1cafec50a61508182bc5e2c535a0ec67b24c5ef5",
       "executable": false
     },
     "packaging.json": {
@@ -2136,7 +2136,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "99c9897b06440397e61bb7cdf4e4f488d9a5a1b2e33b864eff5c049ac9bb7a14",
+      "sha256": "4976ad374f673331296cca5f4ba42ffe53b5548bb66e317b7fa14372b9e9fb8d",
       "executable": false
     },
     "rer-project.json": {
@@ -2944,7 +2944,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "b10269cd5a9e019e1601b3a18b87f6f44675f13eafa648a9618ee30637a9e6ec",
+      "sha256": "7c448425a54c2cb1c39dbde3b4441275d2dfbe8736af44a3097630bed064c7a1",
       "executable": false
     },
     "src/auth.server.ts": {
