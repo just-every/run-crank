@@ -20,3 +20,14 @@ function localizeTimes() {
 }
 localizeTimes();
 document.addEventListener('crank:page', localizeTimes);
+
+// Keep the current destination visible when folding the secondary phone menu.
+const compactRail = matchMedia('(max-width: 760px)');
+function sizeRail() {
+  for (const group of document.querySelectorAll('.rail details')) {
+    group.open = !compactRail.matches || !!group.querySelector('[aria-current]');
+  }
+}
+sizeRail();
+compactRail.addEventListener('change', sizeRail);
+document.addEventListener('crank:page', sizeRail);

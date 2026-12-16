@@ -25,6 +25,7 @@ try {
   await page.getByRole('button',{name:'Finish setup',exact:true}).click();
   const create=page.locator('form[action="/app/workflows/create"]');
   await create.getByLabel('Workflow name',{exact:true}).fill('Regional wholesale lead routing with deliberately long operational names');
+  await create.locator('summary').press('Enter');
   await create.getByLabel('Description',{exact:true}).fill('Native draft construction with separate publication');
   await create.getByLabel('Folder',{exact:true}).fill('Wholesale operations');
   await create.getByRole('button',{name:'Create manual workflow',exact:true}).focus();

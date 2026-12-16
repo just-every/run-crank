@@ -1,4 +1,4 @@
-import { action, chip, esc, hidden, plural, timestamp } from './document'
+import { action, chip, esc, hidden, timestamp } from './document'
 import { causeHtml } from './failure'
 import { tile } from './editor/canvas'
 import { appOf, type Connection } from './editor/model'
@@ -17,23 +17,53 @@ function workflowRow(w: any, connections: Connection[]) {
 export function flowsView(state: any, target: string, workflows: any[], connections: Connection[], params = new URLSearchParams()) {
   const owner = state.actor.role === 'owner', prepare = ['owner', 'admin'].includes(state.actor.role)
   const flows = [...state.flows].sort((a: any, b: any) => Number(b.status === 'active') - Number(a.status === 'active'))
+  const filtered = Boolean(params.get('q') || params.get('folder'))
   const workflowList = workflows.length
     ? `<ul class="list">${workflows.map(w => workflowRow(w, connections)).join('')}</ul>`
-    : `<div class="empty-state">${icon('flows', 'icon empty-icon')}<h3>No workflows yet</h3><p>Workflows chain a trigger, filters, paths, app steps and optional approvals. Create a manual workflow below, then connect its steps by name.</p></div>`
-  return `<section class="panel" aria-labelledby="workflows-title"><div class="panel-head"><h2 id="workflows-title">Workflows</h2><span class="muted">${plural(workflows.length, 'workflow')}</span></div>${workflowList}</section>
-  <form method="get" action="/app" class="run-filters" role="search"><label>Search workflows<input type="search" name="q" value="${esc(params.get('q'))}" placeholder="Name or description"></label><label>Folder<input name="folder" value="${esc(params.get('folder'))}" placeholder="Any folder"></label><button class="btn btn-secondary">Find workflows</button></form>
-  ${prepare ? `<details class="panel disclosure" open><summary><h2>Create a workflow</h2><span class="muted">Connect native steps without code</span></summary><form method="post" action="/app/workflows/create"><div class="grid"><label>Workflow name<input name="name" required maxlength="200" placeholder="Lead routing"></label><label>Description<input name="description" maxlength="2000"></label><label>Folder<input name="folder" maxlength="100"></label></div><p class="form-help">Starts with a manual trigger. Add native fields, filters, paths, delays and responses in the editor.</p><button class="btn btn-primary">Create manual workflow</button></form></details>` : ''}
-  ${prepare ? `<details class="panel disclosure"${workflows.length ? '' : ' open'}><summary><h2>Advanced graph import</h2><span class="muted">From its graph (JSON): a trigger and steps</span></summary><form method="post" action="/app/action">${hidden('path', '/api/crank/workflows')}
+    : `<div class="empty-state compact">${icon('flows', 'icon empty-icon')}<h3>${filtered ? 'No matching workflows' : 'No workflows yet'}</h3><p>${filtered ? 'Try another name or folder.' : 'A workflow connects a trigger to steps, paths and optional approvals.'}</p></div>`
+  return `<section class="panel workflow-library" aria-labelledby="workflows-title">
+    <div class="panel-head"><h2 id="workflows-title">Workflows <span class="library-count">${workflows.length}</span></h2>
+      <form method="get" action="/app" class="run-filters" role="search">
+        <label class="search-field">${icon('search')}<span class="sr-only">Search workflows</span><input type="search" name="q" value="${esc(params.get('q'))}" placeholder="Search by name or description"></label>
+        <label><span class="sr-only">Folder</span><input name="folder" value="${esc(params.get('folder'))}" placeholder="Any folder"></label>
+        <button class="btn btn-secondary">Find workflows</button>${filtered ? '<a href="/app">Clear filters</a>' : ''}
+      </form>
+    </div>${workflowList}
+  </section>
+  ${prepare ? `<section class="panel workflow-start" aria-labelledby="start-title">
+    <h2 id="start-title">${icon('flows')}What do you want to automate?</h2>
+    <p class="muted" id="draft-help">Name your workflow to start a manual draft. You’ll add the steps in the editor.</p>
+    <form method="post" action="/app/workflows/create">
+      <label><span class="sr-only">Workflow name</span><input name="name" required maxlength="200" aria-describedby="draft-help" placeholder="Workflow name, e.g. Route new leads"></label>
+      <button class="btn btn-primary">${icon('plus')}Create manual workflow</button>
+      <details class="draft-options"><summary>Add a description or folder</summary>
+        <div class="grid"><label>Description<input name="description" maxlength="2000" placeholder="What should happen?"></label>
+        <label>Folder<input name="folder" maxlength="100"></label></div>
+      </details>
+    </form>
+    <details class="graph-import"><summary>Advanced graph import</summary><form method="post" action="/app/action">${hidden('path', '/api/crank/workflows')}
     <div class="grid"><label>Workflow name<input name="name" required maxlength="200" placeholder="Paid orders to the team"></label><label>Description<input name="description" maxlength="2000" placeholder="What this workflow does, in one line"></label></div>
     <label>Workflow graph (JSON)<textarea name="graph" required rows="10" spellcheck="false">${esc(EXAMPLE)}</textarea></label>
-    <p class="form-help">Drafts are validated on save and authorize nothing until an owner publishes them. Step types and limits are in the API reference.</p><button class="btn btn-primary">Create draft workflow</button></form></details>` : ''}
-  <section class="panel" aria-labelledby="flows-title"><div class="panel-head"><h2 id="flows-title">Approval flows</h2><span class="muted">Connect an incoming event to one HTTP destination. Every event waits for an owner’s decision.</span></div>${flows.length ? `<ul class="list">${flows.map((f: any) => `<li class="flow-row">
-      <div class="list-row static">${tile({ tile: 'tool', glyph: 'approval' })}<span class="row-main"><strong>${esc(f.name)}</strong><span class="muted">${esc(f.source_app)} → Human approval → ${esc(f.destination_app)}</span><span class="mono flow-url">${esc(f.target_url)}</span><span class="flow-id">Flow ID <code>${esc(f.id)}</code></span></span>${chip(f.status)}<span class="row-actions">${owner ? action(`/api/crank/flows/${f.id}/${f.status === 'active' ? 'pause' : 'activate'}`, f.status === 'active' ? 'Pause flow' : 'Activate flow', {}, 'secondary', 'btn-small') : ''}<a class="btn btn-secondary btn-small" href="/app/runs?flow=${esc(f.id)}">View runs</a></span></div>
-      ${owner ? `<p class="form-help">Activation requires an owner quote for orchestration, connectors, models and executors. <a href="/app/operations?workflow=${esc(f.id)}#usage">Review estimate and budget</a></p>` : ''}
+    <p class="form-help">Drafts are validated on save and authorize nothing until an owner publishes them. Step types and limits are in the API reference.</p><button class="btn btn-primary">Create draft workflow</button></form></details></section>` : ''}
+  <section class="approval-library" aria-labelledby="flows-title">
+    <div class="panel-head"><h2 id="flows-title">Approval flows <span class="library-count">${flows.length}</span></h2>
+      <p class="muted">Each event waits for an owner’s approval before delivery to one HTTP destination.</p>
+    </div>
+    ${owner && flows.length ? '<p class="form-help">Activation requires an owner quote for orchestration, connectors, models and executors.</p>' : ''}
+    ${flows.length ? `<ul class="approval-grid">${flows.map((f: any) => `<li class="panel flow-row">
+      <div class="panel-head"><h3>${esc(f.name)}</h3>${chip(f.status)}</div>
+      <div class="approval-route">
+        <span>${icon('hook')}<span class="sr-only">From </span>${esc(f.source_app)}</span>${icon('chevron')}
+        <span>${icon('approval')}Human approval</span>${icon('chevron')}
+        <span>${icon('http')}<span class="sr-only">To </span>${esc(f.destination_app)}</span>
+      </div>
+      <details class="flow-details"><summary>Delivery details</summary><div class="mono flow-url">${esc(f.target_url)}</div><div class="flow-id">Flow ID <code>${esc(f.id)}</code></div></details>
+      ${owner ? `<p class="form-help"><a href="/app/operations?workflow=${esc(f.id)}#usage">Review estimate and budget</a></p>` : ''}
+      <div class="flow-controls">${owner ? action(`/api/crank/flows/${f.id}/${f.status === 'active' ? 'pause' : 'activate'}`, f.status === 'active' ? 'Pause flow' : 'Activate flow', {}, 'secondary', 'btn-small') : ''}<a class="btn btn-secondary btn-small" href="/app/runs?flow=${esc(f.id)}">View runs</a></div>
       ${f.status === 'active' && prepare ? `<details class="inline-disclosure"><summary>Prepare a run</summary><form method="post" action="/app/action">${hidden('path', `/api/crank/flows/${f.id}/runs`)}
         <div class="grid"><label>Event ID<input name="event_id" required maxlength="128" placeholder="ticket-1042"></label><label>Event input (JSON object)<textarea name="input" required rows="3" placeholder='{"customer":"Harbor Workshop","task":"Book a callback"}'></textarea></label></div>
         <button class="btn btn-primary">Prepare for approval</button></form></details>` : ''}
-    </li>`).join('')}</ul>` : `<div class="empty-state">${icon('approval', 'icon empty-icon')}<h3>No flows yet</h3><p>Create your first flow below. Start the Operations inbox from the README for a local destination.</p></div>`}</section>
+    </li>`).join('')}</ul>` : `<div class="empty-state">${icon('approval', 'icon empty-icon')}<h3>No flows yet</h3>${prepare ? '<p>Create your first flow below. Start the Operations inbox from the README for a local destination.</p>' : ''}</div>`}</section>
   ${prepare ? `<details class="panel disclosure"${flows.length ? '' : ' open'}><summary><h2>Create a flow</h2><span class="muted">One event, one HTTP destination, an owner’s approval</span></summary><form method="post" action="/app/action">${hidden('path', '/api/crank/flows')}
     <div class="grid"><label>Flow name<input name="name" required maxlength="100" placeholder="Support follow-up"></label><label>Source app<input name="source_app" required maxlength="100" placeholder="Support desk"></label><label>Destination app<input name="destination_app" required maxlength="100" placeholder="Operations inbox"></label><label>Destination URL<input name="target_url" type="url" required value="${esc(target)}/events"></label></div>
     <p class="form-help">Activation requires an owner. The destination must preserve Idempotency-Key and acknowledge it in its response.</p><button class="btn btn-primary">Create draft flow</button>

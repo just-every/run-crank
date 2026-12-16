@@ -74,7 +74,7 @@ export function usageView(report: UsageReport, workflows: Workflow[]) {
 }
 
 export function workflowEstimateView(workflow: Workflow, estimate: Estimate) {
-  return `<section class="panel"><h2>Before publishing: per-run USD estimate</h2><p>${esc(estimate.label)}</p>${estimate.total ? `<p>${usd(estimate.total.per_run_usd)} per run · owner estimate; not provider-verified</p>` : '<p>Quote all four components and their assumptions before publishing this draft.</p>'}${estimateForm(workflow, estimate, '/app/workflows/' + workflow.id)}<a href="/app/operations?workflow=${esc(workflow.id)}">Review budgets and usage</a></section>`
+  return `<section class="panel"><h2>Estimated cost per run</h2><p>${estimate.total ? `<strong>${usd(estimate.total.per_run_usd)}</strong> · ` : ''}${esc(estimate.label)}</p>${estimate.total ? '' : '<p>Quote all four components and their assumptions before publishing this draft.</p>'}${estimateForm(workflow, estimate, '/app/workflows/' + workflow.id)}<a href="/app/operations?workflow=${esc(workflow.id)}">Review budgets and usage</a></section>`
 }
 
 export function usageHoldView(hold: HoldView) {

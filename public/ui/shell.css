@@ -33,11 +33,17 @@ body.crank-app { --app-field-edge: #8290a8; --app-control-edge: #8290a8; --soft:
 .person-name small { font-size: 13px; font-weight: 500; color: var(--body); }
 
 /* The rail and the working area. */
-.app-frame { display: grid; grid-template-columns: 166px minmax(0, 1fr); min-height: calc(100vh - 82px); }
+.app-frame { display: grid; grid-template-columns: 188px minmax(0, 1fr); min-height: calc(100vh - 82px); }
 .rail { min-width: 0; padding: 20px 9px 260px; background: url('/ui/haze-rail.webp') left bottom / 100% auto no-repeat, var(--app-rail); border-right: 1px solid var(--app-edge); }
-.rail nav { display: grid; gap: 4px; position: sticky; top: 16px; }
-.rail a { position: relative; display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 52px; padding: 10px 10px; border-radius: 11px; color: #22365f; font-size: 15px; font-weight: 500; text-decoration: none; }
-.rail a .icon { width: 22px; height: 22px; color: #2c4f8c; }
+.rail nav { display: grid; gap: 2px; position: sticky; top: 16px; }
+.rail-links { display: grid; gap: 2px; }
+.rail-label { padding: 0 10px 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+.rail summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; padding-block: 12px 6px; }
+.rail summary::-webkit-details-marker { display: none; }
+.rail summary .icon { width: 15px; height: 15px; transform: rotate(-90deg); }
+.rail details[open] summary .icon { transform: none; }
+.rail a { position: relative; display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 42px; padding: 8px 10px; border-radius: 11px; color: #22365f; font-size: 15px; font-weight: 500; text-decoration: none; }
+.rail a .icon { width: 19px; height: 19px; color: #2c4f8c; }
 .rail a:hover { background: rgba(255, 255, 255, .7); }
 .rail a[aria-current] { background: var(--app-selected); color: var(--navy); font-weight: 650; }
 .rail a[aria-current] .icon { color: var(--blue); stroke-width: 2; }
@@ -182,7 +188,8 @@ a.list-row:hover { background: var(--row); border-radius: 10px; }
 .empty-icon { width: 44px; height: 44px; padding: 10px; border-radius: 12px; background: var(--blue-tint); color: var(--blue); }
 
 @media (max-width: 1100px) {
-  .app-frame { grid-template-columns: 76px minmax(0, 1fr); }
+  .app-frame { grid-template-columns: 100px minmax(0, 1fr); }
+  .rail-label { text-align: center; padding-inline: 0; font-size: 11px; }
   .rail { padding: 16px 8px 140px; background-size: 100% auto; }
   .rail a { flex-direction: column; gap: 3px; min-height: 58px; padding: 8px 4px; font-size: 13px; text-align: center; }
   .rail a .count { position: absolute; top: 4px; right: 6px; margin: 0; }
@@ -213,7 +220,12 @@ a.list-row:hover { background: var(--row); border-radius: 10px; }
   .person { padding-right: 4px; } .person-name { display: none; }
   .app-frame { display: block; }
   .rail { padding: 8px 12px; background: var(--app-rail); border-right: 0; border-bottom: 1px solid var(--app-edge); }
-  .rail nav { position: static; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+  .rail nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .rail nav > div { grid-column: 1 / -1; }
+  .rail nav > div .rail-label { display: none; }
+  .rail nav > div .rail-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rail summary { justify-content: center; gap: 6px; padding: 8px; font-size: 12px; }
+  .rail details a { flex-direction: row; gap: 8px; padding-inline: 8px; min-height: 40px; text-align: left; }
   .rail a { min-height: 52px; font-size: 13px; }
   main.crank { padding: 20px 16px; border-radius: 0; }
   .crank-app h1 { font-size: 27px; }
