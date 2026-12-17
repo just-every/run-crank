@@ -168,7 +168,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "96e272d3c660ec5bb5b195d85eeb79306f1bdf94089412bf158cd734d74296ef",
+      "sha256": "92d7f5e2a5111755a9a2febe97d744db332adb434a1941e91062b3e9bf9e8d72",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1836,7 +1836,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "34a11c246bce0ef0d71eb6bb1cafec50a61508182bc5e2c535a0ec67b24c5ef5",
+      "sha256": "1d19738cf0668787807d22473531435b6cc4cceab3ac11b334112a7d8f393285",
       "executable": false
     },
     "packaging.json": {
@@ -2136,7 +2136,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "4976ad374f673331296cca5f4ba42ffe53b5548bb66e317b7fa14372b9e9fb8d",
+      "sha256": "0f6670c2ea190754f0f35954db822c7f91a47c3db26ced3739b9c82d5615ed3d",
       "executable": false
     },
     "rer-project.json": {
@@ -2876,7 +2876,11 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "37b8fc2ab1ef5913ab294df995423759b98396f2dc93783925e45c1cd2d109d7",
+      "sha256": "58f96227cae0ddf4cebf2a1d01cfecb1a62c571ea91b482465002f3f34a59369",
+      "executable": false
+    },
+    "scripts/installer/restore.mjs": {
+      "sha256": "7af42b0bf8c995e8a45858e59b5c80ec9d71446f5305bd6fce7fede80e47a50e",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -2944,7 +2948,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "7c448425a54c2cb1c39dbde3b4441275d2dfbe8736af44a3097630bed064c7a1",
+      "sha256": "b68898e2d597acaec29fe12cb504c1df22424f0ae1289ad2d12df390e8ce0a7f",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -3272,11 +3276,11 @@
       "executable": false
     },
     "src/crank/archive-policy.d.mts": {
-      "sha256": "ba0e6f2fc8fbb6e308acef6882838efcbf27236ea03787e00674a70db6966fb1",
+      "sha256": "5c66651805fde06450688c51b6210151c859fde45c7783f02df9402e4302c309",
       "executable": false
     },
     "src/crank/archive-policy.mjs": {
-      "sha256": "c6e34124e8a32b414a9a550bdf889ab449890bf913493eb42451ea1786571f7b",
+      "sha256": "83bb75374b1417bb07977a82910cd6de208561dec530350b4ad813190ada1c06",
       "executable": false
     },
     "src/crank/archive-replay.d.mts": {
@@ -7531,6 +7535,10 @@
       "sha256": "84bf67de2ee3fd9a9564cfe64718e7f1d1c575cf15690f53a81ad30262426d37",
       "executable": false
     },
+    "tests/fixtures/0.1.3-business.rer.gz": {
+      "sha256": "f06545d3fd4c291218588112803687d598d754fd7be60e5b6320f34c2d05c235",
+      "executable": false
+    },
     "tests/fixtures/harbour-fulfilment.blueprint.json": {
       "sha256": "1a049ab633170a45240b99023963cc0edf2755dabb61b041b3b7ceecd515ce27",
       "executable": false
@@ -7860,7 +7868,7 @@
       "executable": false
     },
     "tests/restore-journey.mjs": {
-      "sha256": "760e0abed6701c31539c2cc0ea4e6c1403b0bb98e4724d79683116b24d6919b4",
+      "sha256": "474cb3b9d957d5e96914f3dd8a199d0781f8de1d8d0ea3c3388279406c4fac6c",
       "executable": false
     },
     "tests/retry-archive.mjs": {

@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.4 — 2026-12-17
+
+Data v2 backups now exclude Business ownership, team access and settings. When you restore a 0.1.3 backup through Data or the local installer, Crank keeps the receiving installation’s settings and team. Restored workflows stay inactive until you review them.
+
+If you restored a backup with an earlier version, check the owner and team before resuming work. Upgrading does not remove roles imported by an earlier restore. There are no new database migrations.
+
 ## 0.1.3 — 2026-12-16
 
 Start a manual draft with just a workflow name. Expand the options to add a description or folder, or open graph import to bring in an existing workflow. Flows groups navigation under Activity, Tools and Settings and shows each approval route from source to destination.

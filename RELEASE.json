@@ -1,15 +1,8 @@
 {
-  "version": "0.1.3",
-  "publicReleaseNotes": "Start a draft with a workflow name. Flows groups navigation and shows the source, approval and destination together. The editor puts the step map first, with a shortcut to the selected step on phones.",
-  "migrations": [
-    "0098_intake_forms.sql",
-    "0099_collect_assignments.sql",
-    "0100_collect_assignment_erasure.sql",
-    "0101_completion_webhooks.sql",
-    "0102_completion_webhook_history.sql",
-    "0103_feed_samples.sql"
-  ],
+  "version": "0.1.4",
+  "publicReleaseNotes": "Crank now keeps Business ownership and team access on the receiving installation when restoring Data v2 backups, including backups from 0.1.3. Restored workflows stay inactive.",
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Pause triggers and outbound work and export installation data before upgrading. Preserve applied migration bytes. Apply migrations 0098 through 0103 in order. Check draft editing, approval destinations and sample selection before resuming. Restored workflows stay inactive until the owner reconnects providers and reviews publication.",
-  "previousVersion": "0.1.2"
+  "agentUpdateInstructions": "Pause triggers and outbound work and back up your data. Preserve applied migrations. Review the receiving Business owner and team before restoring or resuming work. An upgrade does not undo roles imported by earlier versions. Review restored workflows and reconnect providers before publishing.",
+  "previousVersion": "0.1.3"
 }
