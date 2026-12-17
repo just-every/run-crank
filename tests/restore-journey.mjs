@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { harness } from './harness.mjs';
 import { makePart, ArchiveVerifier, ContentVerifier } from '@runeditrun/rer/modules/portability/format';
@@ -89,7 +91,118 @@ export async function restoreFixture() {
   } catch (error) { releaseExecution(); await source.close(); throw error; }
 }
 
+const marker = 'Synthetic Business restore draft';
+const graph = { trigger: { type: 'manual' }, steps: [{ id: 'marker', type: 'map', input: { value: 'draft-only' } }] };
+
+async function seedBusiness(db, site) {
+  const owner = site + '-business-owner', admin = site + '-business-admin';
+  const email = site + '-admin@example.test', operator = site + '-operator';
+  const document = JSON.stringify({ business: site, owner_id: owner, rev: 1, values: {}, team: [{ id: admin, email, role: 'admin', invite: 1 }] });
+  await db.batch([
+    db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,?,'Synthetic admin','admin','active',0)").bind(operator, email),
+    db.prepare('INSERT INTO bs_settings(singleton,rev,document,owner_id) VALUES(1,1,?,?)').bind(document, owner),
+    db.prepare("INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role) VALUES(?,?,1,'active',?,'admin')").bind(email, operator, admin),
+    db.prepare("INSERT INTO bs_audit(actor,action,changed_at) VALUES(?,'applied','2026-01-01T00:00:00Z')").bind(site + '-owner@example.test'),
+  ]);
+}
+
+async function localAccess(db) {
+  const tables = ['bs_settings', 'bs_team', 'bs_audit', 'oa_bootstrap', 'oa_operators'];
+  const rows = await db.batch(tables.map(table => db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid')));
+  return Object.fromEntries(tables.map((table, index) => [table, rows[index].results]));
+}
+
+async function checkBusinessRestore(receiving, before) {
+  const [draft] = await receiving.get('workflows');
+  assert.equal(draft.name, marker);
+  assert.equal(draft.status, 'draft');
+  assert.deepEqual((await receiving.get('workflows/' + draft.id)).draft, graph);
+  assert.equal(await receiving.db.prepare('SELECT owner_id FROM crank_workflows WHERE id=?').bind(draft.id).first('owner_id'), 'restore:awaiting-adoption');
+  assert.deepEqual(await localAccess(receiving.db), before);
+}
+
+export async function businessRestoreJourney() {
+  const source = await harness(target);
+  let current;
+  try {
+    await seedBusiness(source.db, 'source');
+    await source.post('workflows', { name: marker, graph }, source.owner, 201);
+    current = await archive(source);
+  } finally { await source.close(); }
+
+  // Same fixture exported by 0.1.3 at 99ad9517. Its first parts contain only
+  // Business rows, so dropping rows without rebuilding the part sequence fails.
+  const previous = gunzipSync(await readFile('tests/fixtures/0.1.3-business.rer.gz')).toString('utf8');
+  assert.ok(previous.includes('source-business-owner') && previous.includes('source-business-admin'));
+  for (const text of [current, previous]) {
+    for (const configured of [false, true]) {
+      const receiving = await harness(target);
+      try {
+        if (configured) await seedBusiness(receiving.db, 'destination');
+        const before = await localAccess(receiving.db);
+        if (text === previous) {
+          const corrupt = previous.replace('source-business-admin', 'changed-business-admin');
+          const refused = await receiving.post('data/restore', { archive: corrupt, confirm: 'RESTORE' }, receiving.owner, 400);
+          assert.equal(refused.error, 'part_checksum');
+          assert.deepEqual(await receiving.get('workflows'), []);
+          assert.deepEqual(await localAccess(receiving.db), before);
+        }
+        const result = await receiving.post('data/restore', { archive: text, confirm: 'RESTORE' });
+        assert.equal(result.phase, 'complete');
+        await checkBusinessRestore(receiving, before);
+      } finally { await receiving.close(); }
+    }
+  }
+  assert.doesNotMatch(current, /source-business-owner|source-business-admin|source-(admin|owner)@example\.test/);
+  const manifest = JSON.parse(current.split('\n')[0]);
+  for (const name of ['bs_settings', 'bs_team', 'bs_audit', 'bs_overrides', 'bs_logo', 'bs_assert']) {
+    assert.ok(manifest.excludedTables.includes(name));
+    assert.ok(!manifest.tables.some(table => table.name === name));
+  }
+}
+
+// Exercise the installer's file projection with the pinned importer's own
+// migration replay and staging against a different local Business roster.
+export async function businessFileRestoreJourney() {
+  const { restoreFile } = await import('../scripts/installer/restore.mjs');
+  const { default: policy } = await import('../src/crank/archive-policy.mjs');
+  const { createPortability } = await import('@runeditrun/rer/modules/portability');
+  const { importArchive } = await import('@runeditrun/rer/modules/portability/files');
+  const { migrationReplay } = await import('@runeditrun/rer/modules/portability/migration-history');
+  const { appliedMigrations } = await import('@runeditrun/rer/portability-migrations');
+  const { unstable_splitSqlQuery } = await import('wrangler');
+  const root = await mkdtemp(join(tmpdir(), 'crank-business-'));
+  let receiving;
+  try {
+    receiving = await harness(target);
+    const { db } = receiving;
+    await seedBusiness(db, 'destination');
+    const before = await localAccess(db);
+    const files = await appliedMigrations(process.cwd(), db, 'DB', {}, unstable_splitSqlQuery);
+    const service = await createPortability({ db, policy, migrations: async () => migrationReplay(files, policy) });
+    const original = gunzipSync(await readFile('tests/fixtures/0.1.3-business.rer.gz')).toString('utf8');
+    const closing = JSON.parse(original.trim().split('\n').at(-1));
+    const path = join(root, 'original.rer'), context = { root, path, store: { logPath: join(root, 'install.log') } };
+    const restore = () => restoreFile(context, input => importArchive(service, input.path, []));
+    await writeFile(path, original.replace(closing.archiveHash, '0'.repeat(64)), { mode: 0o600 });
+    await assert.rejects(restore, /archive_checksum/);
+    assert.deepEqual(await receiving.get('workflows'), []);
+    assert.deepEqual(await localAccess(db), before);
+
+    await writeFile(path, original);
+    const receipt = await restore();
+    assert.equal(receipt.input, 'original.rer');
+    assert.equal(receipt.archiveHash, closing.archiveHash);
+    assert.notEqual(receipt.normalizedArchiveHash, closing.archiveHash);
+    assert.deepEqual(await readdir(root), ['original.rer']);
+    assert.equal(await readFile(path, 'utf8'), original);
+    await checkBusinessRestore(receiving, before);
+  } finally { await receiving?.close(); await rm(root, { recursive: true, force: true }); }
+}
+
 export async function restoreJourney() {
+  await businessRestoreJourney();
+  await businessFileRestoreJourney();
   await migrationRestoreJourney();
   // A real export from main before installation-local door tables were excluded.
   // Agents were never used; migration 0091 alone must not make the backup unrestorable.
